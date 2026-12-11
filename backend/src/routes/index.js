@@ -10,6 +10,13 @@ import assignmentRoutes from './assignmentRoutes.js';
 import riskAssessmentRoutes from './riskAssessmentRoutes.js';
 import dailyCareNoteRoutes from './dailyCareNoteRoutes.js';
 import medicationRoutes from './medicationRoutes.js';
+import staffRoutes from './staffRoutes.js';
+import recruitmentRoutes from './recruitmentRoutes.js';
+import trainingRoutes from './trainingRoutes.js';
+import policyRoutes from './policyRoutes.js';
+import complianceRoutes from './complianceRoutes.js';
+import auditRoutes from './auditRoutes.js';
+import actionPlanRoutes from './actionPlanRoutes.js';
 
 const router = Router();
 
@@ -24,5 +31,12 @@ router.use('/assignments', assignmentRoutes);
 router.use('/risk-assessments', riskAssessmentRoutes);
 router.use('/daily-care-notes', dailyCareNoteRoutes);
 router.use('/medications', medicationRoutes);
+router.use('/staff', staffRoutes);
+router.use('/recruitment', recruitmentRoutes);
+router.use('/training', trainingRoutes);
+router.use('/policies', policyRoutes);
+router.use('/compliance', complianceRoutes);
+router.use('/audits', auditRoutes);
+router.use('/action-plans', actionPlanRoutes);
 
 export default router;

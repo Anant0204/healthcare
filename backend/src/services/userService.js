@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { AppError } from '../utils/AppError.js';
+import { rethrowIfConflict } from '../utils/staffLinking.js';
 import { sanitizeUser } from './authService.js';
 
 const USER_PUBLIC_SELECT = {
@@ -49,19 +50,23 @@ export async function createUser(data, prisma) {
 
   const passwordHash = await bcrypt.hash(data.password, 12);
 
-  const created = await prisma.user.create({
-    data: {
-      email: data.email,
-      passwordHash,
-      firstName: data.firstName,
-      lastName: data.lastName,
-      roleId: data.roleId,
-      isActive: data.isActive ?? true,
-    },
-    select: USER_PUBLIC_SELECT,
-  });
+  try {
+    const created = await prisma.user.create({
+      data: {
+        email: data.email.trim().toLowerCase(),
+        passwordHash,
+        firstName: data.firstName,
+        lastName: data.lastName,
+        roleId: data.roleId,
+        isActive: data.isActive ?? true,
+      },
+      select: USER_PUBLIC_SELECT,
+    });
 
-  return sanitizeUser(created);
+    return sanitizeUser(created);
+  } catch (err) {
+    rethrowIfConflict(err, 'An account or staff profile with this email already exists.', 'EMAIL_IN_USE');
+  }
 }
 
 export async function updateUser(id, data, actorId, prisma) {
