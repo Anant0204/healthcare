@@ -1,0 +1,102 @@
+import bcrypt from 'bcryptjs';
+import { AppError } from '../utils/AppError.js';
+import { sanitizeUser } from './authService.js';
+
+const USER_PUBLIC_SELECT = {
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  isActive: true,
+  lastLoginAt: true,
+  createdAt: true,
+  updatedAt: true,
+  role: {
+    select: {
+      id: true,
+      name: true,
+      description: true,
+    },
+  },
+};
+
+export async function listUsers(prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const users = await prisma.user.findMany({
+    select: USER_PUBLIC_SELECT,
+    orderBy: { createdAt: 'desc' },
+  });
+
+  return users.map(sanitizeUser);
+}
+
+export async function createUser(data, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const role = await prisma.role.findUnique({
+    where: { id: data.roleId },
+    select: { id: true, name: true },
+  });
+
+  if (!role) {
+    throw new AppError('Selected role does not exist.', 400, 'INVALID_ROLE');
+  }
+
+  const passwordHash = await bcrypt.hash(data.password, 12);
+
+  const created = await prisma.user.create({
+    data: {
+      email: data.email,
+      passwordHash,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      roleId: data.roleId,
+      isActive: data.isActive ?? true,
+    },
+    select: USER_PUBLIC_SELECT,
+  });
+
+  return sanitizeUser(created);
+}
+
+export async function updateUser(id, data, actorId, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  if (id === actorId && data.isActive === false) {
+    throw new AppError('You cannot deactivate your own account.', 400, 'SELF_DEACTIVATION_FORBIDDEN');
+  }
+
+  if (id === actorId && data.roleId) {
+    throw new AppError('You cannot change your own role.', 400, 'SELF_ROLE_CHANGE_FORBIDDEN');
+  }
+
+  if (data.roleId) {
+    const role = await prisma.role.findUnique({
+      where: { id: data.roleId },
+      select: { id: true },
+    });
+    if (!role) {
+      throw new AppError('Selected role does not exist.', 400, 'INVALID_ROLE');
+    }
+  }
+
+  const updated = await prisma.user.update({
+    where: { id },
+    data: {
+      ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
+      ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
+      ...(data.roleId !== undefined ? { roleId: data.roleId } : {}),
+      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+    },
+    select: USER_PUBLIC_SELECT,
+  });
+
+  return sanitizeUser(updated);
+}

@@ -1,0 +1,200 @@
+import React, { useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Activity, AlertCircle, Lock, Mail, Loader2, Eye } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { FormField } from '@/components/forms/FormField';
+
+export function LoginPage() {
+  const { isAuthenticated, login, loginDemo } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [demoSubmitting, setDemoSubmitting] = useState(false);
+
+  if (isAuthenticated) {
+    const destination = location.state?.from?.pathname || '/';
+    return <Navigate to={destination} replace />;
+  }
+
+  const validate = () => {
+    const errors = {};
+    if (!email.trim()) {
+      errors.email = 'Email address is required.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errors.email = 'Please enter a valid email address.';
+    }
+    if (!password) {
+      errors.password = 'Password is required.';
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setServerError('');
+    if (!validate()) return;
+
+    setSubmitting(true);
+    try {
+      await login({ email: email.trim(), password });
+      const destination = location.state?.from?.pathname || '/';
+      navigate(destination, { replace: true });
+    } catch (err) {
+      setServerError(err.message || 'Unable to sign in. Please check your credentials.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDemoLogin = async () => {
+    setServerError('');
+    setFieldErrors({});
+    setDemoSubmitting(true);
+    try {
+      await loginDemo();
+      navigate('/', { replace: true });
+    } catch (err) {
+      setServerError(
+        err.message || 'Demo account is not configured on this server.'
+      );
+    } finally {
+      setDemoSubmitting(false);
+    }
+  };
+
+  const isBusy = submitting || demoSubmitting;
+
+  return (
+    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-md space-y-6">
+        <div className="flex flex-col items-center text-center space-y-2">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-navy-900 text-white shadow-sm">
+            <Activity className="h-6 w-6 text-teal-400" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-navy-900">
+            Beaumont Ridge
+          </h1>
+          <p className="text-sm text-slate-600">
+            Complex Care Management System
+          </p>
+        </div>
+
+        <Card className="shadow-md border-slate-200">
+          <CardHeader>
+            <CardTitle>Sign in to your account</CardTitle>
+            <CardDescription>
+              Enter your staff credentials to access the care management portal.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              {serverError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-xs sm:text-sm text-red-700"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="break-words">{serverError}</span>
+                </div>
+              )}
+
+              <FormField id="login-email" label="Email Address" error={fieldErrors.email} required>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="name@beaumontridge.org"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="pl-9"
+                    disabled={submitting}
+                  />
+                </div>
+              </FormField>
+
+              <FormField id="login-password" label="Password" error={fieldErrors.password} required>
+                <div className="relative">
+                  <Lock
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="login-password"
+                    type="password"
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="pl-9"
+                    disabled={submitting}
+                  />
+                </div>
+              </FormField>
+
+              <div className="space-y-2.5 pt-1">
+                <Button type="submit" className="w-full" disabled={isBusy}>
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Signing in...</span>
+                    </>
+                  ) : (
+                    <span>Sign In</span>
+                  )}
+                </Button>
+
+                <div className="relative py-1">
+                  <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                    <span className="w-full border-t border-slate-200" />
+                  </div>
+                  <div className="relative flex justify-center text-xs uppercase">
+                    <span className="bg-white px-2 text-slate-400">or</span>
+                  </div>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={handleDemoLogin}
+                  disabled={isBusy}
+                >
+                  {demoSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Entering Demo Mode...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                      <span>Explore Demo Account</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+
+        <p className="text-center text-xs text-slate-500">
+          Account access is managed by your system administrator.
+        </p>
+      </div>
+    </div>
+  );
+}
+

@@ -1,0 +1,35 @@
+import React from 'react';
+import { Outlet } from 'react-router-dom';
+import { Eye } from 'lucide-react';
+import { Sidebar } from './Sidebar';
+import { Header } from './Header';
+import { useAuth } from '@/hooks/useAuth';
+
+export function AppLayout() {
+  const { isDemoMode } = useAuth();
+
+  return (
+    <div className="flex min-h-screen w-full bg-slate-50/50 text-navy-900 overflow-x-hidden">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Header />
+        {isDemoMode && (
+          <div
+            role="status"
+            className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs sm:text-sm text-amber-900 sm:px-6"
+          >
+            <Eye className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+            <p className="min-w-0 break-words">
+              <span className="font-semibold">DEMO MODE (Read-Only):</span>{' '}
+              You are exploring Beaumont Ridge with a restricted demonstration account. Administrative changes are disabled and no real patient, staff, or medication records are exposed.
+            </p>
+          </div>
+        )}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+          <Outlet />
+        </main>
+      </div>
+    </div>
+  );
+}
+

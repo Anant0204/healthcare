@@ -1,0 +1,302 @@
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import { env } from '../config/env.js';
+import { AppError } from '../utils/AppError.js';
+import {
+  hashToken,
+  parseDurationToMs,
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} from '../utils/jwt.js';
+
+export function sanitizeUser(user) {
+  const permissions = Array.isArray(user.permissions)
+    ? user.permissions
+    : (user.role?.permissions || []).map((rp) => rp.permission?.key || rp).filter(Boolean);
+
+  return {
+    id: user.id,
+    email: user.email,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    isActive: user.isActive,
+    lastLoginAt: user.lastLoginAt,
+    createdAt: user.createdAt,
+    role: user.role
+      ? {
+          id: user.role.id,
+          name: user.role.name,
+          description: user.role.description,
+        }
+      : null,
+    permissions,
+  };
+}
+
+function buildAccessTokenForUser(user, permissions) {
+  return signAccessToken({
+    sub: user.id,
+    role: user.role?.name,
+    permissions,
+  });
+}
+
+async function issueSessionForUser(user, { userAgent, ipAddress }, prisma) {
+  const permissions = user.role.permissions.map((rp) => rp.permission.key);
+  const familyId = crypto.randomUUID();
+  const refreshToken = signRefreshToken({ sub: user.id, familyId });
+  const refreshTokenHash = hashToken(refreshToken);
+  const refreshDurationMs = parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN);
+  const expiresAt = new Date(Date.now() + refreshDurationMs);
+
+  const updatedUser = await prisma.$transaction(async (tx) => {
+    await tx.refreshToken.create({
+      data: {
+        tokenHash: refreshTokenHash,
+        familyId,
+        userId: user.id,
+        expiresAt,
+        userAgent: userAgent ? String(userAgent).slice(0, 255) : null,
+        ipAddress: ipAddress ? String(ipAddress).slice(0, 64) : null,
+      },
+    });
+
+    return tx.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt: new Date() },
+      include: {
+        role: {
+          include: {
+            permissions: {
+              include: {
+                permission: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  const accessToken = buildAccessTokenForUser(updatedUser, permissions);
+
+  return {
+    accessToken,
+    refreshToken,
+    refreshMaxAgeMs: refreshDurationMs,
+    user: sanitizeUser(updatedUser),
+  };
+}
+
+export async function loginUser({ email, password, userAgent, ipAddress }, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: {
+      role: {
+        include: {
+          permissions: {
+            include: {
+              permission: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+  }
+
+  const passwordMatches = await bcrypt.compare(password, user.passwordHash);
+  if (!passwordMatches) {
+    throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+  }
+
+  if (!user.isActive) {
+    throw new AppError('Your account has been deactivated. Contact an administrator.', 403, 'ACCOUNT_DISABLED');
+  }
+
+  return issueSessionForUser(user, { userAgent, ipAddress }, prisma);
+}
+
+export async function loginDemoUser({ userAgent, ipAddress }, prisma, configOverride = {}) {
+  const demoEnabled = configOverride.demoEnabled ?? env.DEMO_LOGIN_ENABLED;
+  const demoEmail = configOverride.demoEmail ?? env.DEMO_USER_EMAIL;
+
+  if (!demoEnabled || !demoEmail) {
+    throw new AppError(
+      'Demo account is not configured on this server. Please sign in with your staff account or contact an administrator.',
+      503,
+      'DEMO_NOT_CONFIGURED'
+    );
+  }
+
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { email: demoEmail },
+    include: {
+      role: {
+        include: {
+          permissions: {
+            include: {
+              permission: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!user || user.role?.name !== 'DEMO') {
+    throw new AppError(
+      'Demo account is not provisioned in the database. Run the database seed with DEMO_USER_EMAIL and DEMO_USER_PASSWORD.',
+      503,
+      'DEMO_NOT_CONFIGURED'
+    );
+  }
+
+  if (!user.isActive) {
+    throw new AppError('The demo account is currently disabled.', 403, 'ACCOUNT_DISABLED');
+  }
+
+  return issueSessionForUser(user, { userAgent, ipAddress }, prisma);
+}
+
+export async function refreshUserSession({ rawRefreshToken, userAgent, ipAddress }, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  if (!rawRefreshToken) {
+    throw new AppError('Refresh token is missing.', 401, 'REFRESH_TOKEN_MISSING');
+  }
+
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(rawRefreshToken);
+  } catch (err) {
+    if (err?.name === 'TokenExpiredError') {
+      throw new AppError('Refresh token has expired. Please sign in again.', 401, 'REFRESH_TOKEN_EXPIRED');
+    }
+    throw new AppError('Invalid refresh token.', 401, 'INVALID_REFRESH_TOKEN');
+  }
+
+  const incomingHash = hashToken(rawRefreshToken);
+  const existingRecord = await prisma.refreshToken.findUnique({
+    where: { tokenHash: incomingHash },
+    include: {
+      user: {
+        include: {
+          role: {
+            include: {
+              permissions: {
+                include: {
+                  permission: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!existingRecord) {
+    // Unknown token: if decoded has familyId, revoke family defensively
+    if (decoded?.familyId) {
+      await prisma.refreshToken.updateMany({
+        where: { familyId: decoded.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    throw new AppError('Invalid refresh token.', 401, 'INVALID_REFRESH_TOKEN');
+  }
+
+  // Replay / reuse detection: a previously rotated or revoked token was presented again
+  if (existingRecord.revokedAt !== null) {
+    await prisma.refreshToken.updateMany({
+      where: { familyId: existingRecord.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    throw new AppError('Refresh token reuse detected. Session revoked.', 401, 'REFRESH_TOKEN_REUSED');
+  }
+
+  if (existingRecord.expiresAt <= new Date()) {
+    await prisma.refreshToken.update({
+      where: { id: existingRecord.id },
+      data: { revokedAt: new Date() },
+    });
+    throw new AppError('Refresh token has expired. Please sign in again.', 401, 'REFRESH_TOKEN_EXPIRED');
+  }
+
+  if (!existingRecord.user.isActive) {
+    throw new AppError('User account is deactivated.', 403, 'ACCOUNT_DISABLED');
+  }
+
+  const newRefreshToken = signRefreshToken({
+    sub: existingRecord.userId,
+    familyId: existingRecord.familyId,
+  });
+  const newHash = hashToken(newRefreshToken);
+  const refreshDurationMs = parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN);
+  const newExpiresAt = new Date(Date.now() + refreshDurationMs);
+
+  await prisma.$transaction([
+    prisma.refreshToken.update({
+      where: { id: existingRecord.id },
+      data: {
+        revokedAt: new Date(),
+        replacedByTokenHash: newHash,
+      },
+    }),
+    prisma.refreshToken.create({
+      data: {
+        tokenHash: newHash,
+        familyId: existingRecord.familyId,
+        userId: existingRecord.userId,
+        expiresAt: newExpiresAt,
+        userAgent: userAgent ? String(userAgent).slice(0, 255) : null,
+        ipAddress: ipAddress ? String(ipAddress).slice(0, 64) : null,
+      },
+    }),
+  ]);
+
+  const permissions = existingRecord.user.role.permissions.map((rp) => rp.permission.key);
+  const accessToken = buildAccessTokenForUser(existingRecord.user, permissions);
+
+  return {
+    accessToken,
+    refreshToken: newRefreshToken,
+    refreshMaxAgeMs: refreshDurationMs,
+    user: sanitizeUser(existingRecord.user),
+  };
+}
+
+export async function logoutUser({ rawRefreshToken }, prisma) {
+  if (!prisma || !rawRefreshToken) {
+    return;
+  }
+
+  const tokenHash = hashToken(rawRefreshToken);
+  const record = await prisma.refreshToken.findUnique({
+    where: { tokenHash },
+    select: { familyId: true },
+  });
+
+  if (record) {
+    await prisma.refreshToken.updateMany({
+      where: { familyId: record.familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+}
+
