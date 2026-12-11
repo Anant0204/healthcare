@@ -64,6 +64,22 @@ model User {
   updatedCarePlans    CarePlan[]     @relation("CarePlanUpdatedBy")
   carePlanVersions    CarePlanVersion[] @relation("CarePlanVersionCreatedBy")
   carePlanReviews     CarePlanReview[]  @relation("CarePlanReviewedBy")
+  workerAssignments   ServiceUserAssignment[] @relation("AssignedWorker")
+  assignedWorkers     ServiceUserAssignment[] @relation("AssignedBy")
+  riskTemplates       RiskAssessmentTemplate[] @relation("RiskTemplateCreatedBy")
+  responsibleRisks    RiskAssessment[]         @relation("RiskAssessmentResponsible")
+  createdRisks        RiskAssessment[]         @relation("RiskAssessmentCreatedBy")
+  updatedRisks        RiskAssessment[]         @relation("RiskAssessmentUpdatedBy")
+  riskVersions        RiskAssessmentVersion[]  @relation("RiskVersionCreatedBy")
+  ownedRiskActions    RiskControlAction[]      @relation("RiskActionOwner")
+  createdRiskActions  RiskControlAction[]      @relation("RiskActionCreatedBy")
+  dailyCareNotes      DailyCareNote[]          @relation("DailyCareNoteRecordedBy")
+  careNoteAmendments  DailyCareNoteAmendment[] @relation("DailyCareNoteAmendedBy")
+  createdMedications  MedicationRecord[]       @relation("MedicationCreatedBy")
+  updatedMedications  MedicationRecord[]       @relation("MedicationUpdatedBy")
+  marAdministrations  MedicationAdministration[] @relation("MarAdministeredBy")
+  marWitnessed        MedicationAdministration[] @relation("MarWitnessedBy")
+  marCorrections      MedicationAdministrationCorrection[] @relation("MarCorrectedBy")
 
   @@index([roleId])
   @@map("users")
@@ -121,6 +137,11 @@ model ServiceUser {
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   carePlans             CarePlan[]
+  assignments           ServiceUserAssignment[]
+  riskAssessments       RiskAssessment[]
+  dailyCareNotes        DailyCareNote[]
+  medicationRecords     MedicationRecord[]
+  marAdministrations     MedicationAdministration[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -169,6 +190,8 @@ model CarePlan {
 
   versions       CarePlanVersion[]
   reviews        CarePlanReview[]
+  riskAssessments RiskAssessment[]
+  dailyCareNotes  DailyCareNote[]
 
   @@index([serviceUserId, status])
   @@index([nextReviewDate])
@@ -206,4 +229,301 @@ model CarePlanReview {
 
   @@index([carePlanId, reviewedAt])
   @@map("care_plan_reviews")
+}
+
+enum AssignmentSource {
+  MANUAL
+  MIGRATION_BACKFILL
+}
+
+model ServiceUserAssignment {
+  id               String           @id @default(uuid())
+  serviceUserId    String
+  serviceUser      ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  userId           String
+  user             User             @relation("AssignedWorker", fields: [userId], references: [id], onDelete: Restrict)
+  assignedById     String?
+  assignedBy       User?            @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: SetNull)
+  assignmentSource AssignmentSource @default(MANUAL)
+  isActive         Boolean          @default(true)
+  startsAt         DateTime         @default(now())
+  endsAt           DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([userId, isActive])
+  @@index([serviceUserId, isActive])
+  @@map("service_user_assignments")
+}
+
+// ============================================================================
+// PHASE 3.3 — RISK ASSESSMENTS
+// ============================================================================
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum RiskAssessmentStatus {
+  DRAFT
+  ACTIVE
+  UNDER_REVIEW
+  ARCHIVED
+}
+
+enum RiskControlActionStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+}
+
+model RiskAssessmentTemplate {
+  id           String           @id @default(uuid())
+  code         String           @unique
+  name         String
+  category     String
+  schemaConfig Json?
+  isActive     Boolean          @default(true)
+  createdById  String
+  createdBy    User             @relation("RiskTemplateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  assessments  RiskAssessment[]
+
+  @@map("risk_assessment_templates")
+}
+
+model RiskAssessment {
+  id                 String                  @id @default(uuid())
+  assessmentRef      String                  @unique
+  serviceUserId      String
+  serviceUser        ServiceUser             @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  carePlanId         String?
+  carePlan           CarePlan?               @relation(fields: [carePlanId], references: [id], onDelete: SetNull)
+  templateId         String?
+  template           RiskAssessmentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  category           String
+  title              String
+  hazardDescription  String
+  likelihoodScore    Int?
+  severityScore      Int?
+  riskScore          Int?
+  scoringMethodology String?
+  riskLevel          RiskLevel
+  existingControls   String
+  additionalControls String?
+  responsibleUserId  String
+  responsibleUser    User                    @relation("RiskAssessmentResponsible", fields: [responsibleUserId], references: [id], onDelete: Restrict)
+  status             RiskAssessmentStatus    @default(DRAFT)
+  currentVersion     Int                     @default(1)
+  assessedDate       DateTime                @db.Date
+  nextReviewDate     DateTime                @db.Date
+  lastReviewedAt     DateTime?
+  archivedAt         DateTime?
+  createdById        String
+  createdBy          User                    @relation("RiskAssessmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById        String?
+  updatedBy          User?                   @relation("RiskAssessmentUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+
+  versions           RiskAssessmentVersion[]
+  actions            RiskControlAction[]
+
+  @@index([serviceUserId, status])
+  @@index([nextReviewDate])
+  @@index([carePlanId])
+  @@index([responsibleUserId])
+  @@map("risk_assessments")
+}
+
+model RiskAssessmentVersion {
+  id               String         @id @default(uuid())
+  riskAssessmentId String
+  riskAssessment   RiskAssessment @relation(fields: [riskAssessmentId], references: [id], onDelete: Cascade)
+  versionNumber    Int
+  snapshot         Json
+  changeReason     String
+  createdById      String
+  createdBy        User           @relation("RiskVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime       @default(now())
+
+  @@unique([riskAssessmentId, versionNumber])
+  @@index([riskAssessmentId])
+  @@map("risk_assessment_versions")
+}
+
+model RiskControlAction {
+  id               String                  @id @default(uuid())
+  riskAssessmentId String
+  riskAssessment   RiskAssessment          @relation(fields: [riskAssessmentId], references: [id], onDelete: Cascade)
+  description      String
+  ownerUserId      String
+  ownerUser        User                    @relation("RiskActionOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  dueDate          DateTime?               @db.Date
+  status           RiskControlActionStatus @default(OPEN)
+  completedAt      DateTime?
+  createdById      String
+  createdBy        User                    @relation("RiskActionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([riskAssessmentId, status])
+  @@index([ownerUserId])
+  @@map("risk_control_actions")
+}
+
+// ============================================================================
+// PHASE 3.4 — DAILY CARE NOTES
+// ============================================================================
+
+enum ShiftType {
+  MORNING
+  AFTERNOON
+  EVENING
+  NIGHT
+}
+
+model DailyCareNote {
+  id                 String                   @id @default(uuid())
+  serviceUserId      String
+  serviceUser        ServiceUser              @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  carePlanId         String?
+  carePlan           CarePlan?                @relation(fields: [carePlanId], references: [id], onDelete: SetNull)
+  recordedById       String
+  recordedBy         User                     @relation("DailyCareNoteRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  activityAt         DateTime
+  shiftType          ShiftType?
+  category           String
+  noteText           String
+  structuredDetails  Json?
+  hasConcern         Boolean                  @default(false)
+  escalationRequired Boolean                  @default(false)
+  escalationNotes    String?
+  handoverHighlight  Boolean                  @default(false)
+  isAmended          Boolean                  @default(false)
+  createdAt          DateTime                 @default(now())
+
+  amendments         DailyCareNoteAmendment[]
+
+  @@index([serviceUserId, activityAt])
+  @@index([recordedById])
+  @@index([hasConcern, escalationRequired])
+  @@map("daily_care_notes")
+}
+
+model DailyCareNoteAmendment {
+  id              String        @id @default(uuid())
+  dailyCareNoteId String
+  dailyCareNote   DailyCareNote @relation(fields: [dailyCareNoteId], references: [id], onDelete: Cascade)
+  amendmentNumber Int
+  amendmentText   String
+  reason          String
+  amendedById     String
+  amendedBy       User          @relation("DailyCareNoteAmendedBy", fields: [amendedById], references: [id], onDelete: Restrict)
+  createdAt       DateTime      @default(now())
+
+  @@unique([dailyCareNoteId, amendmentNumber])
+  @@index([dailyCareNoteId, createdAt])
+  @@map("daily_care_note_amendments")
+}
+
+// ============================================================================
+// PHASE 3.5 — MEDICATION RECORDS & MAR
+// ============================================================================
+
+enum MedicationStatus {
+  ACTIVE
+  ON_HOLD
+  DISCONTINUED
+}
+
+enum MarOutcome {
+  ADMINISTERED
+  REFUSED
+  OMITTED
+  SELF_ADMINISTERED
+  UNAVAILABLE
+  OTHER
+}
+
+model MedicationRecord {
+  id              String                     @id @default(uuid())
+  serviceUserId   String
+  serviceUser     ServiceUser                @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  medicationName  String
+  dose            String
+  route           String
+  frequency       String
+  instructions    String?
+  isPrn           Boolean                    @default(false)
+  prnIndication   String?
+  scheduledTimes  Json?
+  startDate       DateTime                   @db.Date
+  endDate         DateTime?                  @db.Date
+  status          MedicationStatus           @default(ACTIVE)
+  createdById     String
+  createdBy       User                       @relation("MedicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById     String?
+  updatedBy       User?                      @relation("MedicationUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  administrations MedicationAdministration[]
+
+  @@index([serviceUserId, status])
+  @@map("medication_records")
+}
+
+model MedicationAdministration {
+  id                     String                               @id @default(uuid())
+  medicationRecordId     String
+  medicationRecord       MedicationRecord                     @relation(fields: [medicationRecordId], references: [id], onDelete: Restrict)
+  serviceUserId          String
+  serviceUser            ServiceUser                          @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  medicationNameSnapshot String
+  doseSnapshot           String
+  routeSnapshot          String
+  frequencySnapshot      String
+  instructionsSnapshot   String?
+  isPrnSnapshot          Boolean
+  scheduledFor           DateTime?
+  administeredAt         DateTime
+  outcome                MarOutcome
+  outcomeReason          String?
+  prnReason              String?
+  escalationRequired     Boolean                              @default(false)
+  escalationNotes        String?
+  administeredById       String
+  administeredBy         User                                 @relation("MarAdministeredBy", fields: [administeredById], references: [id], onDelete: Restrict)
+  witnessedById          String?
+  witnessedBy            User?                                @relation("MarWitnessedBy", fields: [witnessedById], references: [id], onDelete: SetNull)
+  createdAt              DateTime                             @default(now())
+
+  corrections            MedicationAdministrationCorrection[]
+
+  @@index([serviceUserId, administeredAt])
+  @@index([medicationRecordId, scheduledFor])
+  @@index([administeredById])
+  @@map("medication_administrations")
+}
+
+model MedicationAdministrationCorrection {
+  id               String                   @id @default(uuid())
+  administrationId String
+  administration   MedicationAdministration @relation(fields: [administrationId], references: [id], onDelete: Restrict)
+  correctionNumber Int
+  previousValues   Json
+  correctedValues  Json
+  correctionReason String
+  correctedById    String
+  correctedBy      User                     @relation("MarCorrectedBy", fields: [correctedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime                 @default(now())
+
+  @@unique([administrationId, correctionNumber])
+  @@index([administrationId, createdAt])
+  @@map("medication_administration_corrections")
 }

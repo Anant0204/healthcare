@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ServiceUserAssignmentsCard } from './ServiceUserAssignmentsCard';
 
 function getStatusVariant(status) {
   if (status === 'ACTIVE') return 'teal';
@@ -30,6 +31,7 @@ export function ServiceUserDetailPage() {
 
   const canEdit = hasPermission('service_users:edit');
   const canArchive = hasPermission('service_users:archive');
+  const canManageAssignments = hasPermission('assignments:manage');
 
   const [serviceUser, setServiceUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -243,6 +245,13 @@ export function ServiceUserDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {canManageAssignments && (
+        <ServiceUserAssignmentsCard
+          serviceUserId={serviceUser.id}
+          serviceUserStatus={serviceUser.status}
+        />
+      )}
     </div>
   );
 }

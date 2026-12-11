@@ -15,11 +15,27 @@ import { ServiceUserDetailPage } from '@/modules/serviceUsers/ServiceUserDetailP
 import { CarePlansListPage } from '@/modules/carePlans/CarePlansListPage';
 import { CarePlanFormPage } from '@/modules/carePlans/CarePlanFormPage';
 import { CarePlanDetailPage } from '@/modules/carePlans/CarePlanDetailPage';
+import { RiskAssessmentsListPage } from '@/modules/riskAssessments/RiskAssessmentsListPage';
+import { RiskAssessmentFormPage } from '@/modules/riskAssessments/RiskAssessmentFormPage';
+import { RiskAssessmentDetailPage } from '@/modules/riskAssessments/RiskAssessmentDetailPage';
+import { DailyCareNotesListPage } from '@/modules/dailyCareNotes/DailyCareNotesListPage';
+import { DailyCareNoteFormPage } from '@/modules/dailyCareNotes/DailyCareNoteFormPage';
+import { DailyCareNoteDetailPage } from '@/modules/dailyCareNotes/DailyCareNoteDetailPage';
+import { MedicationsListPage } from '@/modules/medications/MedicationsListPage';
+import { MedicationFormPage } from '@/modules/medications/MedicationFormPage';
+import { MedicationDetailPage } from '@/modules/medications/MedicationDetailPage';
 import { PLACEHOLDER_MODULE_ROUTES } from '@/utils/navigation';
 
 export function AppRoutes() {
+  const implementedIds = new Set([
+    'service-users',
+    'care-plans',
+    'risk-assessments',
+    'daily-care-notes',
+    'medication-records',
+  ]);
   const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
-    (mod) => mod.id !== 'service-users' && mod.id !== 'care-plans'
+    (mod) => !implementedIds.has(mod.id)
   );
 
   return (
@@ -110,6 +126,89 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="care_plans:edit">
               <CarePlanFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/risk-assessments"
+          element={
+            <PermissionRoute permission="risk_assessments:view">
+              <RiskAssessmentsListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/risk-assessments/new"
+          element={
+            <PermissionRoute permission="risk_assessments:create">
+              <RiskAssessmentFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/risk-assessments/:id"
+          element={
+            <PermissionRoute permission="risk_assessments:view">
+              <RiskAssessmentDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/risk-assessments/:id/edit"
+          element={
+            <PermissionRoute permission="risk_assessments:edit">
+              <RiskAssessmentFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/daily-care-notes"
+          element={
+            <PermissionRoute permission="daily_care_notes:view">
+              <DailyCareNotesListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/daily-care-notes/new"
+          element={
+            <PermissionRoute permission="daily_care_notes:create">
+              <DailyCareNoteFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/daily-care-notes/:id"
+          element={
+            <PermissionRoute permission="daily_care_notes:view">
+              <DailyCareNoteDetailPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/medication-records"
+          element={
+            <PermissionRoute permission="medication_records:view">
+              <MedicationsListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/medication-records/new"
+          element={
+            <PermissionRoute permission="medication_records:manage">
+              <MedicationFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/medication-records/:id"
+          element={
+            <PermissionRoute permission="medication_records:view">
+              <MedicationDetailPage />
             </PermissionRoute>
           }
         />

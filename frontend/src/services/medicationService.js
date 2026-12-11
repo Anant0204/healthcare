@@ -1,0 +1,45 @@
+import { apiGet, apiPatch, apiPost } from './apiClient';
+
+export async function fetchMedications({
+  page = 1,
+  limit = 10,
+  serviceUserId = '',
+  status = '',
+  search = '',
+} = {}) {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('limit', String(limit));
+  if (serviceUserId) params.set('serviceUserId', serviceUserId);
+  if (status) params.set('status', status);
+  if (search.trim()) params.set('search', search.trim());
+
+  const res = await apiGet(`/medications?${params.toString()}`);
+  return res.data;
+}
+
+export async function fetchMedicationById(id) {
+  const res = await apiGet(`/medications/${id}`);
+  return res.data.medication;
+}
+
+export async function createMedication(payload) {
+  const res = await apiPost('/medications', payload);
+  return res.data.medication;
+}
+
+export async function updateMedicationStatus(id, status) {
+  const res = await apiPatch(`/medications/${id}/status`, { status });
+  return res.data.medication;
+}
+
+export async function recordMedicationAdministration(medicationId, payload) {
+  const res = await apiPost(`/medications/${medicationId}/administrations`, payload);
+  return res.data.administration;
+}
+
+export async function addAdministrationCorrection(adminId, payload) {
+  const res = await apiPost(`/medications/administrations/${adminId}/corrections`, payload);
+  return res.data.administration;
+}
+

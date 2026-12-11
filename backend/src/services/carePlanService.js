@@ -95,8 +95,52 @@ function buildSnapshot(plan) {
   };
 }
 
+const CARE_WORKER_VISIBLE_STATUSES = ['ACTIVE', 'UNDER_REVIEW'];
+
 function isRestrictedToOwnPlans(actor) {
   return actor?.role?.name === 'CARE_WORKER' || !actor?.permissions?.includes('service_users:view');
+}
+
+async function buildRestrictedCarePlanWhere(actor, requestedStatus, prisma) {
+  const assignments = await prisma.serviceUserAssignment.findMany({
+    where: { userId: actor.id },
+    select: { serviceUserId: true, isActive: true },
+  });
+
+  const activeServiceUserIds = [];
+  const allAssignedServiceUserIds = new Set();
+
+  for (const a of assignments) {
+    allAssignedServiceUserIds.add(a.serviceUserId);
+    if (a.isActive) {
+      activeServiceUserIds.push(a.serviceUserId);
+    }
+  }
+
+  const allowedStatuses = requestedStatus
+    ? CARE_WORKER_VISIBLE_STATUSES.includes(requestedStatus)
+      ? [requestedStatus]
+      : []
+    : CARE_WORKER_VISIBLE_STATUSES;
+
+  const assignedList = Array.from(allAssignedServiceUserIds);
+
+  return {
+    status: { in: allowedStatuses },
+    OR: [
+      ...(activeServiceUserIds.length > 0
+        ? [{ serviceUserId: { in: activeServiceUserIds } }]
+        : []),
+      {
+        AND: [
+          { leadOwnerId: actor.id },
+          ...(assignedList.length > 0
+            ? [{ serviceUserId: { notIn: assignedList } }]
+            : []),
+        ],
+      },
+    ],
+  };
 }
 
 export async function listCarePlanOwners(prisma) {
@@ -130,11 +174,13 @@ export async function listCarePlans(
   dueCutoff.setUTCDate(dueCutoff.getUTCDate() + REVIEW_REMINDER_DAYS);
 
   const restricted = isRestrictedToOwnPlans(actor);
+  const restrictedWhere = restricted
+    ? await buildRestrictedCarePlanWhere(actor, status, prisma)
+    : null;
 
   const where = {
-    ...(restricted ? { leadOwnerId: actor.id } : {}),
+    ...(restricted ? restrictedWhere : status ? { status } : {}),
     ...(serviceUserId ? { serviceUserId } : {}),
-    ...(status ? { status } : {}),
     ...(reviewDueOnly
       ? {
           status: { in: ['ACTIVE', 'UNDER_REVIEW'] },
@@ -190,12 +236,39 @@ export async function getCarePlanById(id, actor, prisma) {
     throw new AppError('Care plan not found.', 404, 'RECORD_NOT_FOUND');
   }
 
-  if (isRestrictedToOwnPlans(actor) && carePlan.leadOwnerId !== actor.id) {
-    throw new AppError(
-      'You do not have permission to access this care plan.',
-      403,
-      'FORBIDDEN'
-    );
+  if (isRestrictedToOwnPlans(actor)) {
+    if (!CARE_WORKER_VISIBLE_STATUSES.includes(carePlan.status)) {
+      throw new AppError(
+        'You do not have permission to access this care plan.',
+        403,
+        'FORBIDDEN'
+      );
+    }
+
+    const assignments = await prisma.serviceUserAssignment.findMany({
+      where: {
+        serviceUserId: carePlan.serviceUserId,
+        userId: actor.id,
+      },
+      select: { isActive: true },
+    });
+
+    if (assignments.length > 0) {
+      const hasActive = assignments.some((a) => a.isActive === true);
+      if (!hasActive) {
+        throw new AppError(
+          'Your assignment for this service user has been revoked.',
+          403,
+          'FORBIDDEN'
+        );
+      }
+    } else if (carePlan.leadOwnerId !== actor.id) {
+      throw new AppError(
+        'You do not have permission to access this care plan.',
+        403,
+        'FORBIDDEN'
+      );
+    }
   }
 
   return carePlan;
