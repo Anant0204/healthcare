@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   Users,
   HeartHandshake,
@@ -11,10 +10,8 @@ import {
   ClipboardCheck,
   Pill,
   RefreshCw,
-  ArrowRight,
   AlertCircle,
 } from 'lucide-react';
-import { BUSINESS_MODULES } from '@/utils/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { fetchDashboardSummary } from '@/services/dashboardService';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -32,7 +29,7 @@ function EmptyWidgetState({ message }) {
 }
 
 export function DashboardPage() {
-  const { user, hasPermission } = useAuth();
+  const { user } = useAuth();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -56,7 +53,6 @@ export function DashboardPage() {
 
   const widgets = summary?.widgets;
   const foundation = summary?.foundation;
-  const permittedModules = BUSINESS_MODULES.filter((m) => hasPermission(m.permission));
 
   const kpiCards = [
     {
@@ -270,43 +266,6 @@ export function DashboardPage() {
             <EmptyWidgetState message={widgets?.medicationAlerts?.message} />
           </CardContent>
         </Card>
-      </section>
-
-      {/* Permitted Business Modules */}
-      <section aria-labelledby="permitted-modules-heading" className="space-y-3">
-        <h2 id="permitted-modules-heading" className="text-base font-semibold text-navy-900">
-          Accessible Care Management Modules ({permittedModules.length})
-        </h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {permittedModules.map((mod) => {
-            const Icon = mod.icon;
-            return (
-              <Link
-                key={mod.id}
-                to={mod.path}
-                className="group block rounded-xl border border-slate-200 bg-white p-4 shadow-xs transition-all hover:border-teal-500 hover:shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-800 group-hover:bg-teal-50 group-hover:text-teal-700 transition-colors">
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-navy-900">{mod.name}</p>
-                      <p className="line-clamp-2 text-xs text-slate-500 mt-0.5">
-                        {mod.description}
-                      </p>
-                    </div>
-                  </div>
-                  <ArrowRight
-                    className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-teal-600 transition-colors mt-1"
-                    aria-hidden="true"
-                  />
-                </div>
-              </Link>
-            );
-          })}
-        </div>
       </section>
     </div>
   );

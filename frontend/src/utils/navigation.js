@@ -1,38 +1,39 @@
 import {
   LayoutDashboard,
   Users,
+  UserCheck,
+  HeartHandshake,
+  NotebookPen,
+  Pill,
+  ShieldCheck,
+  BarChart3,
   FolderKanban,
   UserPlus,
   GraduationCap,
-  ShieldCheck,
+  AlertTriangle,
   FileText,
   ClipboardCheck,
-  HeartHandshake,
-  AlertTriangle,
-  NotebookPen,
-  Pill,
   ListChecks,
-  UserCog,
-  KeyRound,
 } from 'lucide-react';
 
-export const NAVIGATION_GROUPS = [
+/**
+ * Strictly the 8 approved main sidebar menus, grouping related scoped modules.
+ * Admin pages (/admin/users, /admin/roles) live in the authorised Admin area, not the main sidebar.
+ */
+export const MAIN_SIDEBAR_MENUS = [
   {
-    label: 'Overview',
-    items: [
-      {
-        id: 'dashboard',
-        name: 'Management Dashboard',
-        path: '/',
-        icon: LayoutDashboard,
-        permission: 'dashboard:view',
-        description: 'System overview, operational status, and module navigation.',
-      },
-    ],
+    id: 'dashboard',
+    name: 'Dashboard',
+    path: '/',
+    icon: LayoutDashboard,
+    permission: 'dashboard:view',
+    description: 'System overview and operational status.',
   },
   {
-    label: 'Workforce & HR',
-    items: [
+    id: 'staff-hr',
+    name: 'Staff & HR',
+    icon: Users,
+    children: [
       {
         id: 'hr',
         name: 'HR Management',
@@ -51,7 +52,7 @@ export const NAVIGATION_GROUPS = [
       },
       {
         id: 'recruitment',
-        name: 'Recruitment Management',
+        name: 'Recruitment',
         path: '/recruitment',
         icon: UserPlus,
         permission: 'recruitment:view',
@@ -59,7 +60,7 @@ export const NAVIGATION_GROUPS = [
       },
       {
         id: 'training',
-        name: 'Training & Development',
+        name: 'Training',
         path: '/training',
         icon: GraduationCap,
         permission: 'training:view',
@@ -68,45 +69,18 @@ export const NAVIGATION_GROUPS = [
     ],
   },
   {
-    label: 'Governance & Quality',
-    items: [
-      {
-        id: 'compliance',
-        name: 'Compliance Management',
-        path: '/compliance',
-        icon: ShieldCheck,
-        permission: 'compliance:view',
-        description: 'Regulatory compliance monitoring and statutory obligations.',
-      },
-      {
-        id: 'policies',
-        name: 'Policies & Procedures',
-        path: '/policies',
-        icon: FileText,
-        permission: 'policies:view',
-        description: 'Controlled policy library, versioning, and staff acknowledgements.',
-      },
-      {
-        id: 'audits',
-        name: 'Audits & Inspections',
-        path: '/audits',
-        icon: ClipboardCheck,
-        permission: 'audits:view',
-        description: 'Internal quality audits, inspection readiness, and findings.',
-      },
-      {
-        id: 'action-plans',
-        name: 'Action Plans',
-        path: '/action-plans',
-        icon: ListChecks,
-        permission: 'action_plans:view',
-        description: 'Corrective and preventive action tracking across services.',
-      },
-    ],
+    id: 'service-users',
+    name: 'Service Users',
+    path: '/service-users',
+    icon: UserCheck,
+    permission: 'care_plans:view',
+    description: 'Service user profiles and care recipient directory.',
   },
   {
-    label: 'Clinical & Care',
-    items: [
+    id: 'care-plans-risk',
+    name: 'Care Plans & Risk',
+    icon: HeartHandshake,
+    children: [
       {
         id: 'care-plans',
         name: 'Care Plans',
@@ -123,48 +97,76 @@ export const NAVIGATION_GROUPS = [
         permission: 'risk_assessments:view',
         description: 'Clinical, environmental, and safeguarding risk evaluations.',
       },
+    ],
+  },
+  {
+    id: 'daily-care-notes',
+    name: 'Daily Care Notes',
+    path: '/daily-care-notes',
+    icon: NotebookPen,
+    permission: 'daily_care_notes:view',
+    description: 'Shift-by-shift care delivery logs and observations.',
+  },
+  {
+    id: 'medication-mar',
+    name: 'Medication (MAR)',
+    path: '/medication-records',
+    icon: Pill,
+    permission: 'medication_records:view',
+    description: 'Medication administration records and clinical sign-off.',
+  },
+  {
+    id: 'compliance-governance',
+    name: 'Compliance & Governance',
+    icon: ShieldCheck,
+    children: [
       {
-        id: 'daily-care-notes',
-        name: 'Daily Care Notes',
-        path: '/daily-care-notes',
-        icon: NotebookPen,
-        permission: 'daily_care_notes:view',
-        description: 'Shift-by-shift care delivery logs and observations.',
+        id: 'compliance',
+        name: 'Compliance',
+        path: '/compliance',
+        icon: ShieldCheck,
+        permission: 'compliance:view',
+        description: 'Regulatory compliance monitoring and statutory obligations.',
       },
       {
-        id: 'medication-records',
-        name: 'Medication Records (MAR)',
-        path: '/medication-records',
-        icon: Pill,
-        permission: 'medication_records:view',
-        description: 'Medication administration records and clinical sign-off.',
+        id: 'policies',
+        name: 'Policies',
+        path: '/policies',
+        icon: FileText,
+        permission: 'policies:view',
+        description: 'Controlled policy library, versioning, and staff acknowledgements.',
+      },
+      {
+        id: 'audits',
+        name: 'Audits',
+        path: '/audits',
+        icon: ClipboardCheck,
+        permission: 'audits:view',
+        description: 'Internal quality audits, inspection readiness, and findings.',
+      },
+      {
+        id: 'action-plans',
+        name: 'Action Plans',
+        path: '/action-plans',
+        icon: ListChecks,
+        permission: 'action_plans:view',
+        description: 'Corrective and preventive action tracking across services.',
       },
     ],
   },
   {
-    label: 'Administration',
-    items: [
-      {
-        id: 'admin-users',
-        name: 'User Management',
-        path: '/admin/users',
-        icon: UserCog,
-        permission: 'users:manage',
-        description: 'Manage staff user accounts and active status.',
-      },
-      {
-        id: 'admin-roles',
-        name: 'Roles & Permissions',
-        path: '/admin/roles',
-        icon: KeyRound,
-        permission: 'roles:manage',
-        description: 'Configure organizational roles and module access permissions.',
-      },
-    ],
+    id: 'reports',
+    name: 'Reports',
+    path: '/reports',
+    icon: BarChart3,
+    permission: 'compliance:view',
+    description: 'Operational reports scoped to approved care, HR, and compliance modules.',
   },
 ];
 
-export const ALL_MODULES = NAVIGATION_GROUPS.flatMap((group) => group.items);
-export const BUSINESS_MODULES = ALL_MODULES.filter(
-  (m) => m.id !== 'dashboard' && !m.path.startsWith('/admin')
+/**
+ * Flat list of all placeholder module routes (excluding Dashboard).
+ */
+export const PLACEHOLDER_MODULE_ROUTES = MAIN_SIDEBAR_MENUS.flatMap((item) =>
+  item.children ? item.children : item.path !== '/' ? [item] : []
 );

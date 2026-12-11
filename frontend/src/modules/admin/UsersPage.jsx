@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { UserPlus, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { createUser, fetchRoles, fetchUsers, updateUser } from '@/services/adminService';
 import { useAuth } from '@/hooks/useAuth';
@@ -126,7 +127,14 @@ export function UsersPage() {
       <PageHeader
         title="User Management"
         description="Create and manage staff user accounts and role assignments."
-        badge={<Badge variant="teal">RBAC Foundation</Badge>}
+        badge={<Badge variant="teal">Admin Area</Badge>}
+        actions={
+          <div className="flex items-center gap-2">
+            <Link to="/admin/roles">
+              <Button variant="outline" size="sm">Roles &amp; Permissions</Button>
+            </Link>
+          </div>
+        }
       />
 
       {error && (

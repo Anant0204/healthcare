@@ -54,25 +54,22 @@ const PROVISIONAL_ROLES = [
   },
   {
     name: 'NURSE',
-    description: 'Provisional clinical role for care planning, risk assessments, and MAR',
+    description: 'Provisional clinical role for care planning, risk assessments, daily notes, and MAR',
     isSystem: false,
     permissionKeys: [
       'dashboard:view',
-      'policies:view',
       'care_plans:view',
       'risk_assessments:view',
       'daily_care_notes:view',
       'medication_records:view',
-      'action_plans:view',
     ],
   },
   {
     name: 'CARE_WORKER',
-    description: 'Provisional care staff role for daily notes, care plans, and policies',
+    description: 'Provisional care staff role for service users, care plans, and daily notes',
     isSystem: false,
     permissionKeys: [
       'dashboard:view',
-      'policies:view',
       'care_plans:view',
       'daily_care_notes:view',
     ],
@@ -109,23 +106,32 @@ async function main() {
     });
     roleMap.set(roleDef.name, role.id);
 
-    for (const permKey of roleDef.permissionKeys) {
-      const permissionId = permissionMap.get(permKey);
-      if (permissionId) {
-        await prisma.rolePermission.upsert({
-          where: {
-            roleId_permissionId: {
-              roleId: role.id,
-              permissionId,
-            },
-          },
-          update: {},
-          create: {
+    const targetPermissionIds = roleDef.permissionKeys
+      .map((permKey) => permissionMap.get(permKey))
+      .filter(Boolean);
+
+    // Sync role permissions idempotently without removing users or unrelated roles
+    await prisma.rolePermission.deleteMany({
+      where: {
+        roleId: role.id,
+        permissionId: { notIn: targetPermissionIds },
+      },
+    });
+
+    for (const permissionId of targetPermissionIds) {
+      await prisma.rolePermission.upsert({
+        where: {
+          roleId_permissionId: {
             roleId: role.id,
             permissionId,
           },
-        });
-      }
+        },
+        update: {},
+        create: {
+          roleId: role.id,
+          permissionId,
+        },
+      });
     }
   }
 

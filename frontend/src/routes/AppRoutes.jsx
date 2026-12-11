@@ -9,7 +9,7 @@ import { DashboardPage } from '@/modules/dashboard/DashboardPage';
 import { ModulePlaceholderPage } from '@/modules/placeholder/ModulePlaceholderPage';
 import { UsersPage } from '@/modules/admin/UsersPage';
 import { RolesPage } from '@/modules/admin/RolesPage';
-import { BUSINESS_MODULES } from '@/utils/navigation';
+import { PLACEHOLDER_MODULE_ROUTES } from '@/utils/navigation';
 
 export function AppRoutes() {
   return (
@@ -32,7 +32,7 @@ export function AppRoutes() {
           }
         />
 
-        {BUSINESS_MODULES.map((mod) => (
+        {PLACEHOLDER_MODULE_ROUTES.map((mod) => (
           <Route
             key={mod.id}
             path={mod.path}

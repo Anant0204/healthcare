@@ -1,7 +1,7 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, X, Activity } from 'lucide-react';
-import { NAVIGATION_GROUPS } from '@/utils/navigation';
+import React, { useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { PanelLeftClose, PanelLeftOpen, X, Activity, ChevronDown, ChevronRight } from 'lucide-react';
+import { MAIN_SIDEBAR_MENUS } from '@/utils/navigation';
 import { useLayout } from '@/hooks/useLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/cn';
@@ -9,11 +9,24 @@ import { Button } from '@/components/ui/button';
 
 function SidebarContent({ collapsed, onNavigate }) {
   const { hasPermission } = useAuth();
+  const location = useLocation();
+  const [openGroups, setOpenGroups] = useState({
+    'staff-hr': true,
+    'care-plans-risk': true,
+    'compliance-governance': true,
+  });
 
-  const visibleGroups = NAVIGATION_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => hasPermission(item.permission)),
-  })).filter((group) => group.items.length > 0);
+  const toggleGroup = (id) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const visibleMenus = MAIN_SIDEBAR_MENUS.map((item) => {
+    if (item.children) {
+      const visibleChildren = item.children.filter((child) => hasPermission(child.permission));
+      return visibleChildren.length > 0 ? { ...item, children: visibleChildren } : null;
+    }
+    return hasPermission(item.permission) ? item : null;
+  }).filter(Boolean);
 
   return (
     <div className="flex h-full flex-col bg-navy-900 text-white">
@@ -39,53 +52,106 @@ function SidebarContent({ collapsed, onNavigate }) {
         </div>
       </div>
 
-      {/* Permission-Filtered Navigation */}
-      <nav aria-label="Primary Navigation" className="flex-1 overflow-y-auto px-2.5 py-4 space-y-5">
-        {visibleGroups.map((group) => (
-          <div key={group.label} className="space-y-1">
-            {!collapsed && (
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-navy-300">
-                {group.label}
-              </p>
-            )}
-            <ul className="space-y-1">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.id}>
-                    <NavLink
-                      to={item.path}
-                      end={item.path === '/'}
-                      onClick={onNavigate}
-                      title={collapsed ? item.name : undefined}
-                      className={({ isActive }) =>
-                        cn(
-                          'flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors min-h-[40px]',
-                          collapsed && 'justify-center px-2',
-                          isActive
-                            ? 'bg-teal-600 text-white shadow-xs'
-                            : 'text-navy-100 hover:bg-navy-800 hover:text-white'
-                        )
-                      }
-                    >
-                      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      {!collapsed && <span className="truncate">{item.name}</span>}
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </nav>
+      {/* 8 Main Sidebar Menus */}
+      <nav aria-label="Primary Navigation" className="flex-1 overflow-y-auto px-2.5 py-4 space-y-1">
+        {visibleMenus.map((item) => {
+          const Icon = item.icon;
 
-      {/* Footer note */}
-      {!collapsed && (
-        <div className="border-t border-navy-800 p-3 text-xs text-navy-300 shrink-0">
-          <p className="font-medium text-navy-100">Phase 2 Active</p>
-          <p>Auth, RBAC &amp; Dashboard</p>
-        </div>
-      )}
+          if (item.children) {
+            const isGroupActive = item.children.some((c) => location.pathname === c.path);
+            const isExpanded = !collapsed && (openGroups[item.id] || isGroupActive);
+
+            return (
+              <div key={item.id} className="space-y-1">
+                {collapsed ? (
+                  <NavLink
+                    to={item.children[0].path}
+                    onClick={onNavigate}
+                    title={item.name}
+                    className={cn(
+                      'flex items-center justify-center rounded-lg px-2 py-2.5 text-sm font-medium transition-colors min-h-[40px]',
+                      isGroupActive
+                        ? 'bg-teal-600 text-white shadow-xs'
+                        : 'text-navy-100 hover:bg-navy-800 hover:text-white'
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </NavLink>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(item.id)}
+                      aria-expanded={isExpanded}
+                      className={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors min-h-[40px]',
+                        isGroupActive
+                          ? 'bg-navy-800 text-white'
+                          : 'text-navy-100 hover:bg-navy-800 hover:text-white'
+                      )}
+                    >
+                      <span className="flex items-center gap-3 min-w-0">
+                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{item.name}</span>
+                      </span>
+                      {isExpanded ? (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-navy-300" aria-hidden="true" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-navy-300" aria-hidden="true" />
+                      )}
+                    </button>
+
+                    {isExpanded && (
+                      <ul className="ml-4 space-y-0.5 border-l border-navy-800 pl-2.5">
+                        {item.children.map((child) => (
+                          <li key={child.id}>
+                            <NavLink
+                              to={child.path}
+                              onClick={onNavigate}
+                              className={({ isActive }) =>
+                                cn(
+                                  'flex items-center rounded-md px-2.5 py-2 text-xs font-medium transition-colors min-h-[36px]',
+                                  isActive
+                                    ? 'bg-teal-600 text-white'
+                                    : 'text-navy-200 hover:bg-navy-800 hover:text-white'
+                                )
+                              }
+                            >
+                              <span className="truncate">{child.name}</span>
+                            </NavLink>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </div>
+            );
+          }
+
+          return (
+            <NavLink
+              key={item.id}
+              to={item.path}
+              end={item.path === '/'}
+              onClick={onNavigate}
+              title={collapsed ? item.name : undefined}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors min-h-[40px]',
+                  collapsed && 'justify-center px-2',
+                  isActive
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'text-navy-100 hover:bg-navy-800 hover:text-white'
+                )
+              }
+            >
+              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {!collapsed && <span className="truncate">{item.name}</span>}
+            </NavLink>
+          );
+        })}
+      </nav>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Menu, LogOut, UserCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Menu, LogOut, UserCircle, Shield } from 'lucide-react';
 import { useLayout } from '@/hooks/useLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -7,10 +8,14 @@ import { Badge } from '@/components/ui/badge';
 
 export function Header() {
   const { openMobileMenu } = useLayout();
-  const { user, isDemoMode, logout } = useAuth();
+  const { user, isDemoMode, hasPermission, logout } = useAuth();
 
   const fullName = user ? `${user.firstName} ${user.lastName}` : 'Staff Member';
   const roleName = user?.role?.name || 'User';
+
+  const canManageUsers = hasPermission('users:manage');
+  const canManageRoles = hasPermission('roles:manage');
+  const adminTarget = canManageUsers ? '/admin/users' : canManageRoles ? '/admin/roles' : null;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 shrink-0">
@@ -42,8 +47,17 @@ export function Header() {
         </div>
       </div>
 
-      {/* Authenticated User Profile & Logout */}
+      {/* Authorised Admin Area Link + Authenticated User Profile & Logout */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+        {adminTarget && (
+          <Link to={adminTarget}>
+            <Button variant="ghost" size="sm" className="gap-1.5 text-navy-800">
+              <Shield className="h-4 w-4 text-teal-700" aria-hidden="true" />
+              <span className="hidden md:inline">Admin</span>
+            </Button>
+          </Link>
+        )}
+
         <div className="hidden sm:flex flex-col items-end">
           <div className="flex items-center gap-1.5">
             <span className="text-xs font-semibold text-navy-900">{fullName}</span>

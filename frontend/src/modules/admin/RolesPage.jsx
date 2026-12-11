@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Save } from 'lucide-react';
 import { fetchPermissions, fetchRoles, updateRolePermissions } from '@/services/adminService';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -83,7 +84,12 @@ export function RolesPage() {
       <PageHeader
         title="Roles & Permissions"
         description="Configure provisional roles and module-level access permissions."
-        badge={<Badge variant="teal">Configurable RBAC</Badge>}
+        badge={<Badge variant="teal">Admin Area</Badge>}
+        actions={
+          <Link to="/admin/users">
+            <Button variant="outline" size="sm">User Management</Button>
+          </Link>
+        }
       />
 
       {error && (
