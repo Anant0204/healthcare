@@ -394,6 +394,7 @@ model RiskAssessmentVersion {
   @@map("risk_assessment_versions")
 }
 
+
 model RiskControlAction {
   id               String                  @id @default(uuid())
   riskAssessmentId String
