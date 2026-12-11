@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.1] - Phase 3.1: Service User Management
+
+### Added
+- `ServiceUser` model and `ServiceUserStatus` enum (`ACTIVE`, `INACTIVE`, `ARCHIVED`) via migration `20261211104848_phase3_1_service_users`.
+- Granular `service_users:view`, `service_users:create`, `service_users:edit`, and `service_users:archive` permissions (`CARE_WORKER` restricted from unrestricted directory access pending assignment-based scoping).
+- Backend `/api/service-users` REST APIs with Zod validation (DOB, UK postcode, phone/email, uppercase `referenceCode`), pagination, search, status filtering, duplicate prevention (`409`), archive/restore (`archivedAt`), and `rejectDemoWrites` enforcement.
+- Live `activeClients` count in `/api/dashboard/summary` preserving existing response structure.
+- Frontend Service Users directory, add/edit form, and profile detail screens.
+
 ## [0.2.1] - Demo Login Addition
 
 ### Added

@@ -184,7 +184,13 @@ export function DashboardPage() {
                   <Icon className="h-4 w-4 text-teal-700 shrink-0" aria-hidden="true" />
                 </CardHeader>
                 <CardContent className="space-y-2 pt-1">
-                  <p className="text-2xl font-bold text-slate-400">
+                  <p
+                    className={`text-2xl font-bold ${
+                      item.widget?.value !== null && item.widget?.value !== undefined
+                        ? 'text-navy-900'
+                        : 'text-slate-400'
+                    }`}
+                  >
                     {loading ? '...' : item.widget?.value ?? '--'}
                   </p>
                   <p className="text-xs text-slate-500">

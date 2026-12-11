@@ -9,9 +9,16 @@ import { DashboardPage } from '@/modules/dashboard/DashboardPage';
 import { ModulePlaceholderPage } from '@/modules/placeholder/ModulePlaceholderPage';
 import { UsersPage } from '@/modules/admin/UsersPage';
 import { RolesPage } from '@/modules/admin/RolesPage';
+import { ServiceUsersListPage } from '@/modules/serviceUsers/ServiceUsersListPage';
+import { ServiceUserFormPage } from '@/modules/serviceUsers/ServiceUserFormPage';
+import { ServiceUserDetailPage } from '@/modules/serviceUsers/ServiceUserDetailPage';
 import { PLACEHOLDER_MODULE_ROUTES } from '@/utils/navigation';
 
 export function AppRoutes() {
+  const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
+    (mod) => mod.id !== 'service-users'
+  );
+
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
@@ -32,7 +39,43 @@ export function AppRoutes() {
           }
         />
 
-        {PLACEHOLDER_MODULE_ROUTES.map((mod) => (
+        <Route
+          path="/service-users"
+          element={
+            <PermissionRoute permission="service_users:view">
+              <ServiceUsersListPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/service-users/new"
+          element={
+            <PermissionRoute permission="service_users:create">
+              <ServiceUserFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/service-users/:id"
+          element={
+            <PermissionRoute permission="service_users:view">
+              <ServiceUserDetailPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/service-users/:id/edit"
+          element={
+            <PermissionRoute permission="service_users:edit">
+              <ServiceUserFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        {placeholderRoutes.map((mod) => (
           <Route
             key={mod.id}
             path={mod.path}

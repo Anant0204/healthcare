@@ -45,18 +45,20 @@ model RolePermission {
 }
 
 model User {
-  id            String         @id @default(uuid())
-  email         String         @unique
-  passwordHash  String
-  firstName     String
-  lastName      String
-  isActive      Boolean        @default(true)
-  roleId        String
-  role          Role           @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  lastLoginAt   DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  refreshTokens RefreshToken[]
+  id                  String         @id @default(uuid())
+  email               String         @unique
+  passwordHash        String
+  firstName           String
+  lastName            String
+  isActive            Boolean        @default(true)
+  roleId              String
+  role                Role           @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  lastLoginAt         DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  refreshTokens       RefreshToken[]
+  createdServiceUsers ServiceUser[]  @relation("ServiceUserCreatedBy")
+  updatedServiceUsers ServiceUser[]  @relation("ServiceUserUpdatedBy")
 
   @@index([roleId])
   @@map("users")
@@ -79,4 +81,43 @@ model RefreshToken {
   @@index([familyId])
   @@index([expiresAt])
   @@map("refresh_tokens")
+}
+
+enum ServiceUserStatus {
+  ACTIVE
+  INACTIVE
+  ARCHIVED
+}
+
+model ServiceUser {
+  id                    String            @id @default(uuid())
+  referenceCode         String            @unique
+  firstName             String
+  lastName              String
+  preferredName         String?
+  dateOfBirth           DateTime          @db.Date
+  gender                String?
+  phone                 String?
+  email                 String?
+  addressLine1          String
+  addressLine2          String?
+  city                  String
+  county                String?
+  postcode              String
+  emergencyContactName  String
+  emergencyContactPhone String
+  emergencyContactRel   String
+  status                ServiceUserStatus @default(ACTIVE)
+  archivedAt            DateTime?
+  createdById           String
+  updatedById           String?
+  createdBy             User              @relation("ServiceUserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy             User?             @relation("ServiceUserUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  @@index([status])
+  @@index([lastName, firstName])
+  @@index([createdById])
+  @@map("service_users")
 }

@@ -12,6 +12,7 @@ const ROLE_PERMISSIONS = {
     'compliance:view',
     'policies:view',
     'audits:view',
+    'service_users:view',
     'care_plans:view',
     'risk_assessments:view',
     'daily_care_notes:view',
@@ -29,6 +30,7 @@ const ROLE_PERMISSIONS = {
     'compliance:view',
     'policies:view',
     'audits:view',
+    'service_users:view',
     'care_plans:view',
     'risk_assessments:view',
     'daily_care_notes:view',
@@ -37,6 +39,7 @@ const ROLE_PERMISSIONS = {
   ],
   NURSE: [
     'dashboard:view',
+    'service_users:view',
     'care_plans:view',
     'risk_assessments:view',
     'daily_care_notes:view',
@@ -101,13 +104,12 @@ describe('Role-Based 8-Menu Sidebar Visibility', () => {
     );
   });
 
-  it('CARE_WORKER sees only the 4 assigned main menus', () => {
+  it('CARE_WORKER sees only the 3 assigned main menus (no unrestricted Service Users access)', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('CARE_WORKER'));
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
-        'Service Users',
         'Care Plans & Risk',
         'Daily Care Notes',
       ]

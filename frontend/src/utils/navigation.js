@@ -73,7 +73,7 @@ export const MAIN_SIDEBAR_MENUS = [
     name: 'Service Users',
     path: '/service-users',
     icon: UserCheck,
-    permission: 'care_plans:view',
+    permission: 'service_users:view',
     description: 'Service user profiles and care recipient directory.',
   },
   {

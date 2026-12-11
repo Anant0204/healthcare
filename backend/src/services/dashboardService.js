@@ -9,10 +9,11 @@ export async function getDashboardSummary(prisma) {
     throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
   }
 
-  const [totalUsers, activeUsers, totalRoles, recentLogins] = await Promise.all([
+  const [totalUsers, activeUsers, totalRoles, activeServiceUsers, recentLogins] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { isActive: true } }),
     prisma.role.count(),
+    prisma.serviceUser.count({ where: { status: 'ACTIVE' } }),
     prisma.user.findMany({
       where: { lastLoginAt: { not: null } },
       select: {
@@ -40,9 +41,9 @@ export async function getDashboardSummary(prisma) {
         message: 'Data will appear when Staff Records & HR Management modules are available.',
       },
       activeClients: {
-        status: 'module_pending',
-        value: null,
-        message: 'Data will appear when Care Plans module is available.',
+        status: 'active',
+        value: activeServiceUsers,
+        message: 'Active service users in PostgreSQL',
       },
       pendingTasks: {
         status: 'module_pending',

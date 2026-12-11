@@ -101,6 +101,9 @@ function createInMemoryPrisma(seedData) {
     permission: {
       findMany: async () => state.permissions,
     },
+    serviceUser: {
+      count: async () => 0,
+    },
     refreshToken: {
       create: async ({ data }) => {
         const rec = {

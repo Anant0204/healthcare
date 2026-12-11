@@ -26,7 +26,15 @@ Base URL: `http://localhost:5000/api`
 
 ## Dashboard (`/api/dashboard`)
 - `GET /api/dashboard/summary` (Protected: Bearer JWT + `dashboard:view`)
-  - Returns live DB counts (`foundation`: `totalUsers`, `activeUsers`, `totalRoles`), recent authentication activity, and `module_pending` states for unimplemented business modules.
+  - Returns live DB counts (`foundation`: `totalUsers`, `activeUsers`, `totalRoles`), real `activeClients` count from `ServiceUser` (`status = 'ACTIVE'`), recent authentication activity, and `module_pending` states for unimplemented business modules.
+
+## Service User Management (`/api/service-users`)
+All endpoints require `authenticate`. All write endpoints (`POST`, `PATCH`) enforce `rejectDemoWrites` (`403 DEMO_READ_ONLY` for demo accounts).
+- `GET /api/service-users` (`service_users:view`) — Paginated list (`page`, `limit`, `search`, `status`).
+- `GET /api/service-users/:id` (`service_users:view`) — Full service user profile with `createdBy`/`updatedBy` summary.
+- `POST /api/service-users` (`service_users:create`) — Create service user (`201`, `409 DUPLICATE_REFERENCE_CODE` on duplicate `referenceCode`).
+- `PATCH /api/service-users/:id` (`service_users:edit`) — Update profile/contact/address/emergency contact fields.
+- `PATCH /api/service-users/:id/status` (`service_users:archive`) — Update status (`ACTIVE`, `INACTIVE`, `ARCHIVED`) and manage `archivedAt`.
 
 ## User Management (`/api/users`) — Protected: `users:manage`
 - `GET /api/users` — List all users (omits `passwordHash`).
