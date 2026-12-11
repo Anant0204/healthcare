@@ -5,6 +5,7 @@ import userRoutes from './userRoutes.js';
 import roleRoutes from './roleRoutes.js';
 import dashboardRoutes from './dashboardRoutes.js';
 import serviceUserRoutes from './serviceUserRoutes.js';
+import carePlanRoutes from './carePlanRoutes.js';
 
 const router = Router();
 
@@ -14,5 +15,6 @@ router.use('/users', userRoutes);
 router.use('/roles', roleRoutes);
 router.use('/dashboard', dashboardRoutes);
 router.use('/service-users', serviceUserRoutes);
+router.use('/care-plans', carePlanRoutes);
 
 export default router;

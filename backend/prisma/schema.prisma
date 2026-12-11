@@ -59,6 +59,11 @@ model User {
   refreshTokens       RefreshToken[]
   createdServiceUsers ServiceUser[]  @relation("ServiceUserCreatedBy")
   updatedServiceUsers ServiceUser[]  @relation("ServiceUserUpdatedBy")
+  ownedCarePlans      CarePlan[]     @relation("CarePlanLeadOwner")
+  createdCarePlans    CarePlan[]     @relation("CarePlanCreatedBy")
+  updatedCarePlans    CarePlan[]     @relation("CarePlanUpdatedBy")
+  carePlanVersions    CarePlanVersion[] @relation("CarePlanVersionCreatedBy")
+  carePlanReviews     CarePlanReview[]  @relation("CarePlanReviewedBy")
 
   @@index([roleId])
   @@map("users")
@@ -115,9 +120,90 @@ model ServiceUser {
   updatedBy             User?             @relation("ServiceUserUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
+  carePlans             CarePlan[]
 
   @@index([status])
   @@index([lastName, firstName])
   @@index([createdById])
   @@map("service_users")
+}
+
+enum CarePlanStatus {
+  DRAFT
+  ACTIVE
+  UNDER_REVIEW
+  ARCHIVED
+}
+
+enum ReviewOutcome {
+  NO_CHANGES_REQUIRED
+  UPDATED
+  ESCALATED_FOR_CLINICAL_REVIEW
+}
+
+model CarePlan {
+  id             String         @id @default(uuid())
+  planReference  String         @unique
+  serviceUserId  String
+  serviceUser    ServiceUser    @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  title          String
+  domain         String
+  summary        String
+  goals          String
+  supportNeeds   String
+  preferences    String?
+  status         CarePlanStatus @default(DRAFT)
+  currentVersion Int            @default(1)
+  startDate      DateTime       @db.Date
+  nextReviewDate DateTime       @db.Date
+  lastReviewedAt DateTime?
+  leadOwnerId    String
+  leadOwner      User           @relation("CarePlanLeadOwner", fields: [leadOwnerId], references: [id], onDelete: Restrict)
+  createdById    String
+  createdBy      User           @relation("CarePlanCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById    String?
+  updatedBy      User?          @relation("CarePlanUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  archivedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  versions       CarePlanVersion[]
+  reviews        CarePlanReview[]
+
+  @@index([serviceUserId, status])
+  @@index([nextReviewDate])
+  @@index([leadOwnerId])
+  @@map("care_plans")
+}
+
+model CarePlanVersion {
+  id            String   @id @default(uuid())
+  carePlanId    String
+  carePlan      CarePlan @relation(fields: [carePlanId], references: [id], onDelete: Cascade)
+  versionNumber Int
+  snapshot      Json
+  changeReason  String
+  createdById   String
+  createdBy     User     @relation("CarePlanVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime @default(now())
+
+  @@unique([carePlanId, versionNumber])
+  @@index([carePlanId])
+  @@map("care_plan_versions")
+}
+
+model CarePlanReview {
+  id               String        @id @default(uuid())
+  carePlanId       String
+  carePlan         CarePlan      @relation(fields: [carePlanId], references: [id], onDelete: Cascade)
+  reviewedById     String
+  reviewedBy       User          @relation("CarePlanReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+  reviewedAt       DateTime      @default(now())
+  outcome          ReviewOutcome
+  notes            String
+  nextReviewDate   DateTime      @db.Date
+  resultingVersion Int
+
+  @@index([carePlanId, reviewedAt])
+  @@map("care_plan_reviews")
 }

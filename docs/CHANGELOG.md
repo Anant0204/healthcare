@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.2] - Phase 3.2: Care Plans & Reviews
+
+### Added
+- `CarePlan`, `CarePlanVersion`, and `CarePlanReview` Prisma models with `CarePlanStatus` and `ReviewOutcome` enums (`20261211112136_phase3_2_care_plans`).
+- Granular `care_plans:create`, `care_plans:edit`, `care_plans:review`, and `care_plans:archive` permissions, plus record-level `CARE_WORKER` scoping.
+- `/api/care-plans` REST APIs with optimistic concurrency (`expectedVersion` -> `409 VERSION_CONFLICT`), immutable version snapshots, append-only reviews, status state machine, and `/owners` lookup without exposing `email`.
+- Frontend `CarePlansListPage`, `CarePlanFormPage`, `CarePlanDetailPage`, and `CarePlanReviewForm`.
+- Live PostgreSQL integration tests (`backend/tests/carePlans.test.js`).
+
 ## [0.3.1] - Phase 3.1: Service User Management
 
 ### Added

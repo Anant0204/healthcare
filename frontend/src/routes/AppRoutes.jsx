@@ -12,11 +12,14 @@ import { RolesPage } from '@/modules/admin/RolesPage';
 import { ServiceUsersListPage } from '@/modules/serviceUsers/ServiceUsersListPage';
 import { ServiceUserFormPage } from '@/modules/serviceUsers/ServiceUserFormPage';
 import { ServiceUserDetailPage } from '@/modules/serviceUsers/ServiceUserDetailPage';
+import { CarePlansListPage } from '@/modules/carePlans/CarePlansListPage';
+import { CarePlanFormPage } from '@/modules/carePlans/CarePlanFormPage';
+import { CarePlanDetailPage } from '@/modules/carePlans/CarePlanDetailPage';
 import { PLACEHOLDER_MODULE_ROUTES } from '@/utils/navigation';
 
 export function AppRoutes() {
   const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
-    (mod) => mod.id !== 'service-users'
+    (mod) => mod.id !== 'service-users' && mod.id !== 'care-plans'
   );
 
   return (
@@ -71,6 +74,42 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="service_users:edit">
               <ServiceUserFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/care-plans"
+          element={
+            <PermissionRoute permission="care_plans:view">
+              <CarePlansListPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/care-plans/new"
+          element={
+            <PermissionRoute permission="care_plans:create">
+              <CarePlanFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/care-plans/:id"
+          element={
+            <PermissionRoute permission="care_plans:view">
+              <CarePlanDetailPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/care-plans/:id/edit"
+          element={
+            <PermissionRoute permission="care_plans:edit">
+              <CarePlanFormPage />
             </PermissionRoute>
           }
         />
