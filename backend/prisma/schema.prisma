@@ -81,6 +81,41 @@ model User {
   marWitnessed        MedicationAdministration[] @relation("MarWitnessedBy")
   marCorrections      MedicationAdministrationCorrection[] @relation("MarCorrectedBy")
 
+  // Phase 4 — HR, Staff Records, Recruitment & Training
+  staffProfile            StaffProfile?        @relation("StaffProfileUser")
+  createdStaffProfiles    StaffProfile[]       @relation("StaffProfileCreatedBy")
+  updatedStaffProfiles    StaffProfile[]       @relation("StaffProfileUpdatedBy")
+  createdStaffDocuments   StaffDocument[]      @relation("StaffDocumentCreatedBy")
+  updatedStaffDocuments   StaffDocument[]      @relation("StaffDocumentUpdatedBy")
+  managedVacancies        RecruitmentVacancy[] @relation("VacancyHiringManager")
+  createdVacancies        RecruitmentVacancy[] @relation("VacancyCreatedBy")
+  updatedVacancies        RecruitmentVacancy[] @relation("VacancyUpdatedBy")
+  createdApplicants       RecruitmentApplicant[] @relation("ApplicantCreatedBy")
+  updatedApplicants       RecruitmentApplicant[] @relation("ApplicantUpdatedBy")
+  createdTrainingCourses  TrainingCourse[]     @relation("TrainingCourseCreatedBy")
+  recordedTrainings       TrainingRecord[]     @relation("TrainingRecordedBy")
+  updatedTrainings        TrainingRecord[]     @relation("TrainingUpdatedBy")
+
+  // Phase 5 — Policies & Compliance
+  ownedPolicies           PolicyDocument[]        @relation("PolicyOwner")
+  createdPolicies         PolicyDocument[]        @relation("PolicyCreatedBy")
+  updatedPolicies         PolicyDocument[]        @relation("PolicyUpdatedBy")
+  createdPolicyVersions   PolicyVersion[]         @relation("PolicyVersionCreatedBy")
+  policyAcknowledgements  PolicyAcknowledgement[] @relation("PolicyAcknowledgedBy")
+  recordedPolicyAcks      PolicyAcknowledgement[] @relation("PolicyAckRecordedBy")
+  ownedComplianceRecords  ComplianceRecord[]      @relation("ComplianceOwner")
+  createdCompliance       ComplianceRecord[]      @relation("ComplianceCreatedBy")
+  updatedCompliance       ComplianceRecord[]      @relation("ComplianceUpdatedBy")
+
+  // Phase 6 — Audits & Action Plans
+  conductedAudits         AuditRecord[]           @relation("AuditAuditor")
+  createdAudits           AuditRecord[]           @relation("AuditCreatedBy")
+  updatedAudits           AuditRecord[]           @relation("AuditUpdatedBy")
+  createdAuditFindings    AuditFinding[]          @relation("AuditFindingCreatedBy")
+  ownedActionPlans        ActionPlan[]            @relation("ActionPlanOwner")
+  createdActionPlans      ActionPlan[]            @relation("ActionPlanCreatedBy")
+  updatedActionPlans      ActionPlan[]            @relation("ActionPlanUpdatedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -142,6 +177,9 @@ model ServiceUser {
   dailyCareNotes        DailyCareNote[]
   medicationRecords     MedicationRecord[]
   marAdministrations     MedicationAdministration[]
+  complianceRecords     ComplianceRecord[]
+  auditRecords          AuditRecord[]
+  actionPlans           ActionPlan[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -370,6 +408,7 @@ model RiskControlAction {
   createdBy        User                    @relation("RiskActionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   createdAt        DateTime                @default(now())
   updatedAt        DateTime                @updatedAt
+  actionPlans      ActionPlan[]
 
   @@index([riskAssessmentId, status])
   @@index([ownerUserId])
@@ -526,4 +565,454 @@ model MedicationAdministrationCorrection {
   @@unique([administrationId, correctionNumber])
   @@index([administrationId, createdAt])
   @@map("medication_administration_corrections")
+}
+
+// ============================================================================
+// PHASE 4 — HR MANAGEMENT, STAFF RECORDS, RECRUITMENT & TRAINING
+// ============================================================================
+
+enum EmploymentStatus {
+  ACTIVE
+  ON_LEAVE
+  SUSPENDED
+  TERMINATED
+}
+
+enum StaffDocumentStatus {
+  VALID
+  EXPIRING_SOON
+  EXPIRED
+  ARCHIVED
+}
+
+enum VacancyStatus {
+  DRAFT
+  OPEN
+  ON_HOLD
+  CLOSED
+}
+
+enum ApplicantStage {
+  APPLIED
+  SCREENING
+  INTERVIEW
+  OFFER
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum TrainingStatus {
+  SCHEDULED
+  COMPLETED
+  EXPIRED
+  CANCELLED
+}
+
+model StaffProfile {
+  id               String           @id @default(uuid())
+  employeeCode     String           @unique
+  userId           String?          @unique
+  user             User?            @relation("StaffProfileUser", fields: [userId], references: [id], onDelete: SetNull)
+  firstName        String
+  lastName         String
+  email            String           @unique
+  phone            String?
+  jobTitle         String
+  department       String?
+  employmentType   String?
+  employmentStatus EmploymentStatus @default(ACTIVE)
+  startDate        DateTime         @db.Date
+  endDate          DateTime?        @db.Date
+  createdById      String
+  createdBy        User             @relation("StaffProfileCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById      String?
+  updatedBy        User?            @relation("StaffProfileUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  documents        StaffDocument[]
+  trainingRecords  TrainingRecord[]
+  complianceItems  ComplianceRecord[]
+  policyAcks       PolicyAcknowledgement[]
+  hiredFrom        RecruitmentApplicant? @relation("HiredApplicantStaff")
+
+  @@index([employmentStatus])
+  @@index([lastName, firstName])
+  @@map("staff_profiles")
+}
+
+model StaffDocument {
+  id              String              @id @default(uuid())
+  staffId         String
+  staff           StaffProfile        @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  documentType    String
+  title           String
+  referenceNumber String?
+  issuedDate      DateTime?           @db.Date
+  expiryDate      DateTime?           @db.Date
+  status          StaffDocumentStatus @default(VALID)
+  notes           String?
+  createdById     String
+  createdBy       User                @relation("StaffDocumentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById     String?
+  updatedBy       User?               @relation("StaffDocumentUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([staffId, status])
+  @@index([expiryDate])
+  @@map("staff_documents")
+}
+
+model RecruitmentVacancy {
+  id              String                 @id @default(uuid())
+  vacancyCode     String                 @unique
+  title           String
+  department      String?
+  description     String
+  status          VacancyStatus          @default(DRAFT)
+  closingDate     DateTime?              @db.Date
+  hiringManagerId String
+  hiringManager   User                   @relation("VacancyHiringManager", fields: [hiringManagerId], references: [id], onDelete: Restrict)
+  createdById     String
+  createdBy       User                   @relation("VacancyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById     String?
+  updatedBy       User?                  @relation("VacancyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  applicants      RecruitmentApplicant[]
+
+  @@index([status])
+  @@index([hiringManagerId])
+  @@map("recruitment_vacancies")
+}
+
+model RecruitmentApplicant {
+  id           String             @id @default(uuid())
+  vacancyId    String
+  vacancy      RecruitmentVacancy @relation(fields: [vacancyId], references: [id], onDelete: Restrict)
+  firstName    String
+  lastName     String
+  email        String
+  phone        String?
+  stage        ApplicantStage     @default(APPLIED)
+  notes        String?
+  appliedAt    DateTime           @default(now())
+  hiredStaffId String?            @unique
+  hiredStaff   StaffProfile?      @relation("HiredApplicantStaff", fields: [hiredStaffId], references: [id], onDelete: Restrict)
+  createdById  String
+  createdBy    User               @relation("ApplicantCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById  String?
+  updatedBy    User?              @relation("ApplicantUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([vacancyId, email])
+  @@index([vacancyId, stage])
+  @@map("recruitment_applicants")
+}
+
+model TrainingCourse {
+  id             String           @id @default(uuid())
+  code           String           @unique
+  title          String
+  category       String?
+  isMandatory    Boolean          @default(false)
+  validityMonths Int?
+  isActive       Boolean          @default(true)
+  createdById    String
+  createdBy      User             @relation("TrainingCourseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  records        TrainingRecord[]
+
+  @@index([isActive, isMandatory])
+  @@map("training_courses")
+}
+
+model TrainingRecord {
+  id             String         @id @default(uuid())
+  staffId        String
+  staff          StaffProfile   @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  courseId       String
+  course         TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  status         TrainingStatus @default(SCHEDULED)
+  scheduledDate  DateTime?      @db.Date
+  completedDate  DateTime?      @db.Date
+  expiryDate     DateTime?      @db.Date
+  provider       String?
+  certificateRef String?
+  notes          String?
+  recordedById   String
+  recordedBy     User           @relation("TrainingRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  updatedById    String?
+  updatedBy      User?          @relation("TrainingUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([staffId, status])
+  @@index([courseId, status])
+  @@index([expiryDate])
+  @@index([scheduledDate])
+  @@map("training_records")
+}
+
+// ============================================================================
+// PHASE 5 — POLICIES & COMPLIANCE
+// ============================================================================
+
+enum PolicyStatus {
+  DRAFT
+  ACTIVE
+  UNDER_REVIEW
+  ARCHIVED
+}
+
+enum AcknowledgementMethod {
+  SELF_SERVICE
+  ADMIN_RECORDED
+}
+
+enum ComplianceScope {
+  ORGANIZATION
+  STAFF
+  SERVICE_USER
+}
+
+enum ComplianceStatus {
+  COMPLIANT
+  DUE_SOON
+  OVERDUE
+  NON_COMPLIANT
+  ARCHIVED
+}
+
+model PolicyDocument {
+  id             String          @id @default(uuid())
+  policyCode     String          @unique
+  title          String
+  category       String
+  status         PolicyStatus    @default(DRAFT)
+  currentVersion Int             @default(1)
+  effectiveDate  DateTime?       @db.Date
+  reviewDate     DateTime        @db.Date
+  ownerId        String
+  owner          User            @relation("PolicyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  createdById    String
+  createdBy      User            @relation("PolicyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById    String?
+  updatedBy      User?           @relation("PolicyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  archivedAt     DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  versions       PolicyVersion[]
+
+  @@index([status, reviewDate])
+  @@index([ownerId])
+  @@map("policy_documents")
+}
+
+model PolicyVersion {
+  id                  String                  @id @default(uuid())
+  policyId            String
+  policy              PolicyDocument          @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  versionNumber       Int
+  contentText         String
+  externalDocumentUrl String?
+  contentChecksum     String?
+  changeReason        String
+  createdById         String
+  createdBy           User                    @relation("PolicyVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt           DateTime                @default(now())
+
+  acknowledgements    PolicyAcknowledgement[]
+
+  @@unique([policyId, versionNumber])
+  @@index([policyId])
+  @@map("policy_versions")
+}
+
+model PolicyAcknowledgement {
+  id                    String                @id @default(uuid())
+  policyVersionId       String
+  policyVersion         PolicyVersion         @relation(fields: [policyVersionId], references: [id], onDelete: Restrict)
+  staffId               String?
+  staff                 StaffProfile?         @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  userId                String?
+  user                  User?                 @relation("PolicyAcknowledgedBy", fields: [userId], references: [id], onDelete: Restrict)
+  recordedById          String
+  recordedBy            User                  @relation("PolicyAckRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  acknowledgementMethod AcknowledgementMethod @default(SELF_SERVICE)
+  acknowledgedAt        DateTime              @default(now())
+  supersededAt          DateTime?
+  supersededReason      String?
+
+  @@index([policyVersionId])
+  @@index([staffId])
+  @@index([userId])
+  @@map("policy_acknowledgements")
+}
+
+model ComplianceRecord {
+  id            String           @id @default(uuid())
+  complianceRef String           @unique
+  scope         ComplianceScope
+  category      String
+  title         String
+  description   String?
+  status        ComplianceStatus @default(COMPLIANT)
+  dueDate       DateTime         @db.Date
+  lastCheckedAt DateTime?
+  ownerUserId   String
+  ownerUser     User             @relation("ComplianceOwner", fields: [ownerUserId], references: [id], onDelete: Restrict)
+  staffId       String?
+  staff         StaffProfile?    @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  serviceUserId String?
+  serviceUser   ServiceUser?     @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  createdById   String
+  createdBy     User             @relation("ComplianceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById   String?
+  updatedBy     User?            @relation("ComplianceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  actionPlans   ActionPlan[]
+
+  @@index([scope, status, dueDate])
+  @@index([ownerUserId])
+  @@index([staffId])
+  @@index([serviceUserId])
+  @@map("compliance_records")
+}
+
+// ============================================================================
+// PHASE 6 — AUDITS & ACTION PLANS
+// ============================================================================
+
+enum AuditStatus {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum FindingSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum FindingStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum ActionPlanSource {
+  AUDIT
+  COMPLIANCE
+  RISK
+  GENERAL
+}
+
+enum ActionPlanPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ActionPlanStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model AuditRecord {
+  id            String         @id @default(uuid())
+  auditRef      String         @unique
+  title         String
+  auditType     String
+  scopeSummary  String?
+  auditDate     DateTime       @db.Date
+  status        AuditStatus    @default(PLANNED)
+  auditorId     String
+  auditor       User           @relation("AuditAuditor", fields: [auditorId], references: [id], onDelete: Restrict)
+  serviceUserId String?
+  serviceUser   ServiceUser?   @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  completedAt   DateTime?
+  createdById   String
+  createdBy     User           @relation("AuditCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById   String?
+  updatedBy     User?          @relation("AuditUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  findings      AuditFinding[]
+
+  @@index([status, auditDate])
+  @@index([auditorId])
+  @@map("audit_records")
+}
+
+model AuditFinding {
+  id             String          @id @default(uuid())
+  auditId        String
+  audit          AuditRecord     @relation(fields: [auditId], references: [id], onDelete: Restrict)
+  findingNumber  Int
+  severity       FindingSeverity @default(MEDIUM)
+  description    String
+  recommendation String?
+  status         FindingStatus   @default(OPEN)
+  resolvedAt     DateTime?
+  createdById    String
+  createdBy      User            @relation("AuditFindingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  actionPlans    ActionPlan[]
+
+  @@unique([auditId, findingNumber])
+  @@index([auditId, status])
+  @@map("audit_findings")
+}
+
+model ActionPlan {
+  id                  String             @id @default(uuid())
+  actionRef           String             @unique
+  title               String
+  description         String
+  sourceModule        ActionPlanSource   @default(GENERAL)
+  priority            ActionPlanPriority @default(MEDIUM)
+  status              ActionPlanStatus   @default(OPEN)
+  dueDate             DateTime           @db.Date
+  completedAt         DateTime?
+  ownerId             String
+  owner               User               @relation("ActionPlanOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  auditFindingId      String?
+  auditFinding        AuditFinding?      @relation(fields: [auditFindingId], references: [id], onDelete: Restrict)
+  complianceRecordId  String?
+  complianceRecord    ComplianceRecord?  @relation(fields: [complianceRecordId], references: [id], onDelete: Restrict)
+  riskControlActionId String?
+  riskControlAction   RiskControlAction? @relation(fields: [riskControlActionId], references: [id], onDelete: Restrict)
+  serviceUserId       String?
+  serviceUser         ServiceUser?       @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  createdById         String
+  createdBy           User               @relation("ActionPlanCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById         String?
+  updatedBy           User?              @relation("ActionPlanUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([status, dueDate])
+  @@index([ownerId, status])
+  @@index([auditFindingId])
+  @@index([complianceRecordId])
+  @@index([riskControlActionId])
+  @@map("action_plans")
 }
