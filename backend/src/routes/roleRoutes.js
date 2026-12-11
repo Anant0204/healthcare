@@ -5,7 +5,7 @@ import {
   postRole,
   putRolePermissions,
 } from '../controllers/roleController.js';
-import { authenticate, requirePermissions } from '../middleware/auth.js';
+import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import {
   createRoleSchema,
@@ -15,7 +15,7 @@ import {
 
 const router = Router();
 
-router.use(authenticate, requirePermissions('roles:manage'));
+router.use(authenticate, rejectDemoWrites, requirePermissions('roles:manage'));
 
 router.get('/', getRoles);
 router.get('/permissions', getPermissions);

@@ -167,21 +167,31 @@ describe('Phase 2 Authentication, RBAC & Dashboard API', () => {
       { id: 'p2', key: 'users:manage', module: 'System Administration' },
       { id: 'p3', key: 'roles:manage', module: 'System Administration' },
       { id: 'p4', key: 'daily_care_notes:view', module: 'Daily Care Notes' },
+      { id: 'p5', key: 'medication_records:view', module: 'Medication Records (MAR)' },
+      { id: 'p6', key: 'compliance:view', module: 'Compliance Management' },
     ];
     const roles = [
       { id: '11111111-1111-1111-1111-111111111111', name: 'ADMIN', description: 'Admin', isSystem: true },
       { id: '22222222-2222-2222-2222-222222222222', name: 'CARE_WORKER', description: 'Worker', isSystem: false },
-      { id: '33333333-3333-3333-3333-333333333333', name: 'DEMO', description: 'Demo Read-Only', isSystem: true },
+      { id: '33333333-3333-3333-3333-333333333333', name: 'CARE_MANAGER', description: 'Manager', isSystem: false },
+      { id: '44444444-4444-4444-4444-444444444444', name: 'NURSE', description: 'Nurse', isSystem: false },
     ];
     const rolePermissions = [
       { roleId: roles[0].id, permissionId: 'p1' },
       { roleId: roles[0].id, permissionId: 'p2' },
       { roleId: roles[0].id, permissionId: 'p3' },
       { roleId: roles[0].id, permissionId: 'p4' },
+      { roleId: roles[0].id, permissionId: 'p5' },
+      { roleId: roles[0].id, permissionId: 'p6' },
       { roleId: roles[1].id, permissionId: 'p1' },
       { roleId: roles[1].id, permissionId: 'p4' },
       { roleId: roles[2].id, permissionId: 'p1' },
       { roleId: roles[2].id, permissionId: 'p4' },
+      { roleId: roles[2].id, permissionId: 'p5' },
+      { roleId: roles[2].id, permissionId: 'p6' },
+      { roleId: roles[3].id, permissionId: 'p1' },
+      { roleId: roles[3].id, permissionId: 'p4' },
+      { roleId: roles[3].id, permissionId: 'p5' },
     ];
     const demoPasswordHash = await bcrypt.hash('DemoStrongPass123', 10);
     const users = [
@@ -209,12 +219,45 @@ describe('Phase 2 Authentication, RBAC & Dashboard API', () => {
       },
       {
         id: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
-        email: 'demo@beaumontridge.test',
+        email: 'admin.demo@beaumontridge.test',
         passwordHash: demoPasswordHash,
         firstName: 'Demo',
-        lastName: 'Reviewer',
+        lastName: 'Admin',
+        isActive: true,
+        roleId: roles[0].id,
+        lastLoginAt: null,
+        createdAt: new Date(),
+      },
+      {
+        id: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+        email: 'manager.demo@beaumontridge.test',
+        passwordHash: demoPasswordHash,
+        firstName: 'Demo',
+        lastName: 'Care Manager',
         isActive: true,
         roleId: roles[2].id,
+        lastLoginAt: null,
+        createdAt: new Date(),
+      },
+      {
+        id: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+        email: 'nurse.demo@beaumontridge.test',
+        passwordHash: demoPasswordHash,
+        firstName: 'Demo',
+        lastName: 'Nurse',
+        isActive: true,
+        roleId: roles[3].id,
+        lastLoginAt: null,
+        createdAt: new Date(),
+      },
+      {
+        id: 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+        email: 'worker.demo@beaumontridge.test',
+        passwordHash: demoPasswordHash,
+        firstName: 'Demo',
+        lastName: 'Care Worker',
+        isActive: true,
+        roleId: roles[1].id,
         lastLoginAt: null,
         createdAt: new Date(),
       },
@@ -401,78 +444,118 @@ describe('Phase 2 Authentication, RBAC & Dashboard API', () => {
   });
 
   it('returns 503 DEMO_NOT_CONFIGURED when demo login is disabled', async () => {
-    app.locals.demoConfig = { demoEnabled: false, demoEmail: undefined };
-    const res = await fetch(`${baseUrl}/api/auth/demo-login`, { method: 'POST' });
+    app.locals.demoConfig = { demoEnabled: false, demoEmails: {} };
+    const res = await fetch(`${baseUrl}/api/auth/demo-login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'ADMIN' }),
+    });
     assert.equal(res.status, 503);
     const body = await res.json();
     assert.equal(body.error.code, 'DEMO_NOT_CONFIGURED');
     delete app.locals.demoConfig;
   });
 
-  it('demo-login issues real JWT & cookie for DEMO role and enforces strictly read-only permissions', async () => {
-    app.locals.demoConfig = { demoEnabled: true, demoEmail: 'demo@beaumontridge.test' };
-    const res = await fetch(`${baseUrl}/api/auth/demo-login`, { method: 'POST' });
-    delete app.locals.demoConfig;
-
-    assert.equal(res.status, 200);
-    const body = await res.json();
-    assert.equal(body.success, true);
-    assert.ok(body.data.accessToken);
-    assert.equal(body.data.user.role.name, 'DEMO');
-    assert.equal('passwordHash' in body.data.user, false);
-
-    const demoToken = body.data.accessToken;
-    const demoCookie = extractCookie(
-      res.headers.getSetCookie?.() || res.headers.get('set-cookie'),
-      'br_refresh_token'
-    );
-    assert.ok(demoCookie);
-
-    // Allowed read-only dashboard summary
-    const dashRes = await fetch(`${baseUrl}/api/dashboard/summary`, {
-      headers: { Authorization: `Bearer ${demoToken}` },
-    });
-    assert.equal(dashRes.status, 200);
-
-    // Forbidden: user & role management endpoints
-    const usersGet = await fetch(`${baseUrl}/api/users`, {
-      headers: { Authorization: `Bearer ${demoToken}` },
-    });
-    assert.equal(usersGet.status, 403);
-
-    const usersPost = await fetch(`${baseUrl}/api/users`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${demoToken}`,
-        'Content-Type': 'application/json',
+  it('authenticates all 4 role-based demo accounts and enforces backend read-only mode', async () => {
+    app.locals.demoConfig = {
+      demoEnabled: true,
+      demoEmails: {
+        ADMIN: 'admin.demo@beaumontridge.test',
+        CARE_MANAGER: 'manager.demo@beaumontridge.test',
+        NURSE: 'nurse.demo@beaumontridge.test',
+        CARE_WORKER: 'worker.demo@beaumontridge.test',
       },
-      body: JSON.stringify({
-        email: 'new@beaumontridge.test',
-        password: 'NewUserPass123',
-        firstName: 'New',
-        lastName: 'User',
-        roleId: '11111111-1111-1111-1111-111111111111',
-      }),
-    });
-    assert.equal(usersPost.status, 403);
+    };
 
-    const rolesGet = await fetch(`${baseUrl}/api/roles`, {
-      headers: { Authorization: `Bearer ${demoToken}` },
-    });
-    assert.equal(rolesGet.status, 403);
+    try {
+      for (const role of ['ADMIN', 'CARE_MANAGER', 'NURSE', 'CARE_WORKER']) {
+        const res = await fetch(`${baseUrl}/api/auth/demo-login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role }),
+        });
+        assert.equal(res.status, 200);
+        const body = await res.json();
+        assert.equal(body.data.user.role.name, role);
+        assert.equal(body.data.user.isDemo, true);
+        assert.equal('passwordHash' in body.data.user, false);
+        assert.ok(body.data.accessToken);
 
-    const rolePut = await fetch(
-      `${baseUrl}/api/roles/33333333-3333-3333-3333-333333333333/permissions`,
-      {
-        method: 'PUT',
+        const dashRes = await fetch(`${baseUrl}/api/dashboard/summary`, {
+          headers: { Authorization: `Bearer ${body.data.accessToken}` },
+        });
+        assert.equal(dashRes.status, 200);
+      }
+
+      // Demo Admin can READ /api/users and /api/roles, but writes return 403 DEMO_READ_ONLY
+      const demoAdminRes = await fetch(`${baseUrl}/api/auth/demo-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'ADMIN' }),
+      });
+      const demoAdminToken = (await demoAdminRes.json()).data.accessToken;
+      const demoAdminCookie = extractCookie(
+        demoAdminRes.headers.getSetCookie?.() || demoAdminRes.headers.get('set-cookie'),
+        'br_refresh_token'
+      );
+
+      const usersGet = await fetch(`${baseUrl}/api/users`, {
+        headers: { Authorization: `Bearer ${demoAdminToken}` },
+      });
+      assert.equal(usersGet.status, 200);
+
+      const usersPost = await fetch(`${baseUrl}/api/users`, {
+        method: 'POST',
         headers: {
-          Authorization: `Bearer ${demoToken}`,
+          Authorization: `Bearer ${demoAdminToken}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ permissionKeys: ['users:manage'] }),
-      }
-    );
-    assert.equal(rolePut.status, 403);
+        body: JSON.stringify({
+          email: 'blocked@beaumontridge.test',
+          password: 'NewUserPass123',
+          firstName: 'Blocked',
+          lastName: 'User',
+          roleId: '11111111-1111-1111-1111-111111111111',
+        }),
+      });
+      assert.equal(usersPost.status, 403);
+      assert.equal((await usersPost.json()).error.code, 'DEMO_READ_ONLY');
+
+      const rolePut = await fetch(
+        `${baseUrl}/api/roles/22222222-2222-2222-2222-222222222222/permissions`,
+        {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${demoAdminToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ permissionKeys: ['dashboard:view'] }),
+        }
+      );
+      assert.equal(rolePut.status, 403);
+      assert.equal((await rolePut.json()).error.code, 'DEMO_READ_ONLY');
+
+      // Refresh & logout work for demo sessions
+      const refreshRes = await fetch(`${baseUrl}/api/auth/refresh`, {
+        method: 'POST',
+        headers: { Cookie: `br_refresh_token=${demoAdminCookie}` },
+      });
+      assert.equal(refreshRes.status, 200);
+      const refreshBody = await refreshRes.json();
+      assert.equal(refreshBody.data.user.isDemo, true);
+      const rotatedCookie = extractCookie(
+        refreshRes.headers.getSetCookie?.() || refreshRes.headers.get('set-cookie'),
+        'br_refresh_token'
+      );
+
+      const logoutRes = await fetch(`${baseUrl}/api/auth/logout`, {
+        method: 'POST',
+        headers: { Cookie: `br_refresh_token=${rotatedCookie}` },
+      });
+      assert.equal(logoutRes.status, 200);
+    } finally {
+      delete app.locals.demoConfig;
+    }
   });
 });
 

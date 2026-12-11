@@ -1,0 +1,121 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { getVisibleSidebarMenus } from '../../frontend/src/utils/navigation.js';
+
+const ROLE_PERMISSIONS = {
+  ADMIN: [
+    'dashboard:view',
+    'hr:view',
+    'staff_records:view',
+    'recruitment:view',
+    'training:view',
+    'compliance:view',
+    'policies:view',
+    'audits:view',
+    'care_plans:view',
+    'risk_assessments:view',
+    'daily_care_notes:view',
+    'medication_records:view',
+    'action_plans:view',
+    'users:manage',
+    'roles:manage',
+  ],
+  CARE_MANAGER: [
+    'dashboard:view',
+    'hr:view',
+    'staff_records:view',
+    'recruitment:view',
+    'training:view',
+    'compliance:view',
+    'policies:view',
+    'audits:view',
+    'care_plans:view',
+    'risk_assessments:view',
+    'daily_care_notes:view',
+    'medication_records:view',
+    'action_plans:view',
+  ],
+  NURSE: [
+    'dashboard:view',
+    'care_plans:view',
+    'risk_assessments:view',
+    'daily_care_notes:view',
+    'medication_records:view',
+  ],
+  CARE_WORKER: [
+    'dashboard:view',
+    'care_plans:view',
+    'daily_care_notes:view',
+  ],
+};
+
+function makeHasPermission(roleName) {
+  const set = new Set(ROLE_PERMISSIONS[roleName]);
+  return (key) => set.has(key);
+}
+
+describe('Role-Based 8-Menu Sidebar Visibility', () => {
+  it('ADMIN sees all 8 main menus and all submenus', () => {
+    const menus = getVisibleSidebarMenus(makeHasPermission('ADMIN'));
+    assert.deepEqual(
+      menus.map((m) => m.name),
+      [
+        'Dashboard',
+        'Staff & HR',
+        'Service Users',
+        'Care Plans & Risk',
+        'Daily Care Notes',
+        'Medication (MAR)',
+        'Compliance & Governance',
+        'Reports',
+      ]
+    );
+    assert.equal(menus.find((m) => m.id === 'staff-hr').children.length, 4);
+    assert.equal(menus.find((m) => m.id === 'care-plans-risk').children.length, 2);
+    assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 4);
+  });
+
+  it('CARE_MANAGER sees all 8 main menus without Admin permissions', () => {
+    const hasPerm = makeHasPermission('CARE_MANAGER');
+    const menus = getVisibleSidebarMenus(hasPerm);
+    assert.equal(menus.length, 8);
+    assert.equal(hasPerm('users:manage'), false);
+    assert.equal(hasPerm('roles:manage'), false);
+  });
+
+  it('NURSE sees only the 5 assigned main menus', () => {
+    const menus = getVisibleSidebarMenus(makeHasPermission('NURSE'));
+    assert.deepEqual(
+      menus.map((m) => m.name),
+      [
+        'Dashboard',
+        'Service Users',
+        'Care Plans & Risk',
+        'Daily Care Notes',
+        'Medication (MAR)',
+      ]
+    );
+    assert.deepEqual(
+      menus.find((m) => m.id === 'care-plans-risk').children.map((c) => c.name),
+      ['Care Plans', 'Risk Assessments']
+    );
+  });
+
+  it('CARE_WORKER sees only the 4 assigned main menus', () => {
+    const menus = getVisibleSidebarMenus(makeHasPermission('CARE_WORKER'));
+    assert.deepEqual(
+      menus.map((m) => m.name),
+      [
+        'Dashboard',
+        'Service Users',
+        'Care Plans & Risk',
+        'Daily Care Notes',
+      ]
+    );
+    assert.deepEqual(
+      menus.find((m) => m.id === 'care-plans-risk').children.map((c) => c.name),
+      ['Care Plans']
+    );
+  });
+});
+

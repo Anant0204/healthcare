@@ -48,8 +48,8 @@ export function AuthProvider({ children }) {
     return data.user;
   }, []);
 
-  const loginDemo = useCallback(async () => {
-    const data = await authService.loginDemo();
+  const loginDemo = useCallback(async (role) => {
+    const data = await authService.loginDemo(role);
     setUser(data.user);
     return data.user;
   }, []);
@@ -71,7 +71,7 @@ export function AuthProvider({ children }) {
     [user]
   );
 
-  const isDemoMode = user?.role?.name === 'DEMO';
+  const isDemoMode = Boolean(user?.isDemo);
 
   const value = useMemo(
     () => ({

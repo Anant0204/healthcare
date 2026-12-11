@@ -9,8 +9,9 @@ import {
   signRefreshToken,
   verifyRefreshToken,
 } from '../utils/jwt.js';
+import { getDemoEmailForRole, isDemoAccountEmail } from '../utils/demoAccounts.js';
 
-export function sanitizeUser(user) {
+export function sanitizeUser(user, configOverride = {}) {
   const permissions = Array.isArray(user.permissions)
     ? user.permissions
     : (user.role?.permissions || []).map((rp) => rp.permission?.key || rp).filter(Boolean);
@@ -21,6 +22,7 @@ export function sanitizeUser(user) {
     firstName: user.firstName,
     lastName: user.lastName,
     isActive: user.isActive,
+    isDemo: isDemoAccountEmail(user.email, configOverride),
     lastLoginAt: user.lastLoginAt,
     createdAt: user.createdAt,
     role: user.role
@@ -42,7 +44,7 @@ function buildAccessTokenForUser(user, permissions) {
   });
 }
 
-async function issueSessionForUser(user, { userAgent, ipAddress }, prisma) {
+async function issueSessionForUser(user, { userAgent, ipAddress }, prisma, configOverride = {}) {
   const permissions = user.role.permissions.map((rp) => rp.permission.key);
   const familyId = crypto.randomUUID();
   const refreshToken = signRefreshToken({ sub: user.id, familyId });
@@ -85,7 +87,7 @@ async function issueSessionForUser(user, { userAgent, ipAddress }, prisma) {
     accessToken,
     refreshToken,
     refreshMaxAgeMs: refreshDurationMs,
-    user: sanitizeUser(updatedUser),
+    user: sanitizeUser(updatedUser, configOverride),
   };
 }
 
@@ -125,13 +127,13 @@ export async function loginUser({ email, password, userAgent, ipAddress }, prism
   return issueSessionForUser(user, { userAgent, ipAddress }, prisma);
 }
 
-export async function loginDemoUser({ userAgent, ipAddress }, prisma, configOverride = {}) {
+export async function loginDemoUser({ role, userAgent, ipAddress }, prisma, configOverride = {}) {
   const demoEnabled = configOverride.demoEnabled ?? env.DEMO_LOGIN_ENABLED;
-  const demoEmail = configOverride.demoEmail ?? env.DEMO_USER_EMAIL;
+  const demoEmail = getDemoEmailForRole(role, configOverride);
 
   if (!demoEnabled || !demoEmail) {
     throw new AppError(
-      'Demo account is not configured on this server. Please sign in with your staff account or contact an administrator.',
+      'Demo login is not enabled or configured for this role on this server.',
       503,
       'DEMO_NOT_CONFIGURED'
     );
@@ -156,22 +158,22 @@ export async function loginDemoUser({ userAgent, ipAddress }, prisma, configOver
     },
   });
 
-  if (!user || user.role?.name !== 'DEMO') {
+  if (!user || user.role?.name !== role) {
     throw new AppError(
-      'Demo account is not provisioned in the database. Run the database seed with DEMO_USER_EMAIL and DEMO_USER_PASSWORD.',
+      `Demo account for role ${role} is not provisioned in the database.`,
       503,
       'DEMO_NOT_CONFIGURED'
     );
   }
 
   if (!user.isActive) {
-    throw new AppError('The demo account is currently disabled.', 403, 'ACCOUNT_DISABLED');
+    throw new AppError('This demo account is currently disabled.', 403, 'ACCOUNT_DISABLED');
   }
 
-  return issueSessionForUser(user, { userAgent, ipAddress }, prisma);
+  return issueSessionForUser(user, { userAgent, ipAddress }, prisma, configOverride);
 }
 
-export async function refreshUserSession({ rawRefreshToken, userAgent, ipAddress }, prisma) {
+export async function refreshUserSession({ rawRefreshToken, userAgent, ipAddress }, prisma, configOverride = {}) {
   if (!prisma) {
     throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
   }
@@ -277,7 +279,7 @@ export async function refreshUserSession({ rawRefreshToken, userAgent, ipAddress
     accessToken,
     refreshToken: newRefreshToken,
     refreshMaxAgeMs: refreshDurationMs,
-    user: sanitizeUser(existingRecord.user),
+    user: sanitizeUser(existingRecord.user, configOverride),
   };
 }
 

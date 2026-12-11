@@ -74,12 +74,6 @@ const PROVISIONAL_ROLES = [
       'daily_care_notes:view',
     ],
   },
-  {
-    name: 'DEMO',
-    description: 'Read-only demonstration role with view access to scoped modules only',
-    isSystem: true,
-    permissionKeys: PERMISSIONS_CATALOG.filter((p) => p.key.endsWith(':view')).map((p) => p.key),
-  },
 ];
 
 async function main() {
@@ -162,36 +156,73 @@ async function main() {
     console.log('Skipped initial admin user seed (set ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD in .env to create one).');
   }
 
-  // 4. Seed read-only DEMO user ONLY if DEMO_USER_EMAIL and DEMO_USER_PASSWORD are provided
-  const demoEmail = process.env.DEMO_USER_EMAIL?.trim().toLowerCase();
-  const demoPassword = process.env.DEMO_USER_PASSWORD;
+  // 4. Seed 4 role-based demo users ONLY if demo env variables are provided
+  const demoAccounts = [
+    {
+      roleName: 'ADMIN',
+      email: process.env.DEMO_ADMIN_EMAIL?.trim().toLowerCase(),
+      password: process.env.DEMO_ADMIN_PASSWORD || process.env.DEMO_USER_PASSWORD,
+      firstName: 'Demo',
+      lastName: 'Admin',
+    },
+    {
+      roleName: 'CARE_MANAGER',
+      email: process.env.DEMO_CARE_MANAGER_EMAIL?.trim().toLowerCase(),
+      password: process.env.DEMO_CARE_MANAGER_PASSWORD || process.env.DEMO_USER_PASSWORD,
+      firstName: 'Demo',
+      lastName: 'Care Manager',
+    },
+    {
+      roleName: 'NURSE',
+      email: process.env.DEMO_NURSE_EMAIL?.trim().toLowerCase(),
+      password: process.env.DEMO_NURSE_PASSWORD || process.env.DEMO_USER_PASSWORD,
+      firstName: 'Demo',
+      lastName: 'Nurse',
+    },
+    {
+      roleName: 'CARE_WORKER',
+      email: process.env.DEMO_CARE_WORKER_EMAIL?.trim().toLowerCase(),
+      password: process.env.DEMO_CARE_WORKER_PASSWORD || process.env.DEMO_USER_PASSWORD,
+      firstName: 'Demo',
+      lastName: 'Care Worker',
+    },
+  ];
 
-  if (demoEmail && demoPassword) {
-    if (demoPassword.length < 12) {
-      throw new Error('DEMO_USER_PASSWORD must be at least 12 characters long.');
+  let seededDemoCount = 0;
+  for (const demo of demoAccounts) {
+    if (!demo.email || !demo.password) {
+      continue;
     }
-    const demoRoleId = roleMap.get('DEMO');
-    const demoPasswordHash = await bcrypt.hash(demoPassword, 12);
+    if (demo.password.length < 12) {
+      throw new Error(`Demo password for ${demo.roleName} must be at least 12 characters long.`);
+    }
+    const roleId = roleMap.get(demo.roleName);
+    const passwordHash = await bcrypt.hash(demo.password, 12);
 
     await prisma.user.upsert({
-      where: { email: demoEmail },
+      where: { email: demo.email },
       update: {
-        passwordHash: demoPasswordHash,
+        passwordHash,
+        firstName: demo.firstName,
+        lastName: demo.lastName,
         isActive: true,
-        roleId: demoRoleId,
+        roleId,
       },
       create: {
-        email: demoEmail,
-        passwordHash: demoPasswordHash,
-        firstName: 'Demo',
-        lastName: 'Reviewer',
+        email: demo.email,
+        passwordHash,
+        firstName: demo.firstName,
+        lastName: demo.lastName,
         isActive: true,
-        roleId: demoRoleId,
+        roleId,
       },
     });
-    console.log(`Read-only DEMO user ensured for ${demoEmail}.`);
-  } else {
-    console.log('Skipped DEMO user seed (set DEMO_USER_EMAIL and DEMO_USER_PASSWORD in .env to create one).');
+    seededDemoCount++;
+    console.log(`Role-based demo user ensured for ${demo.roleName} (${demo.email}).`);
+  }
+
+  if (seededDemoCount === 0) {
+    console.log('Skipped role-based demo user seeds (set DEMO_*_EMAIL and DEMO_USER_PASSWORD in .env to create them).');
   }
 
   console.log('Seeded permissions and provisional roles.');

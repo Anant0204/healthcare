@@ -7,6 +7,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/forms/FormField';
 
+const DEMO_OPTIONS = [
+  { role: 'ADMIN', label: 'Explore Admin Demo' },
+  { role: 'CARE_MANAGER', label: 'Explore Care Manager Demo' },
+  { role: 'NURSE', label: 'Explore Nurse Demo' },
+  { role: 'CARE_WORKER', label: 'Explore Care Worker Demo' },
+];
+
 export function LoginPage() {
   const { isAuthenticated, login, loginDemo } = useAuth();
   const navigate = useNavigate();
@@ -17,7 +24,7 @@ export function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [demoSubmitting, setDemoSubmitting] = useState(false);
+  const [demoSubmittingRole, setDemoSubmittingRole] = useState(null);
 
   if (isAuthenticated) {
     const destination = location.state?.from?.pathname || '/';
@@ -55,23 +62,23 @@ export function LoginPage() {
     }
   };
 
-  const handleDemoLogin = async () => {
+  const handleDemoLogin = async (role) => {
     setServerError('');
     setFieldErrors({});
-    setDemoSubmitting(true);
+    setDemoSubmittingRole(role);
     try {
-      await loginDemo();
+      await loginDemo(role);
       navigate('/', { replace: true });
     } catch (err) {
       setServerError(
         err.message || 'Demo account is not configured on this server.'
       );
     } finally {
-      setDemoSubmitting(false);
+      setDemoSubmittingRole(null);
     }
   };
 
-  const isBusy = submitting || demoSubmitting;
+  const isBusy = submitting || Boolean(demoSubmittingRole);
 
   return (
     <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-8 sm:px-6">
@@ -162,29 +169,38 @@ export function LoginPage() {
                     <span className="w-full border-t border-slate-200" />
                   </div>
                   <div className="relative flex justify-center text-xs uppercase">
-                    <span className="bg-white px-2 text-slate-400">or</span>
+                    <span className="bg-white px-2 text-slate-400">or explore a role demo</span>
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="w-full"
-                  onClick={handleDemoLogin}
-                  disabled={isBusy}
-                >
-                  {demoSubmitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Entering Demo Mode...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-4 w-4" aria-hidden="true" />
-                      <span>Explore Demo Account</span>
-                    </>
-                  )}
-                </Button>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {DEMO_OPTIONS.map((opt) => {
+                    const loadingThis = demoSubmittingRole === opt.role;
+                    return (
+                      <Button
+                        key={opt.role}
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="w-full justify-center"
+                        onClick={() => handleDemoLogin(opt.role)}
+                        disabled={isBusy}
+                      >
+                        {loadingThis ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Signing in...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">{opt.label}</span>
+                          </>
+                        )}
+                      </Button>
+                    );
+                  })}
+                </div>
               </div>
             </form>
           </CardContent>

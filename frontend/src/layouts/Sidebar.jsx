@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen, X, Activity, ChevronDown, ChevronRight } from 'lucide-react';
-import { MAIN_SIDEBAR_MENUS } from '@/utils/navigation';
+import { getVisibleSidebarMenus } from '@/utils/navigation';
 import { useLayout } from '@/hooks/useLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/cn';
@@ -20,13 +20,7 @@ function SidebarContent({ collapsed, onNavigate }) {
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const visibleMenus = MAIN_SIDEBAR_MENUS.map((item) => {
-    if (item.children) {
-      const visibleChildren = item.children.filter((child) => hasPermission(child.permission));
-      return visibleChildren.length > 0 ? { ...item, children: visibleChildren } : null;
-    }
-    return hasPermission(item.permission) ? item : null;
-  }).filter(Boolean);
+  const visibleMenus = getVisibleSidebarMenus(hasPermission);
 
   return (
     <div className="flex h-full flex-col bg-navy-900 text-white">

@@ -13,7 +13,7 @@ import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 
 export function UsersPage() {
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, isDemoMode } = useAuth();
   const [users, setUsers] = useState([]);
   const [roles, setRoles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -113,7 +113,7 @@ export function UsersPage() {
         <Button
           variant="outline"
           size="sm"
-          disabled={row.id === currentUser?.id}
+          disabled={isDemoMode || row.id === currentUser?.id}
           onClick={() => handleToggleActive(row)}
         >
           {row.isActive ? 'Deactivate' : 'Activate'}
@@ -210,9 +210,9 @@ export function UsersPage() {
                 </Select>
               </FormField>
             </div>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={isDemoMode || submitting}>
               <UserPlus className="h-4 w-4" />
-              <span>{submitting ? 'Creating...' : 'Create User'}</span>
+              <span>{isDemoMode ? 'Read-Only in Demo Mode' : submitting ? 'Creating...' : 'Create User'}</span>
             </Button>
           </form>
         </CardContent>

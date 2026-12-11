@@ -6,8 +6,8 @@ export async function login({ email, password }) {
   return res.data;
 }
 
-export async function loginDemo() {
-  const res = await apiPost('/auth/demo-login', undefined, { skipAuthRefresh: true });
+export async function loginDemo(role) {
+  const res = await apiPost('/auth/demo-login', { role }, { skipAuthRefresh: true });
   setAccessToken(res.data.accessToken);
   return res.data;
 }

@@ -1,6 +1,7 @@
 import { getPrismaClient } from '../config/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/jwt.js';
+import { isDemoAccountEmail } from '../utils/demoAccounts.js';
 
 /**
  * Authenticates requests using Bearer JWT access tokens and loads active user + permissions.
@@ -77,6 +78,7 @@ export async function authenticate(req, _res, next) {
       firstName: user.firstName,
       lastName: user.lastName,
       isActive: user.isActive,
+      isDemo: isDemoAccountEmail(user.email, req.app.locals.demoConfig),
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,
       role: {
@@ -114,5 +116,21 @@ export function requirePermissions(...requiredKeys) {
 
     return next();
   };
+}
+
+/**
+ * Enforces read-only mode on the backend for demo accounts by blocking write HTTP methods.
+ */
+export function rejectDemoWrites(req, _res, next) {
+  if (req.user?.isDemo && !['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) {
+    return next(
+      new AppError(
+        'Demo accounts are read-only and cannot modify data.',
+        403,
+        'DEMO_READ_ONLY'
+      )
+    );
+  }
+  return next();
 }
 

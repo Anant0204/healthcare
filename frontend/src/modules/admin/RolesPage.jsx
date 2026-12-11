@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, Save } from 'lucide-react';
 import { fetchPermissions, fetchRoles, updateRolePermissions } from '@/services/adminService';
+import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 export function RolesPage() {
+  const { isDemoMode } = useAuth();
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [selectedRoleId, setSelectedRoleId] = useState('');
@@ -149,9 +151,9 @@ export function RolesPage() {
                   Toggle module access for the selected role. Backend routes enforce these keys.
                 </CardDescription>
               </div>
-              <Button onClick={handleSave} disabled={saving || !activeRole} size="sm">
+              <Button onClick={handleSave} disabled={isDemoMode || saving || !activeRole} size="sm">
                 <Save className="h-4 w-4" />
-                <span>{saving ? 'Saving...' : 'Save Permissions'}</span>
+                <span>{isDemoMode ? 'Read-Only' : saving ? 'Saving...' : 'Save Permissions'}</span>
               </Button>
             </CardHeader>
             <CardContent>

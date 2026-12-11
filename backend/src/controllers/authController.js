@@ -34,6 +34,7 @@ export const demoLogin = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const result = await loginDemoUser(
     {
+      role: req.body.role,
       userAgent: req.get('user-agent'),
       ipAddress: req.ip,
     },
@@ -66,7 +67,8 @@ export const refresh = asyncHandler(async (req, res) => {
       userAgent: req.get('user-agent'),
       ipAddress: req.ip,
     },
-    prisma
+    prisma,
+    req.app.locals.demoConfig
   );
 
   res.cookie(

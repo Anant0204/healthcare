@@ -17,7 +17,10 @@ const envSchema = z.object({
     .optional()
     .default('false')
     .transform((v) => v === 'true'),
-  DEMO_USER_EMAIL: z.string().trim().email().toLowerCase().optional(),
+  DEMO_ADMIN_EMAIL: z.string().trim().email().toLowerCase().optional(),
+  DEMO_CARE_MANAGER_EMAIL: z.string().trim().email().toLowerCase().optional(),
+  DEMO_NURSE_EMAIL: z.string().trim().email().toLowerCase().optional(),
+  DEMO_CARE_WORKER_EMAIL: z.string().trim().email().toLowerCase().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

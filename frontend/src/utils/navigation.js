@@ -170,3 +170,17 @@ export const MAIN_SIDEBAR_MENUS = [
 export const PLACEHOLDER_MODULE_ROUTES = MAIN_SIDEBAR_MENUS.flatMap((item) =>
   item.children ? item.children : item.path !== '/' ? [item] : []
 );
+
+/**
+ * Filters the 8 main sidebar menus and their submenus based on the user's permissions.
+ * @param {(permissionKey: string) => boolean} hasPermission
+ */
+export function getVisibleSidebarMenus(hasPermission) {
+  return MAIN_SIDEBAR_MENUS.map((item) => {
+    if (item.children) {
+      const visibleChildren = item.children.filter((child) => hasPermission(child.permission));
+      return visibleChildren.length > 0 ? { ...item, children: visibleChildren } : null;
+    }
+    return hasPermission(item.permission) ? item : null;
+  }).filter(Boolean);
+}

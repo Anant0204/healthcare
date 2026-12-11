@@ -5,3 +5,9 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required.'),
 });
 
+export const demoLoginSchema = z.object({
+  role: z.enum(['ADMIN', 'CARE_MANAGER', 'NURSE', 'CARE_WORKER'], {
+    errorMap: () => ({ message: 'Invalid demo role requested.' }),
+  }),
+});
+
