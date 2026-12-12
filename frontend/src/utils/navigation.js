@@ -133,7 +133,7 @@ export const MAIN_SIDEBAR_MENUS = [
         name: 'Policies',
         path: '/policies',
         icon: FileText,
-        permission: 'policies:view',
+        anyOf: ['policies:view', 'policies:manage', 'policies:acknowledge'],
         description: 'Controlled policy library, versioning, and staff acknowledgements.',
       },
       {
@@ -171,6 +171,13 @@ export const PLACEHOLDER_MODULE_ROUTES = MAIN_SIDEBAR_MENUS.flatMap((item) =>
   item.children ? item.children : item.path !== '/' ? [item] : []
 );
 
+function hasMenuAccess(item, hasPermission) {
+  if (Array.isArray(item.anyOf) && item.anyOf.length > 0) {
+    return item.anyOf.some((perm) => hasPermission(perm));
+  }
+  return item.permission ? hasPermission(item.permission) : false;
+}
+
 /**
  * Filters the 8 main sidebar menus and their submenus based on the user's permissions.
  * @param {(permissionKey: string) => boolean} hasPermission
@@ -178,9 +185,9 @@ export const PLACEHOLDER_MODULE_ROUTES = MAIN_SIDEBAR_MENUS.flatMap((item) =>
 export function getVisibleSidebarMenus(hasPermission) {
   return MAIN_SIDEBAR_MENUS.map((item) => {
     if (item.children) {
-      const visibleChildren = item.children.filter((child) => hasPermission(child.permission));
+      const visibleChildren = item.children.filter((child) => hasMenuAccess(child, hasPermission));
       return visibleChildren.length > 0 ? { ...item, children: visibleChildren } : null;
     }
-    return hasPermission(item.permission) ? item : null;
+    return hasMenuAccess(item, hasPermission) ? item : null;
   }).filter(Boolean);
 }

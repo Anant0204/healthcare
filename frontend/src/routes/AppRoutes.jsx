@@ -24,10 +24,38 @@ import { DailyCareNoteDetailPage } from '@/modules/dailyCareNotes/DailyCareNoteD
 import { MedicationsListPage } from '@/modules/medications/MedicationsListPage';
 import { MedicationFormPage } from '@/modules/medications/MedicationFormPage';
 import { MedicationDetailPage } from '@/modules/medications/MedicationDetailPage';
+import { HrManagementPage } from '@/modules/hr/HrManagementPage';
+import { StaffRecordsListPage } from '@/modules/staff/StaffRecordsListPage';
+import { StaffFormPage } from '@/modules/staff/StaffFormPage';
+import { StaffDetailPage } from '@/modules/staff/StaffDetailPage';
+import { RecruitmentListPage } from '@/modules/recruitment/RecruitmentListPage';
+import { VacancyFormPage } from '@/modules/recruitment/VacancyFormPage';
+import { VacancyDetailPage } from '@/modules/recruitment/VacancyDetailPage';
+import { TrainingPage } from '@/modules/training/TrainingPage';
+import { PoliciesListPage } from '@/modules/policies/PoliciesListPage';
+import { PolicyFormPage } from '@/modules/policies/PolicyFormPage';
+import { PolicyDetailPage } from '@/modules/policies/PolicyDetailPage';
+import { ComplianceListPage } from '@/modules/compliance/ComplianceListPage';
+import { ComplianceFormPage } from '@/modules/compliance/ComplianceFormPage';
+import { ComplianceDetailPage } from '@/modules/compliance/ComplianceDetailPage';
+import { AuditsListPage } from '@/modules/audits/AuditsListPage';
+import { AuditFormPage } from '@/modules/audits/AuditFormPage';
+import { AuditDetailPage } from '@/modules/audits/AuditDetailPage';
+import { ActionPlansListPage } from '@/modules/actionPlans/ActionPlansListPage';
+import { ActionPlanFormPage } from '@/modules/actionPlans/ActionPlanFormPage';
+import { ActionPlanDetailPage } from '@/modules/actionPlans/ActionPlanDetailPage';
 import { PLACEHOLDER_MODULE_ROUTES } from '@/utils/navigation';
 
 export function AppRoutes() {
   const implementedIds = new Set([
+    'hr',
+    'staff-records',
+    'recruitment',
+    'training',
+    'policies',
+    'compliance',
+    'audits',
+    'action-plans',
     'service-users',
     'care-plans',
     'risk-assessments',
@@ -54,6 +82,222 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="dashboard:view">
               <DashboardPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/hr"
+          element={
+            <PermissionRoute permission="hr:view">
+              <HrManagementPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/staff-records"
+          element={
+            <PermissionRoute permission="staff_records:view">
+              <StaffRecordsListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/staff-records/new"
+          element={
+            <PermissionRoute permission="staff_records:manage">
+              <StaffFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/staff-records/:id"
+          element={
+            <PermissionRoute permission="staff_records:view">
+              <StaffDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/staff-records/:id/edit"
+          element={
+            <PermissionRoute permission="staff_records:manage">
+              <StaffFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/recruitment"
+          element={
+            <PermissionRoute permission="recruitment:view">
+              <RecruitmentListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/recruitment/new"
+          element={
+            <PermissionRoute permission="recruitment:manage">
+              <VacancyFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/recruitment/:id"
+          element={
+            <PermissionRoute permission="recruitment:view">
+              <VacancyDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/recruitment/:id/edit"
+          element={
+            <PermissionRoute permission="recruitment:manage">
+              <VacancyFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/training"
+          element={
+            <PermissionRoute permission="training:view">
+              <TrainingPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/policies"
+          element={
+            <PermissionRoute anyOf={['policies:view', 'policies:manage', 'policies:acknowledge']}>
+              <PoliciesListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/policies/new"
+          element={
+            <PermissionRoute permission="policies:manage">
+              <PolicyFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/policies/:id"
+          element={
+            <PermissionRoute anyOf={['policies:view', 'policies:manage', 'policies:acknowledge']}>
+              <PolicyDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/policies/:id/edit"
+          element={
+            <PermissionRoute permission="policies:manage">
+              <PolicyFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/compliance"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <ComplianceListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/compliance/new"
+          element={
+            <PermissionRoute permission="compliance:manage">
+              <ComplianceFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/compliance/:id"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <ComplianceDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/compliance/:id/edit"
+          element={
+            <PermissionRoute permission="compliance:manage">
+              <ComplianceFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/audits"
+          element={
+            <PermissionRoute permission="audits:view">
+              <AuditsListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/audits/new"
+          element={
+            <PermissionRoute permission="audits:manage">
+              <AuditFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/audits/:id"
+          element={
+            <PermissionRoute permission="audits:view">
+              <AuditDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/audits/:id/edit"
+          element={
+            <PermissionRoute permission="audits:manage">
+              <AuditFormPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/action-plans"
+          element={
+            <PermissionRoute permission="action_plans:view">
+              <ActionPlansListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/action-plans/new"
+          element={
+            <PermissionRoute permission="action_plans:manage">
+              <ActionPlanFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/action-plans/:id"
+          element={
+            <PermissionRoute permission="action_plans:view">
+              <ActionPlanDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/action-plans/:id/edit"
+          element={
+            <PermissionRoute permission="action_plans:manage">
+              <ActionPlanFormPage />
             </PermissionRoute>
           }
         />
