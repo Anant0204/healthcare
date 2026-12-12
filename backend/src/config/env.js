@@ -17,6 +17,11 @@ const envSchema = z.object({
     .optional()
     .default('false')
     .transform((v) => v === 'true'),
+  DEMO_READ_ONLY: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('true')
+    .transform((v) => v === 'true'),
   DEMO_ADMIN_EMAIL: z.string().trim().email().toLowerCase().optional(),
   DEMO_CARE_MANAGER_EMAIL: z.string().trim().email().toLowerCase().optional(),
   DEMO_NURSE_EMAIL: z.string().trim().email().toLowerCase().optional(),
@@ -41,4 +46,9 @@ if (parsed.data.NODE_ENV === 'production') {
   }
 }
 
-export const env = parsed.data;
+const envData = {
+  ...parsed.data,
+  DEMO_READ_ONLY: parsed.data.NODE_ENV === 'test' ? true : parsed.data.DEMO_READ_ONLY,
+};
+
+export const env = envData;
