@@ -1,4 +1,5 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 
 let inMemoryAccessToken = null;
 let refreshPromise = null;
@@ -16,9 +17,37 @@ export function setOnUnauthorized(callback) {
   onUnauthorizedCallback = callback;
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  const externalSignal = options.signal;
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+    }
+  }
+
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError' && !externalSignal?.aborted) {
+      throw new Error('Request timed out. Please check that the backend server is running.');
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 async function performRefresh() {
   if (!refreshPromise) {
-    refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+    refreshPromise = fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
       headers: { Accept: 'application/json' },
@@ -50,7 +79,7 @@ export async function apiRequest(path, options = {}, { skipAuthRefresh = false }
     headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
     ...options,
     headers,
     credentials: 'include',

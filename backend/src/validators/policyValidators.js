@@ -28,6 +28,20 @@ const optionalNullableString = (maxLen) =>
     .nullable()
     .transform((v) => (v === '' || v === undefined ? null : v));
 
+const optionalHttpUrlSchema = (maxLen) =>
+  optionalNullableString(maxLen).refine(
+    (val) => {
+      if (val === null) return true;
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    'External document URL must be a valid http:// or https:// URL.'
+  );
+
 export const policyIdParamSchema = z.object({
   id: z.string().uuid('Invalid policy ID.'),
 });
@@ -53,7 +67,7 @@ export const createPolicySchema = z.object({
   reviewDate: dateOnlySchema('Review date'),
   ownerId: z.string().uuid('Valid policy owner is required.'),
   contentText: z.string().trim().min(10, 'Policy content is required.').max(100000),
-  externalDocumentUrl: optionalNullableString(500),
+  externalDocumentUrl: optionalHttpUrlSchema(500),
   changeReason: z.string().trim().min(3).max(500).default('Initial policy creation'),
 });
 
@@ -66,7 +80,7 @@ export const updatePolicySchema = z.object({
   reviewDate: dateOnlySchema('Review date').optional(),
   ownerId: z.string().uuid().optional(),
   contentText: z.string().trim().min(10).max(100000).optional(),
-  externalDocumentUrl: optionalNullableString(500),
+  externalDocumentUrl: optionalHttpUrlSchema(500),
 });
 
 export const updatePolicyStatusSchema = z.object({

@@ -92,15 +92,28 @@ export async function updateUser(id, data, actorId, prisma) {
     }
   }
 
-  const updated = await prisma.user.update({
-    where: { id },
-    data: {
-      ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
-      ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
-      ...(data.roleId !== undefined ? { roleId: data.roleId } : {}),
-      ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
-    },
-    select: USER_PUBLIC_SELECT,
+  const shouldRevokeTokens = data.isActive === false || data.roleId !== undefined;
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id },
+      data: {
+        ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
+        ...(data.lastName !== undefined ? { lastName: data.lastName } : {}),
+        ...(data.roleId !== undefined ? { roleId: data.roleId } : {}),
+        ...(data.isActive !== undefined ? { isActive: data.isActive } : {}),
+      },
+      select: USER_PUBLIC_SELECT,
+    });
+
+    if (shouldRevokeTokens) {
+      await tx.refreshToken.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+
+    return user;
   });
 
   return sanitizeUser(updated);
