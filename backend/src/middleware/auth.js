@@ -2,6 +2,7 @@ import { getPrismaClient } from '../config/prisma.js';
 import { AppError } from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 import { isDemoAccountEmail } from '../utils/demoAccounts.js';
+import { env } from '../config/env.js';
 
 /**
  * Authenticates requests using Bearer JWT access tokens and loads active user + permissions.
@@ -72,13 +73,15 @@ export async function authenticate(req, _res, next) {
 
     const permissions = user.role.permissions.map((rp) => rp.permission.key);
 
+    const demoReadOnly = req.app.locals.demoConfig?.demoReadOnly ?? env.DEMO_READ_ONLY;
+
     req.user = {
       id: user.id,
       email: user.email,
       firstName: user.firstName,
       lastName: user.lastName,
       isActive: user.isActive,
-      isDemo: isDemoAccountEmail(user.email, req.app.locals.demoConfig),
+      isDemo: demoReadOnly && isDemoAccountEmail(user.email, req.app.locals.demoConfig),
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,
       role: {

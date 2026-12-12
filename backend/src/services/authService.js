@@ -15,6 +15,7 @@ export function sanitizeUser(user, configOverride = {}) {
   const permissions = Array.isArray(user.permissions)
     ? user.permissions
     : (user.role?.permissions || []).map((rp) => rp.permission?.key || rp).filter(Boolean);
+  const demoReadOnly = configOverride.demoReadOnly ?? env.DEMO_READ_ONLY;
 
   return {
     id: user.id,
@@ -22,7 +23,7 @@ export function sanitizeUser(user, configOverride = {}) {
     firstName: user.firstName,
     lastName: user.lastName,
     isActive: user.isActive,
-    isDemo: isDemoAccountEmail(user.email, configOverride),
+    isDemo: demoReadOnly && isDemoAccountEmail(user.email, configOverride),
     lastLoginAt: user.lastLoginAt,
     createdAt: user.createdAt,
     role: user.role
