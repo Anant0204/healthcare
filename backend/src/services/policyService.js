@@ -65,6 +65,17 @@ export async function getPolicyById(id, actor, prisma) {
   const perms = new Set(actor?.permissions || []);
   const hasFullView = perms.has('policies:view') || perms.has('policies:manage');
 
+  let ackWhere;
+  if (!hasFullView) {
+    const actorStaff = await prisma.staffProfile.findUnique({
+      where: { userId: actor.id },
+      select: { id: true },
+    });
+    ackWhere = actorStaff
+      ? { OR: [{ staffId: actorStaff.id }, { userId: actor.id }] }
+      : { userId: actor.id };
+  }
+
   const policy = await prisma.policyDocument.findUnique({
     where: { id },
     include: {
@@ -75,6 +86,7 @@ export async function getPolicyById(id, actor, prisma) {
         include: {
           createdBy: { select: { id: true, firstName: true, lastName: true } },
           acknowledgements: {
+            ...(ackWhere ? { where: ackWhere } : {}),
             include: {
               staff: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
               user: { select: { id: true, firstName: true, lastName: true } },
