@@ -7,7 +7,7 @@ export function getRefreshCookieOptions(maxAgeMs) {
   return {
     httpOnly: true,
     secure: isProd,
-    sameSite: isProd ? 'strict' : 'lax',
+    sameSite: isProd ? 'none' : 'lax',
     path: '/api/auth',
     ...(typeof maxAgeMs === 'number' ? { maxAge: maxAgeMs } : {}),
   };

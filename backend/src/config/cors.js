@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { env } from './env.js';
 
 /**
  * Centralized CORS allowlist.
@@ -16,7 +17,17 @@ function normalizeOrigin(origin) {
 }
 
 export function getAllowedOrigins() {
-  return Array.from(new Set(CENTRALIZED_ALLOWED_ORIGINS.map(normalizeOrigin).filter(Boolean)));
+  const envOrigins = String(env.CORS_ORIGIN || '')
+    .split(',')
+    .map(normalizeOrigin)
+    .filter(Boolean);
+
+  return Array.from(
+    new Set([
+      ...CENTRALIZED_ALLOWED_ORIGINS.map(normalizeOrigin).filter(Boolean),
+      ...envOrigins,
+    ])
+  );
 }
 
 export function isOriginAllowed(origin, allowedOrigins = getAllowedOrigins()) {
@@ -46,4 +57,5 @@ export const corsOptions = {
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+  optionsSuccessStatus: 204,
 };
