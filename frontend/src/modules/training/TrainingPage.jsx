@@ -10,10 +10,13 @@ import {
   GraduationCap,
   Plus,
   Search,
+  Trash2,
 } from 'lucide-react';
 import {
   createTrainingCourse,
   createTrainingRecord,
+  deleteTrainingCourse,
+  deleteTrainingRecord,
   fetchTrainingCourses,
   fetchTrainingRecords,
   updateTrainingCourse,
@@ -369,10 +372,31 @@ export function TrainingPage() {
       header: 'Actions',
       render: (row) =>
         canManage && !isDemoMode ? (
-          <Button variant="outline" size="sm" onClick={() => openEditCourse(row)}>
-            <Edit3 className="h-3.5 w-3.5" />
-            <span>Edit</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => openEditCourse(row)}>
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+              onClick={async () => {
+                if (!window.confirm(`Delete course "${row.title}"?`)) return;
+                setError('');
+                try {
+                  await deleteTrainingCourse(row.id);
+                  setSuccessMsg('Training course deleted.');
+                  await loadAll();
+                } catch (err) {
+                  setError(err.message || 'Unable to delete course.');
+                }
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete</span>
+            </Button>
+          </div>
         ) : (
           <span className="text-xs text-slate-400">Read-only</span>
         ),
@@ -435,10 +459,33 @@ export function TrainingPage() {
       header: 'Actions',
       render: (row) =>
         canManage && !isDemoMode ? (
-          <Button variant="outline" size="sm" onClick={() => openEditRecord(row)}>
-            <Edit3 className="h-3.5 w-3.5" />
-            <span>Update</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => openEditRecord(row)}>
+              <Edit3 className="h-3.5 w-3.5" />
+              <span>Update</span>
+            </Button>
+            {['SCHEDULED', 'CANCELLED'].includes(row.status) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                onClick={async () => {
+                  if (!window.confirm('Delete this scheduled/cancelled training record?')) return;
+                  setError('');
+                  try {
+                    await deleteTrainingRecord(row.id);
+                    setSuccessMsg('Training record deleted.');
+                    await loadAll();
+                  } catch (err) {
+                    setError(err.message || 'Unable to delete training record.');
+                  }
+                }}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete</span>
+              </Button>
+            )}
+          </div>
         ) : (
           <span className="text-xs text-slate-400">Read-only</span>
         ),

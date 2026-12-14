@@ -7,6 +7,8 @@ import {
   patchStaffDocument,
   postStaff,
   postStaffDocument,
+  removeStaff,
+  removeStaffDocument,
 } from '../controllers/staffController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -53,6 +55,18 @@ router.patch(
   requirePermissions('staff_records:manage'),
   validateRequest({ params: staffDocumentParamSchema, body: updateStaffDocumentSchema }),
   patchStaffDocument
+);
+router.delete(
+  '/:id/documents/:docId',
+  requirePermissions('staff_records:manage'),
+  validateRequest({ params: staffDocumentParamSchema }),
+  removeStaffDocument
+);
+router.delete(
+  '/:id',
+  requirePermissions('staff_records:manage'),
+  validateRequest({ params: staffIdParamSchema }),
+  removeStaff
 );
 
 export default router;

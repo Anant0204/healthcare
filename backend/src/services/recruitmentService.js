@@ -264,3 +264,51 @@ export async function hireApplicant(applicantId, data, actorId, prisma) {
   }
 }
 
+export async function deleteVacancy(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.recruitmentVacancy.findUnique({
+    where: { id },
+    select: { id: true, _count: { select: { applicants: true } } },
+  });
+  if (!existing) {
+    throw new AppError('Vacancy not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing._count.applicants > 0) {
+    throw new AppError(
+      'Cannot delete a vacancy that has applicants. Remove applicants first or close the vacancy instead.',
+      409,
+      'VACANCY_HAS_APPLICANTS'
+    );
+  }
+
+  await prisma.recruitmentVacancy.delete({ where: { id } });
+  return { deletedId: id };
+}
+
+export async function deleteApplicant(applicantId, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.recruitmentApplicant.findUnique({
+    where: { id: applicantId },
+    select: { id: true, stage: true },
+  });
+  if (!existing) {
+    throw new AppError('Applicant not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing.stage === 'HIRED') {
+    throw new AppError(
+      'Hired applicants are linked to a staff profile and cannot be deleted.',
+      409,
+      'CANNOT_DELETE_HIRED_APPLICANT'
+    );
+  }
+
+  await prisma.recruitmentApplicant.delete({ where: { id: applicantId } });
+  return { deletedId: applicantId };
+}
+

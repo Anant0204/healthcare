@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchComplianceRecords({
   page = 1,
@@ -35,5 +35,10 @@ export async function createComplianceRecord(payload) {
 export async function updateComplianceRecord(id, payload) {
   const res = await apiPatch(`/compliance/${id}`, payload);
   return res.data.complianceRecord;
+}
+
+export async function deleteComplianceRecord(id) {
+  const res = await apiDelete(`/compliance/${id}`);
+  return res.data;
 }
 

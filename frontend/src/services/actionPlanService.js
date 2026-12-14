@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchActionPlans({
   page = 1,
@@ -37,5 +37,10 @@ export async function createActionPlan(payload) {
 export async function updateActionPlan(id, payload) {
   const res = await apiPatch(`/action-plans/${id}`, payload);
   return res.data.actionPlan;
+}
+
+export async function deleteActionPlan(id) {
+  const res = await apiDelete(`/action-plans/${id}`);
+  return res.data;
 }
 

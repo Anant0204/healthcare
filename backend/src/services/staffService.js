@@ -281,3 +281,60 @@ export async function updateStaffDocument(staffId, docId, data, actorId, prisma)
   });
 }
 
+export async function deleteStaffDocument(staffId, docId, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.staffDocument.findFirst({
+    where: { id: docId, staffId },
+    select: { id: true },
+  });
+  if (!existing) {
+    throw new AppError('Staff document not found.', 404, 'RECORD_NOT_FOUND');
+  }
+
+  await prisma.staffDocument.delete({ where: { id: docId } });
+  return { deletedId: docId };
+}
+
+export async function deleteStaffProfile(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.staffProfile.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      hiredFrom: { select: { id: true } },
+      _count: {
+        select: {
+          trainingRecords: true,
+          complianceItems: true,
+          policyAcks: true,
+        },
+      },
+    },
+  });
+  if (!existing) {
+    throw new AppError('Staff profile not found.', 404, 'RECORD_NOT_FOUND');
+  }
+
+  const { trainingRecords, complianceItems, policyAcks } = existing._count;
+  if (trainingRecords + complianceItems + policyAcks > 0 || existing.hiredFrom) {
+    throw new AppError(
+      'Cannot delete staff profile with linked training, compliance, policy acknowledgement, or hire records. Set employment status to TERMINATED instead.',
+      409,
+      'STAFF_HAS_HISTORICAL_RECORDS'
+    );
+  }
+
+  await prisma.$transaction([
+    prisma.staffDocument.deleteMany({ where: { staffId: id } }),
+    prisma.staffProfile.delete({ where: { id } }),
+  ]);
+
+  return { deletedId: id };
+}
+

@@ -4,6 +4,7 @@ import {
   getComplianceList,
   patchCompliance,
   postCompliance,
+  removeCompliance,
 } from '../controllers/complianceController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -26,6 +27,12 @@ router.patch(
   requirePermissions('compliance:manage'),
   validateRequest({ params: complianceIdParamSchema, body: updateComplianceSchema }),
   patchCompliance
+);
+router.delete(
+  '/:id',
+  requirePermissions('compliance:manage'),
+  validateRequest({ params: complianceIdParamSchema }),
+  removeCompliance
 );
 
 export default router;

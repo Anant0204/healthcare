@@ -2,6 +2,7 @@ import { getPrismaClient } from '../config/prisma.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   createActionPlan,
+  deleteActionPlan,
   getActionPlanById,
   listActionPlans,
   updateActionPlan,
@@ -29,5 +30,11 @@ export const patchActionPlan = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const actionPlan = await updateActionPlan(req.params.id, req.body, req.user.id, prisma);
   res.status(200).json({ success: true, data: { actionPlan } });
+});
+
+export const removeActionPlan = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteActionPlan(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
 });
 

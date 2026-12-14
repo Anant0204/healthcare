@@ -150,3 +150,7 @@ export function apiPut(path, body, opts) {
     opts
   );
 }
+
+export function apiDelete(path, opts) {
+  return apiRequest(path, { method: 'DELETE' }, opts);
+}

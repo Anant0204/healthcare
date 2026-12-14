@@ -6,6 +6,8 @@ import {
   patchRecord,
   postCourse,
   postRecord,
+  removeCourse,
+  removeRecord,
 } from '../controllers/trainingController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -40,6 +42,18 @@ router.patch(
   requirePermissions('training:manage'),
   validateRequest({ params: trainingRecordIdParamSchema, body: updateTrainingRecordSchema }),
   patchRecord
+);
+router.delete(
+  '/courses/:id',
+  requirePermissions('training:manage'),
+  validateRequest({ params: courseIdParamSchema }),
+  removeCourse
+);
+router.delete(
+  '/records/:id',
+  requirePermissions('training:manage'),
+  validateRequest({ params: trainingRecordIdParamSchema }),
+  removeRecord
 );
 
 export default router;

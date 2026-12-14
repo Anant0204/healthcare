@@ -214,3 +214,51 @@ export async function updateTrainingRecord(id, data, actorId, prisma) {
   });
 }
 
+export async function deleteTrainingCourse(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.trainingCourse.findUnique({
+    where: { id },
+    select: { id: true, _count: { select: { records: true } } },
+  });
+  if (!existing) {
+    throw new AppError('Training course not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing._count.records > 0) {
+    throw new AppError(
+      'Cannot delete a training course that has staff training records. Deactivate the course instead.',
+      409,
+      'COURSE_HAS_RECORDS'
+    );
+  }
+
+  await prisma.trainingCourse.delete({ where: { id } });
+  return { deletedId: id };
+}
+
+export async function deleteTrainingRecord(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.trainingRecord.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+  if (!existing) {
+    throw new AppError('Training record not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (!['SCHEDULED', 'CANCELLED'].includes(existing.status)) {
+    throw new AppError(
+      'Completed or expired training records are preserved for compliance history and cannot be deleted.',
+      409,
+      'CANNOT_DELETE_COMPLETED_TRAINING'
+    );
+  }
+
+  await prisma.trainingRecord.delete({ where: { id } });
+  return { deletedId: id };
+}
+

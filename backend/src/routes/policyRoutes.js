@@ -6,6 +6,7 @@ import {
   patchPolicyStatus,
   postPolicy,
   postPolicyAcknowledgement,
+  removePolicy,
 } from '../controllers/policyController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -58,6 +59,12 @@ router.post(
   requirePolicyAck,
   validateRequest({ params: policyIdParamSchema, body: acknowledgePolicySchema }),
   postPolicyAcknowledgement
+);
+router.delete(
+  '/:id',
+  requirePermissions('policies:manage'),
+  validateRequest({ params: policyIdParamSchema }),
+  removePolicy
 );
 
 export default router;

@@ -3,6 +3,8 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   addStaffDocument,
   createStaffProfile,
+  deleteStaffDocument,
+  deleteStaffProfile,
   getStaffProfileById,
   listLinkableUsers,
   listStaffProfiles,
@@ -50,5 +52,17 @@ export const patchStaffDocument = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const document = await updateStaffDocument(req.params.id, req.params.docId, req.body, req.user.id, prisma);
   res.status(200).json({ success: true, data: { document } });
+});
+
+export const removeStaffDocument = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteStaffDocument(req.params.id, req.params.docId, prisma);
+  res.status(200).json({ success: true, data });
+});
+
+export const removeStaff = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteStaffProfile(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
 });
 

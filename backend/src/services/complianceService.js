@@ -235,3 +235,27 @@ export async function updateComplianceRecord(id, data, actorId, prisma) {
   });
 }
 
+export async function deleteComplianceRecord(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.complianceRecord.findUnique({
+    where: { id },
+    select: { id: true, _count: { select: { actionPlans: true } } },
+  });
+  if (!existing) {
+    throw new AppError('Compliance record not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing._count.actionPlans > 0) {
+    throw new AppError(
+      'Cannot delete a compliance record that has linked action plans. Archive it instead.',
+      409,
+      'COMPLIANCE_HAS_ACTION_PLANS'
+    );
+  }
+
+  await prisma.complianceRecord.delete({ where: { id } });
+  return { deletedId: id };
+}
+

@@ -3,6 +3,8 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   createTrainingCourse,
   createTrainingRecord,
+  deleteTrainingCourse,
+  deleteTrainingRecord,
   listTrainingCourses,
   listTrainingRecords,
   updateTrainingCourse,
@@ -43,5 +45,17 @@ export const patchRecord = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const record = await updateTrainingRecord(req.params.id, req.body, req.user.id, prisma);
   res.status(200).json({ success: true, data: { record } });
+});
+
+export const removeCourse = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteTrainingCourse(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
+});
+
+export const removeRecord = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteTrainingRecord(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
 });
 

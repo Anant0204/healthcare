@@ -367,3 +367,48 @@ export async function acknowledgePolicy(policyId, data, actor, prisma) {
   }
 }
 
+export async function deletePolicy(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.policyDocument.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      versions: {
+        select: {
+          _count: { select: { acknowledgements: true } },
+        },
+      },
+    },
+  });
+  if (!existing) {
+    throw new AppError('Policy not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing.status !== 'DRAFT') {
+    throw new AppError(
+      'Only DRAFT policies can be deleted. Archive active or reviewed policies instead.',
+      409,
+      'POLICY_NOT_DELETABLE'
+    );
+  }
+
+  const totalAcks = existing.versions.reduce((sum, v) => sum + v._count.acknowledgements, 0);
+  if (totalAcks > 0) {
+    throw new AppError(
+      'Policies with acknowledgements cannot be deleted.',
+      409,
+      'POLICY_HAS_ACKNOWLEDGEMENTS'
+    );
+  }
+
+  await prisma.$transaction([
+    prisma.policyVersion.deleteMany({ where: { policyId: id } }),
+    prisma.policyDocument.delete({ where: { id } }),
+  ]);
+
+  return { deletedId: id };
+}
+

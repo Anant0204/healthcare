@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchVacancies({ page = 1, limit = 10, status = '', search = '' } = {}) {
   const params = new URLSearchParams();
@@ -38,6 +38,16 @@ export async function updateApplicantStage(applicantId, payload) {
 
 export async function hireApplicant(applicantId, payload) {
   const res = await apiPost(`/recruitment/applicants/${applicantId}/hire`, payload);
+  return res.data;
+}
+
+export async function deleteVacancy(id) {
+  const res = await apiDelete(`/recruitment/vacancies/${id}`);
+  return res.data;
+}
+
+export async function deleteApplicant(applicantId) {
+  const res = await apiDelete(`/recruitment/applicants/${applicantId}`);
   return res.data;
 }
 

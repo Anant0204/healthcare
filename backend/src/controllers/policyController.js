@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   acknowledgePolicy,
   createPolicy,
+  deletePolicy,
   getPolicyById,
   listPolicies,
   updatePolicy,
@@ -43,5 +44,11 @@ export const postPolicyAcknowledgement = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const acknowledgement = await acknowledgePolicy(req.params.id, req.body, req.user, prisma);
   res.status(201).json({ success: true, data: { acknowledgement } });
+});
+
+export const removePolicy = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deletePolicy(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
 });
 

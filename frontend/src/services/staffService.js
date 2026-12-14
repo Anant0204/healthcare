@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchStaffList({
   page = 1,
@@ -46,5 +46,15 @@ export async function createStaffDocument(staffId, payload) {
 export async function updateStaffDocument(staffId, docId, payload) {
   const res = await apiPatch(`/staff/${staffId}/documents/${docId}`, payload);
   return res.data.document;
+}
+
+export async function deleteStaffDocument(staffId, docId) {
+  const res = await apiDelete(`/staff/${staffId}/documents/${docId}`);
+  return res.data;
+}
+
+export async function deleteStaffProfile(id) {
+  const res = await apiDelete(`/staff/${id}`);
+  return res.data;
 }
 

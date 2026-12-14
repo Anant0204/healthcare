@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchPolicies({
   page = 1,
@@ -41,5 +41,10 @@ export async function updatePolicyStatus(id, status) {
 export async function acknowledgePolicy(id, payload) {
   const res = await apiPost(`/policies/${id}/acknowledgements`, payload);
   return res.data.acknowledgement;
+}
+
+export async function deletePolicy(id) {
+  const res = await apiDelete(`/policies/${id}`);
+  return res.data;
 }
 

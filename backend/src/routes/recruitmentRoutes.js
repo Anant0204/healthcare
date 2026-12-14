@@ -7,6 +7,8 @@ import {
   postApplicant,
   postHireApplicant,
   postVacancy,
+  removeApplicant,
+  removeVacancy,
 } from '../controllers/recruitmentController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -51,6 +53,18 @@ router.post(
   requirePermissions('recruitment:manage'),
   validateRequest({ params: applicantIdParamSchema, body: hireApplicantSchema }),
   postHireApplicant
+);
+router.delete(
+  '/vacancies/:id',
+  requirePermissions('recruitment:manage'),
+  validateRequest({ params: vacancyIdParamSchema }),
+  removeVacancy
+);
+router.delete(
+  '/applicants/:applicantId',
+  requirePermissions('recruitment:manage'),
+  validateRequest({ params: applicantIdParamSchema }),
+  removeApplicant
 );
 
 export default router;
