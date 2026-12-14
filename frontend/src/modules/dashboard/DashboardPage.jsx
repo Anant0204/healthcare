@@ -80,10 +80,15 @@ export function DashboardPage() {
   const { user } = useAuth();
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const loadDashboard = async () => {
-    setLoading(true);
+  const loadDashboard = async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     setError('');
     try {
       const data = await fetchDashboardSummary();
@@ -92,11 +97,12 @@ export function DashboardPage() {
       setError(err.message || 'Unable to load dashboard summary.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    loadDashboard();
+    loadDashboard(false);
   }, []);
 
   const widgets = summary?.widgets;
@@ -129,17 +135,24 @@ export function DashboardPage() {
       widget: widgets?.complianceOverview,
     },
   ];
+
+  // During first load (no data yet) show all 4 skeleton cards.
+  // Once data has arrived, only show cards whose widget is present in the response.
+  // On refresh (data already exists) keep showing existing cards — no flash.
   const visibleKpiCards = loading ? kpiCards : kpiCards.filter((item) => Boolean(item.widget));
-  const showOpenVacancies = loading || overview?.openVacancies !== undefined;
-  const showActivePolicies = loading || overview?.activePolicies !== undefined;
-  const showFoundation = loading || Boolean(foundation);
+
+  // All section-visibility flags are driven purely by data, never by loading state.
+  // This prevents cards from appearing and then vanishing on every refresh.
+  const showOpenVacancies   = Boolean(summary) && overview?.openVacancies  !== undefined;
+  const showActivePolicies  = Boolean(summary) && overview?.activePolicies !== undefined;
+  const showFoundation      = Boolean(foundation);
   const showOverviewSection = showOpenVacancies || showActivePolicies || showFoundation;
-  const showComplianceCard = loading || Boolean(widgets?.complianceOverview);
-  const showAuditCard = loading || Boolean(widgets?.auditStatus);
-  const showTrainingCard = loading || Boolean(widgets?.upcomingTraining);
-  const showExpiringDocsCard = loading || Boolean(widgets?.expiringDocuments);
-  const showRecentActivitiesCard = loading || Boolean(widgets?.recentActivities);
-  const showMedicationAlertsCard = loading || Boolean(widgets?.medicationAlerts);
+  const showComplianceCard       = Boolean(widgets?.complianceOverview);
+  const showAuditCard            = Boolean(widgets?.auditStatus);
+  const showTrainingCard         = Boolean(widgets?.upcomingTraining);
+  const showExpiringDocsCard     = Boolean(widgets?.expiringDocuments);
+  const showRecentActivitiesCard = Boolean(widgets?.recentActivities);
+  const showMedicationAlertsCard = Boolean(widgets?.medicationAlerts);
 
   const activityColumns = [
     { key: 'actor', header: 'User' },
@@ -243,8 +256,8 @@ export function DashboardPage() {
         description={`Welcome back, ${user?.firstName || 'User'}. Real-time operational overview from PostgreSQL.`}
         badge={<Badge variant="teal">{user?.role?.name || 'Authenticated'}</Badge>}
         actions={
-          <Button variant="outline" size="sm" onClick={loadDashboard} disabled={loading}>
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          <Button variant="outline" size="sm" onClick={() => loadDashboard(true)} disabled={loading || refreshing}>
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
           </Button>
         }
@@ -323,7 +336,7 @@ export function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold text-navy-900">
-                  {loading ? '...' : overview?.openVacancies ?? 0}
+                  {overview?.openVacancies ?? 0}
                 </p>
                 <p className="text-xs text-slate-500">Active recruitment</p>
               </CardContent>
@@ -340,7 +353,7 @@ export function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-2xl font-bold text-navy-900">
-                  {loading ? '...' : overview?.activePolicies ?? 0}
+                  {overview?.activePolicies ?? 0}
                 </p>
                 <p className="text-xs text-slate-500">Published governance</p>
               </CardContent>
@@ -355,7 +368,7 @@ export function DashboardPage() {
                     System Users
                   </CardDescription>
                   <CardTitle className="text-2xl font-bold text-navy-900">
-                    {loading ? '...' : foundation?.totalUsers ?? '--'}
+                    {foundation?.totalUsers ?? '--'}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -369,7 +382,7 @@ export function DashboardPage() {
                     Active Accounts
                   </CardDescription>
                   <CardTitle className="text-2xl font-bold text-teal-700">
-                    {loading ? '...' : foundation?.activeUsers ?? '--'}
+                    {foundation?.activeUsers ?? '--'}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -383,7 +396,7 @@ export function DashboardPage() {
                     Configured Roles
                   </CardDescription>
                   <CardTitle className="text-2xl font-bold text-navy-900">
-                    {loading ? '...' : foundation?.totalRoles ?? '--'}
+                    {foundation?.totalRoles ?? '--'}
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -439,7 +452,7 @@ export function DashboardPage() {
                 <div>
                   <CardTitle>Audit Status & Open Findings</CardTitle>
                   <CardDescription>
-                    Open Findings: {loading ? '...' : widgets?.auditStatus?.value ?? 0}
+                    Open Findings: {widgets?.auditStatus?.value ?? 0}
                   </CardDescription>
                 </div>
                 <ClipboardCheck className="h-5 w-5 text-navy-700 shrink-0" aria-hidden="true" />
