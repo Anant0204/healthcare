@@ -158,7 +158,7 @@ export function Sidebar() {
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden lg:flex lg:flex-col lg:shrink-0 border-r border-navy-800 transition-all duration-200 relative',
+          'hidden lg:flex lg:h-full lg:flex-col lg:shrink-0 border-r border-navy-800 transition-all duration-200 relative print:hidden',
           sidebarCollapsed ? 'lg:w-[72px]' : 'lg:w-64'
         )}
       >

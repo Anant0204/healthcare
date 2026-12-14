@@ -9,9 +9,9 @@ export function AppLayout() {
   const { isDemoMode } = useAuth();
 
   return (
-    <div className="flex min-h-screen w-full bg-slate-50/50 text-navy-900 overflow-x-hidden">
+    <div className="flex h-screen w-full overflow-hidden bg-slate-50/50 text-navy-900">
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">
         <Header />
         {isDemoMode && (
           <div
