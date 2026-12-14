@@ -71,6 +71,14 @@ function StatusBreakdownBar({ breakdown, colorMap, labelMap }) {
   );
 }
 
+function getAdaptiveGridClass(count, maxCols = 4) {
+  if (count <= 1) return 'grid-cols-1';
+  if (count === 2) return 'grid-cols-1 sm:grid-cols-2';
+  if (count === 3) return 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+  if (maxCols >= 5 && count >= 5) return 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-5';
+  return 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-4';
+}
+
 function formatDate(value) {
   if (!value) return '--';
   return String(value).slice(0, 10);
@@ -133,9 +141,12 @@ export function DashboardPage() {
   const showOpenVacancies = loading || overview?.openVacancies !== undefined;
   const showActivePolicies = loading || overview?.activePolicies !== undefined;
   const showFoundation = loading || Boolean(foundation);
-  const showOverviewSection = showOpenVacancies || showActivePolicies || showFoundation;
+  const overviewCardCount =
+    (showOpenVacancies ? 1 : 0) + (showActivePolicies ? 1 : 0) + (showFoundation ? 3 : 0);
+  const showOverviewSection = overviewCardCount > 0;
   const showComplianceCard = loading || Boolean(widgets?.complianceOverview);
   const showAuditCard = loading || Boolean(widgets?.auditStatus);
+  const complianceAuditCount = (showComplianceCard ? 1 : 0) + (showAuditCard ? 1 : 0);
   const showTrainingCard = loading || Boolean(widgets?.upcomingTraining);
   const showExpiringDocsCard = loading || Boolean(widgets?.expiringDocuments);
   const showRecentActivitiesCard = loading || Boolean(widgets?.recentActivities);
@@ -269,7 +280,7 @@ export function DashboardPage() {
           <h2 id="kpi-section-heading" className="text-base font-semibold text-navy-900">
             Operational Overview
           </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className={`grid gap-4 ${getAdaptiveGridClass(visibleKpiCards.length, 4)}`}>
             {visibleKpiCards.map((item) => {
             const Icon = item.icon;
             return (
@@ -312,7 +323,7 @@ export function DashboardPage() {
 
       {/* Workforce, Recruitment, Policies & Foundation */}
       {showOverviewSection && (
-        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <section className={`grid gap-4 ${getAdaptiveGridClass(overviewCardCount, 5)}`}>
           {showOpenVacancies && (
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -397,7 +408,7 @@ export function DashboardPage() {
 
       {/* Compliance & Audit Visual Breakdowns */}
       {(showComplianceCard || showAuditCard) && (
-        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section className={`grid gap-6 ${getAdaptiveGridClass(complianceAuditCount, 2)}`}>
           {showComplianceCard && (
             <Card>
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
