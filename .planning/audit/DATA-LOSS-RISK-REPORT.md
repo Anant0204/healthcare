@@ -11,22 +11,17 @@
 - **Soft-Archiving Pattern:** `ServiceUser`, `CarePlan`, `RiskAssessment`, `MedicationRecord`, `StaffDocument`, `PolicyDocument`, `ComplianceRecord`, and `AuditRecord` use status transitions (`ARCHIVED` / `DISCONTINUED` / `CANCELLED`) rather than physical row deletion.
 - **Restrictive Foreign Keys:** `onDelete: Restrict` is used on clinical and audit relationships in `backend/prisma/schema.prisma`, preventing accidental cascade-deletes.
 - **Email Sync & Acknowledgement Migration Safety:** `backend/src/utils/staffLinking.js:23-99` preserves historical `PolicyAcknowledgement` evidence by migrating `userId` rows to `staffId` with deterministic winner selection (`pickAcknowledgementWinner`) and requires explicit `confirmUserEmailSync` before updating `User.email` (while revoking active refresh tokens).
+- **Resolved in Wave 1 — `[DLR-02]` (`AUDIT-009`) Partial Unique Index Documentation:** `backend/prisma/schema.prisma:549-550` (`MedicationAdministration`) and `backend/prisma/schema.prisma:858-859` (`PolicyAcknowledgement`) now document the raw SQL partial unique indexes in `20261212105000_phase9_unique_constraints` and warn against running `prisma db push`.
 
 ---
 
-## 2. Remaining Data-Loss & Integrity Risks
+## 2. Active Data-Loss & Integrity Risks
 
 ### [DLR-01] Unapplied Phase 9 Unique Constraints Risk Duplicate Clinical/Policy Records (HIGH)
 - **Location:** `backend/prisma/migrations/20261212105000_phase9_unique_constraints/migration.sql:1-11`, `backend/src/services/policyService.js:334-367`, `backend/src/services/medicationService.js:356-407`
 - **Root Cause:** If migration `20261212105000_phase9_unique_constraints` is not yet applied to the live database (unverified because DB was unreachable at `127.0.0.1:5432`), the application-level `findFirst` checks in `acknowledgePolicy` and `recordAdministration` are vulnerable to TOCTOU race conditions.
 - **Impact:** Concurrent requests can create duplicate active `PolicyAcknowledgement` rows or duplicate scheduled `MedicationAdministration` (MAR) records, compromising clinical and regulatory audit integrity.
 - **Mitigation:** Verify `npx prisma migrate status` and run `npx prisma migrate deploy` on the live database.
-
-### [DLR-02] Schema Drift Risk Could Drop Partial Unique Indexes (MEDIUM)
-- **Location:** `backend/prisma/schema.prisma:520-551, 839-858` vs. `backend/prisma/migrations/20261212105000_phase9_unique_constraints/migration.sql:1-11`
-- **Root Cause:** The Phase 9 partial unique indexes are defined in raw SQL only, not in `schema.prisma`.
-- **Impact:** Using `prisma db push` or careless `prisma migrate dev` regeneration could drop the partial unique indexes from PostgreSQL without failing at build time.
-- **Mitigation:** Enforce `prisma migrate deploy` in deployment pipelines and prohibit `prisma db push` in non-ephemeral environments.
 
 ### [DLR-03] Optional `expectedUpdatedAt` Allows Client-Side Lost Updates When Omitted (MEDIUM)
 - **Location:** `backend/src/services/staffService.js:189`, `backend/src/services/complianceService.js:202`, `backend/src/services/auditService.js:177`, `backend/src/services/actionPlanService.js:245`

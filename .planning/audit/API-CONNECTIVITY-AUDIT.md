@@ -1,4 +1,4 @@
-# Frontend–Backend API Connectivity Audit Report (Post-Phase 9 & Phase 10)
+# Frontend–Backend API Connectivity Audit Report (Post-Wave 1 Verification)
 
 **Audit Scope:** `frontend/src/services/*.js` & module callers vs `backend/src/routes/*.js`, `backend/src/validators/*.js`, and `backend/src/services/*.js`  
 **Date:** 2026-12-14  
@@ -6,27 +6,32 @@
 
 ---
 
-## 1. Phase 10 Concurrency (`expectedUpdatedAt`) Connectivity Check
+## 1. Phase 10 Concurrency (`expectedUpdatedAt`) Connectivity Check — AUDIT-005 RESOLVED
 
-Phase 10 introduced optional optimistic concurrency locking (`optionalExpectedUpdatedAt`) in four backend modules:
+Phase 10 introduced optional optimistic concurrency locking (`optionalExpectedUpdatedAt`) in four backend modules. All 8 frontend pages (9 `PATCH` call sites) now capture `updatedAt` and forward `expectedUpdatedAt`:
 
-| Backend Validator & Service | Frontend Service | Frontend Callers | Sends `expectedUpdatedAt`? |
+| Backend Validator & Service | Frontend Service | Frontend Callers (`file:line`) | Sends `expectedUpdatedAt`? |
 | --- | --- | --- | --- |
-| `staffValidators.js:56` / `staffService.js:189-191` | `staffService.js:36` (`updateStaffProfile`) | `StaffFormPage.jsx:161`, `StaffDetailPage.jsx:104` | **No (omitted)** |
-| `complianceValidators.js:44` / `complianceService.js:202-204` | `complianceService.js:35` (`updateComplianceRecord`) | `ComplianceFormPage.jsx:166`, `ComplianceDetailPage.jsx:59,75` | **No (omitted)** |
-| `auditValidators.js:46` / `auditService.js:177-179` | `auditService.js:33` (`updateAudit`) | `AuditFormPage.jsx:139`, `AuditDetailPage.jsx:94` | **No (omitted)** |
-| `actionPlanValidators.js:42` / `actionPlanService.js:245-247` | `actionPlanService.js:37` (`updateActionPlan`) | `ActionPlanFormPage.jsx:234`, `ActionPlanDetailPage.jsx:57` | **No (omitted)** |
-
-### API-01 (Medium): Frontend omits `expectedUpdatedAt` on all 9 Phase 10 `PATCH` call sites
-- **Root Cause:** None of the edit forms or detail pages capture `existing.updatedAt` or include `expectedUpdatedAt` in `PATCH` payloads.
-- **Expected vs Actual:** Because `optionalExpectedUpdatedAt` defaults to `existing.updatedAt` on the backend when omitted, requests do **not** error—however, optimistic concurrency protection against stale-tab overwrites (`409 Conflict`) is completely bypassed in the UI.
-- **Recommended Fix:** Store `updatedAt` when loading the record in `StaffFormPage`, `StaffDetailPage`, `ComplianceFormPage`, `ComplianceDetailPage`, `AuditFormPage`, `AuditDetailPage`, `ActionPlanFormPage`, and `ActionPlanDetailPage`, and pass `expectedUpdatedAt: updatedAt` in `PATCH` payloads.
+| `staffValidators.js:56` / `staffService.js:189-191` | `staffService.js:36` (`updateStaffProfile`) | `frontend/src/modules/staff/StaffFormPage.jsx:49,70,165`; `frontend/src/modules/staff/StaffDetailPage.jsx:107` | **Yes** |
+| `complianceValidators.js:44` / `complianceService.js:202-204` | `complianceService.js:35` (`updateComplianceRecord`) | `frontend/src/modules/compliance/ComplianceFormPage.jsx:46,86,171`; `frontend/src/modules/compliance/ComplianceDetailPage.jsx:61,80` | **Yes** |
+| `auditValidators.js:46` / `auditService.js:177-179` | `auditService.js:33` (`updateAudit`) | `frontend/src/modules/audits/AuditFormPage.jsx:37,76,143`; `frontend/src/modules/audits/AuditDetailPage.jsx:96` | **Yes** |
+| `actionPlanValidators.js:42` / `actionPlanService.js:245-247` | `actionPlanService.js:37` (`updateActionPlan`) | `frontend/src/modules/actionPlans/ActionPlanFormPage.jsx:63,114,243`; `frontend/src/modules/actionPlans/ActionPlanDetailPage.jsx:59` | **Yes** |
 
 ---
 
-## 2. Service-to-Route Mapping & Dead Code
+## 2. Verification of Previously Reported API Findings
 
-All active `frontend/src/services/*.js` functions match their corresponding `backend/src/routes/*.js` paths, HTTP methods, and Zod validator schemas, with the following exceptions/observations:
+| Audit ID | Area | Status | Evidence (`file:line`) |
+| --- | --- | --- | --- |
+| **AUDIT-005** (`API-01`) | `expectedUpdatedAt` wired on all 9 `PATCH` call sites | **RESOLVED** | See table in §1 above (`StaffFormPage.jsx:165`, `StaffDetailPage.jsx:107`, `ComplianceFormPage.jsx:171`, `ComplianceDetailPage.jsx:61,80`, `AuditFormPage.jsx:143`, `AuditDetailPage.jsx:96`, `ActionPlanFormPage.jsx:243`, `ActionPlanDetailPage.jsx:59`). |
+| **API-03** | `dashboardService.js` `medication_records:*` permission keys | **RESOLVED** | `backend/src/services/dashboardService.js:25-28` checks `perms.has('medication_records:view') || perms.has('medication_records:administer') || perms.has('service_users:view')`. |
+| **AUDIT-013** (`API-04`) | `apiClient.js` clears session on non-`TOKEN_EXPIRED` `401` | **RESOLVED** | `frontend/src/services/apiClient.js:78,91-111` clears `setAccessToken(null)` and calls `onUnauthorizedCallback()` when `hadAccessToken` is true on non-`TOKEN_EXPIRED` `401` responses. |
+
+---
+
+## 3. Currently Active Service-to-Route Findings
+
+All active `frontend/src/services/*.js` functions match their corresponding `backend/src/routes/*.js` paths, HTTP methods, and Zod validator schemas, with the following active observation:
 
 ### API-02 (Low): Unused frontend service exports & unconsumed backend endpoint
 - **Unused Frontend Service Exports:**
@@ -36,16 +41,3 @@ All active `frontend/src/services/*.js` functions match their corresponding `bac
 - **Unconsumed Backend Endpoint:**
   - `backend/src/routes/medicationRoutes.js:28-33` (`GET /api/medications/administrations`) — no corresponding function in `frontend/src/services/medicationService.js`.
 - **Recommended Fix:** Remove unused exports or wire them to UI features (e.g., role creation modal on `RolesPage`, global MAR administration log on `MedicationsListPage`).
-
-### API-03 (Low): `dashboardService.js` checks `medications:*` instead of `medication_records:*`
-- **Files:**
-  - `backend/src/services/dashboardService.js:25-29` (`perms.has('medications:view') || perms.has('medications:administer')`)
-  - `backend/src/routes/medicationRoutes.js:30,75` (`medication_records:view`, `medication_records:administer`)
-  - `frontend/src/routes/AppRoutes.jsx:533` (`medication_records:view`)
-- **Root Cause:** Permission key prefix mismatch (`medications:*` vs `medication_records:*`) in `dashboardService.js`. Currently masked for most clinical users by the `service_users:view` or `CARE_WORKER` fallback on lines 28-29, but a role with `medication_records:view` and without `service_users:view` would receive `medicationAlerts: null`.
-- **Recommended Fix:** Update `dashboardService.js:26-27` to check `medication_records:view` and `medication_records:administer`.
-
-### API-04 (Medium): `apiClient.js` leaves stale session active on non-`TOKEN_EXPIRED` `401` responses
-- **File:** `frontend/src/services/apiClient.js:90-104`
-- **Root Cause:** `onUnauthorizedCallback()` is only triggered inside the `data?.error?.code === 'TOKEN_EXPIRED'` refresh catch block. Any `401` with `UNAUTHORIZED` or `INVALID_TOKEN` throws an error without clearing `AuthContext.user`.
-- **Recommended Fix:** Call `onUnauthorizedCallback()` whenever a `401` response is received on an authenticated request (outside `/auth/login` and `/auth/demo-login`) and refresh does not succeed.

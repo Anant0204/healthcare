@@ -8,11 +8,10 @@
 
 ## 1. Executive Summary
 
-Phase 9 and Phase 10 remediated **all CRITICAL and HIGH backend bugs** (`BUG-001` through `BUG-009`) and **all targeted MEDIUM backend bugs** (`BUG-011` through `BUG-022`), with only one minor SQL `NULL` edge case remaining in `BUG-017` (`auditService.js:158`) and a secondary dashboard alert query caveat for `BUG-019` (`dashboardService.js:146`).
+Phase 9, Phase 10, and Wave 1 remediated **all CRITICAL and HIGH backend bugs** (`BUG-001` through `BUG-009`) and **all targeted MEDIUM backend bugs** (`BUG-011` through `BUG-022`, including `BUG-017`'s `NULL` edge case in `auditService.js:156-158`), with only a secondary dashboard alert query caveat for `BUG-019` (`dashboardService.js:145`).
 
-No new `CRITICAL` or `HIGH` regressions were introduced by Phase 9/10 in `backend/src`. Remaining backend items consist of:
-- **1 minor edge case (`BUG-017`)** in `auditService.js:158` (`NOT: { serviceUserId }` missing `NULL` rows when reassigning an audit to a specific service user).
-- **1 secondary MAR correction caveat (`BUG-019`)** in `dashboardService.js:146` (dashboard alerts query base `outcome` instead of effective corrected outcome) and in-memory filtering in `medicationService.js:259-283`.
+No new `CRITICAL` or `HIGH` regressions were introduced by Phase 9/10/Wave 1 in `backend/src`. Remaining active backend items consist of:
+- **1 secondary MAR correction caveat (`BUG-019`)** in `dashboardService.js:145` (dashboard alerts query base `outcome` instead of effective corrected outcome) and in-memory filtering in `medicationService.js:259-283`.
 - **4 remaining `LOW` issues** (`BUG-026`, `BUG-028`, `BUG-029`, `BUG-036`) plus optional `expectedUpdatedAt` fallback / non-versioned secondary models (`ServiceUser`, `RecruitmentVacancy`, `RecruitmentApplicant`, `TrainingRecord`, `StaffDocument`, `AuditFinding`).
 - **5 missing backend capabilities** (`/api/reports`, `/api/notifications`, `/api/settings`, binary file upload/storage endpoints, and `RiskAssessmentTemplate` routes).
 
@@ -37,7 +36,7 @@ No new `CRITICAL` or `HIGH` regressions were introduced by Phase 9/10 in `backen
 | `BUG-014` | MEDIUM | Prisma `P2003`/`P2023` error mapping | **FIXED** | `backend/src/middleware/errorHandler.js:32-39` | Maps `P2003` -> `400 FOREIGN_KEY_VIOLATION` and `P2023` -> `400 INVALID_ID_FORMAT`. |
 | `BUG-015` | MEDIUM | Role permission key deduplication | **FIXED** | `backend/src/services/roleService.js:49,106` | `createRole` and `updateRolePermissions` deduplicate `data.permissionKeys` via `[...new Set(...)]`. |
 | `BUG-016` | MEDIUM | Nullable date clearing (`""` -> `null`) | **FIXED** | `backend/src/validators/common.js:14-22` | `optionalNullableDate` transforms `""` and `null` to `null` while keeping omitted keys `undefined`. Applied in `staffValidators.js`, `recruitmentValidators.js`, `trainingValidators.js`, `policyValidators.js`. |
-| `BUG-017` | MEDIUM | Audit `serviceUserId` consistency | **PARTIALLY FIXED** | `backend/src/services/auditService.js:150-169` | Clearing to `null` is now checked (`{ serviceUserId: { not: null } }` at lines 156-157), but reassigning to a non-null `serviceUserId` still uses `{ NOT: { serviceUserId: nextServiceUserId } }` (line 158), which misses `ActionPlan` rows where `serviceUserId IS NULL`. |
+| `BUG-017` | MEDIUM | Audit `serviceUserId` consistency | **FIXED** | `backend/src/services/auditService.js:150-169` | Clearing to `null` checks `{ serviceUserId: { not: null } }` (line 157); reassigning to a non-null `serviceUserId` checks `{ OR: [{ serviceUserId: { not: nextServiceUserId } }, { serviceUserId: null }] }` (line 158), catching org-wide (`NULL`) `ActionPlan` rows. |
 | `BUG-018` | MEDIUM | Training `expiryDate >= completedDate` | **FIXED** | `backend/src/services/trainingService.js:10-13` | `validateTrainingStatusDates` enforces `expiryDate >= completedDate` across all statuses (`400 INVALID_TRAINING_DATES`). |
 | `BUG-019` | MEDIUM | MAR correction outcome filter | **FIXED (with caveat)** | `backend/src/services/medicationService.js:259-283` | `listAdministrations` fetches candidates matching `OR: [{ outcome }, { corrections: { some: {} } }]`, enriches, and filters on `effectiveValues?.outcome === outcome`. *Caveat:* loads all matching candidates into memory before slicing; `dashboardService.js:146` still queries base `outcome`. |
 | `BUG-020` | MEDIUM | Optimistic locking & review tx | **FIXED** | `carePlanService.js:472-518`; `actionPlanService.js:245-264`; `auditService.js:177-197`; `complianceService.js:202-225`; `staffService.js:189-213` | `addCarePlanReview` uses `$transaction` + `FOR UPDATE`. `ActionPlan`, `AuditRecord`, `ComplianceRecord`, and `StaffProfile` implement `expectedUpdatedAt` CAS returning `409 VERSION_CONFLICT`. |
@@ -48,31 +47,27 @@ No new `CRITICAL` or `HIGH` regressions were introduced by Phase 9/10 in `backen
 
 ## 3. Remaining, Partial, & Newly Observed Backend Issues
 
-### 3.1 Remaining / Partial Issues
-1. **`BUG-017` (MEDIUM — Partial Edge Case): `auditService.js` `NOT: { serviceUserId }` misses `NULL` rows**
-   - **Location:** `backend/src/services/auditService.js:158`
-   - **Detail:** When `nextServiceUserId !== null`, `{ NOT: { serviceUserId: nextServiceUserId } }` in SQL (`NOT ("serviceUserId" = $1)`) evaluates to `UNKNOWN` for `ActionPlan` rows with `serviceUserId IS NULL`. If an audit is reassigned to a service user while having org-wide (`serviceUserId: null`) action plans, this pre-check will not catch them.
-2. **`BUG-019` (LOW/MEDIUM — Secondary Caveat): `dashboardService.js` MAR alert query ignores corrections**
-   - **Location:** `backend/src/services/dashboardService.js:143-153`
+### 3.1 Active Remaining Issues
+1. **`BUG-019` (LOW/MEDIUM — Secondary Caveat): `dashboardService.js` MAR alert query ignores corrections**
+   - **Location:** `backend/src/services/dashboardService.js:142-153`
    - **Detail:** `medicationAlertRows` filters on `outcome: { in: ['REFUSED', 'OMITTED'] }` directly on the base `MedicationAdministration` column. An administration originally recorded as `OMITTED` and later corrected to `ADMINISTERED` still appears in dashboard alerts, while an entry corrected from `ADMINISTERED` to `REFUSED` does not. Also, `medicationService.js:259-275` performs in-memory filtering/slicing when `outcome` filter is supplied.
-3. **`BUG-026` (LOW): Unbounded `RefreshToken` table growth**
+2. **`BUG-026` (LOW): Unbounded `RefreshToken` table growth**
    - **Location:** `backend/src/services/authService.js:230-324`
    - **Detail:** Expired and old revoked `RefreshToken` rows are never purged.
-4. **`BUG-028` (LOW): Unpaginated list endpoints**
+3. **`BUG-028` (LOW): Unpaginated list endpoints**
    - **Location:**
      - `backend/src/services/userService.js:24-35` (`listUsers`)
      - `backend/src/services/roleService.js:3-42` (`listRoles`, `listPermissions`)
      - `backend/src/services/assignmentService.js:61-75` (`listAssignments`)
      - `backend/src/services/trainingService.js:45-61` (`listTrainingCourses`)
    - **Detail:** These `findMany` queries lack `page`/`limit` (`skip`/`take`) pagination.
-5. **`BUG-029` (LOW): JWT secret min length & redundant `permissions` claim**
-   - **Location:** `backend/src/config/env.js:11-12`, `backend/src/services/authService.js:40-46`, `backend/src/middleware/auth.js:74`
-   - **Detail:** `envSchema` allows 16-character JWT secrets (`min(16)`) instead of `min(32)`. `buildAccessTokenForUser` embeds the full `permissions` array in the JWT payload even though `authenticate` reloads permissions from PostgreSQL on every request.
-6. **`BUG-036` (LOW): Stale phase metadata in health endpoint**
+4. **`BUG-029` (LOW): Non-prod JWT secret min length & redundant `permissions` claim**
+   - **Location:** `backend/src/config/env.js:11-12,43-46`, `backend/src/services/authService.js:40-46`, `backend/src/middleware/auth.js:74`
+   - **Detail:** Production now enforces `>= 32` chars (`env.js:43-46`), though `envSchema` still allows `min(16)` in non-production (`env.js:11-12`). Additionally, `buildAccessTokenForUser` embeds the full `permissions` array in the JWT payload even though `authenticate` reloads permissions from PostgreSQL on every request.
+5. **`BUG-036` (LOW): Stale phase metadata in health endpoint**
    - **Location:** `backend/src/services/healthService.js:20`
    - **Detail:** `getSystemHealth()` still hardcodes `phase: 'Phase 1 - Foundation'`.
-7. **Additional Observations (Informational / Low):**
-   - `backend/src/services/dashboardService.js:25-29`: `canViewMeds` grants `medicationAlerts` if `perms.has('service_users:view') || actor?.role?.name === 'CARE_WORKER'` even if the role lacks `medications:view`/`medications:administer` (mitigated by `marScope`).
+6. **Additional Observations (Informational / Low):**
    - `backend/src/services/dashboardService.js:69-71`: `openActionPlans` count is unscoped by `assignedIds` when `action_plans:view` is held.
    - `ServiceUser`, `RecruitmentVacancy`, `RecruitmentApplicant`, `TrainingRecord`, `StaffDocument`, and `AuditFinding` updates do not yet use `expectedUpdatedAt` CAS; and for `ActionPlan`/`AuditRecord`/`ComplianceRecord`/`StaffProfile`, `expectedUpdatedAt` is optional (falling back to `existing.updatedAt` when omitted).
 
@@ -110,5 +105,5 @@ Verified against `backend/src/routes/index.js:23-40` and `backend/src/routes/ris
 | `training` (`/api/training`) | `TrainingCourse`, `TrainingRecord` | `GET` courses (unpaginated) & records (paginated), `POST/PATCH` courses & records | Linked to `StaffProfile`; dashboard upcoming/expired | **Operational** |
 | `policies` (`/api/policies`) | `PolicyDocument`, `PolicyVersion`, `PolicyAcknowledgement` | `GET` list/detail, `POST`, `PATCH` (`expectedVersion`), `PATCH /:id/status`, `POST /:id/acknowledgements` (`$transaction`) | Links `StaffProfile` & `User` | **Operational** |
 | `compliance` (`/api/compliance`) | `ComplianceRecord` | `GET` list/detail, `POST`, `PATCH` (`expectedUpdatedAt` CAS) | Scope-validated (`ORGANIZATION`/`STAFF`/`SERVICE_USER`); linked to `ActionPlan` | **Operational** |
-| `audits` (`/api/audits`) | `AuditRecord`, `AuditFinding` | `GET` list/detail, `POST`, `PATCH` (`expectedUpdatedAt` CAS), `POST/PATCH` findings | Linked to `ServiceUser` & `ActionPlan` | **Operational** (`BUG-017` `NULL` edge case) |
+| `audits` (`/api/audits`) | `AuditRecord`, `AuditFinding` | `GET` list/detail, `POST`, `PATCH` (`expectedUpdatedAt` CAS), `POST/PATCH` findings | Linked to `ServiceUser` & `ActionPlan` | **Operational** |
 | `action-plans` (`/api/action-plans`) | `ActionPlan` | `GET` list/detail, `POST`, `PATCH` (`expectedUpdatedAt` CAS) | Cross-linked to `ComplianceRecord`, `AuditFinding`, `ServiceUser` | **Operational** |
