@@ -1,0 +1,566 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  BarChart3,
+  Download,
+  Printer,
+  Search,
+  RefreshCw,
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  RotateCcw,
+  FileSpreadsheet,
+} from 'lucide-react';
+import {
+  downloadReportCsv,
+  fetchGeneratedReport,
+  fetchReportCatalog,
+} from '@/services/reportService';
+import { fetchStaffList } from '@/services/staffService';
+import { fetchServiceUsers } from '@/services/serviceUserService';
+import { useAuth } from '@/hooks/useAuth';
+import { PageHeader } from '@/components/common/PageHeader';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { FormField } from '@/components/forms/FormField';
+import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
+
+const CATEGORY_ORDER = [
+  { id: 'STAFF_HR', label: 'Staff & HR' },
+  { id: 'SERVICE_USERS', label: 'Service Users' },
+  { id: 'CARE_MANAGEMENT', label: 'Care Management' },
+  { id: 'MEDICATION', label: 'Medication (MAR)' },
+  { id: 'COMPLIANCE_GOVERNANCE', label: 'Compliance & Governance' },
+];
+
+const INITIAL_FILTERS = {
+  search: '',
+  dateFrom: '',
+  dateTo: '',
+  status: '',
+  category: '',
+  staffId: '',
+  serviceUserId: '',
+  isPrn: '',
+};
+
+export function ReportsPage() {
+  const { hasPermission } = useAuth();
+
+  const [catalog, setCatalog] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
+
+  const [activeCategory, setActiveCategory] = useState('STAFF_HR');
+  const [selectedKey, setSelectedKey] = useState('');
+
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
+  const [page, setPage] = useState(1);
+
+  const [staffOptions, setStaffOptions] = useState([]);
+  const [serviceUserOptions, setServiceUserOptions] = useState([]);
+
+  const [reportData, setReportData] = useState(null);
+  const [loadingReport, setLoadingReport] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function init() {
+      setCatalogLoading(true);
+      setCatalogError('');
+      try {
+        const canViewStaff = hasPermission('staff_records:view');
+        const canViewUsers = hasPermission('service_users:view');
+
+        const [reports, staffRes, suRes] = await Promise.all([
+          fetchReportCatalog(),
+          canViewStaff ? fetchStaffList({ page: 1, limit: 50 }) : Promise.resolve(null),
+          canViewUsers ? fetchServiceUsers({ page: 1, limit: 50 }) : Promise.resolve(null),
+        ]);
+
+        if (!active) return;
+
+        setCatalog(reports);
+        setStaffOptions(staffRes?.items || []);
+        setServiceUserOptions(suRes?.items || []);
+
+        if (reports.length > 0) {
+          const firstCat =
+            CATEGORY_ORDER.find((c) => reports.some((r) => r.category === c.id))?.id ||
+            reports[0].category;
+          setActiveCategory(firstCat);
+          const firstReport = reports.find((r) => r.category === firstCat) || reports[0];
+          setSelectedKey(firstReport.key);
+        }
+      } catch (err) {
+        if (active) setCatalogError(err.message || 'Unable to load reports catalog.');
+      } finally {
+        if (active) setCatalogLoading(false);
+      }
+    }
+    init();
+    return () => {
+      active = false;
+    };
+  }, [hasPermission]);
+
+  const visibleCategories = useMemo(
+    () => CATEGORY_ORDER.filter((cat) => catalog.some((r) => r.category === cat.id)),
+    [catalog]
+  );
+
+  const categoryReports = useMemo(
+    () => catalog.filter((r) => r.category === activeCategory),
+    [catalog, activeCategory]
+  );
+
+  const selectedDefinition = useMemo(
+    () => catalog.find((r) => r.key === selectedKey) || null,
+    [catalog, selectedKey]
+  );
+
+  useEffect(() => {
+    if (!selectedKey) return;
+    let active = true;
+    async function load() {
+      setLoadingReport(true);
+      setReportError('');
+      try {
+        const data = await fetchGeneratedReport(selectedKey, {
+          ...appliedFilters,
+          page,
+          limit: 20,
+        });
+        if (active) setReportData(data);
+      } catch (err) {
+        if (active) {
+          setReportData(null);
+          setReportError(err.message || 'Unable to generate report.');
+        }
+      } finally {
+        if (active) setLoadingReport(false);
+      }
+    }
+    load();
+    return () => {
+      active = false;
+    };
+  }, [selectedKey, appliedFilters, page]);
+
+  const handleCategorySelect = (catId) => {
+    setActiveCategory(catId);
+    const first = catalog.find((r) => r.category === catId);
+    if (first) {
+      setSelectedKey(first.key);
+      setFilters(INITIAL_FILTERS);
+      setAppliedFilters(INITIAL_FILTERS);
+      setPage(1);
+    }
+  };
+
+  const handleReportSelect = (key) => {
+    setSelectedKey(key);
+    setFilters(INITIAL_FILTERS);
+    setAppliedFilters(INITIAL_FILTERS);
+    setPage(1);
+  };
+
+  const handleGenerate = (e) => {
+    e.preventDefault();
+    setPage(1);
+    setAppliedFilters({ ...filters });
+  };
+
+  const handleClearFilters = () => {
+    setFilters(INITIAL_FILTERS);
+    setAppliedFilters(INITIAL_FILTERS);
+    setPage(1);
+  };
+
+  const handleExportCsv = async () => {
+    if (!selectedKey) return;
+    setExporting(true);
+    setReportError('');
+    try {
+      await downloadReportCsv(selectedKey, appliedFilters);
+    } catch (err) {
+      setReportError(err.message || 'Unable to export CSV report.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handlePrintPdf = () => {
+    window.print();
+  };
+
+  const supported = new Set(selectedDefinition?.supportedFilters || []);
+  const tableColumns = useMemo(() => {
+    if (!reportData?.columns) return [];
+    return reportData.columns.map((col) => ({
+      key: col.key,
+      header: col.label,
+      render: (row) => {
+        const val = row[col.key];
+        if (col.key === 'status' || col.key === 'outcome' || col.key === 'riskLevel' || col.key === 'severity') {
+          return <Badge variant="teal">{val}</Badge>;
+        }
+        return <span className="text-slate-700">{val ?? '--'}</span>;
+      },
+    }));
+  }, [reportData]);
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Reports & Analytics"
+        description="Live operational, clinical, HR, medication, and governance reports sourced directly from PostgreSQL."
+        badge={<Badge variant="teal">{catalog.length} Available Reports</Badge>}
+        actions={
+          <div className="flex flex-wrap gap-2 print:hidden">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={!selectedKey || loadingReport || exporting}
+            >
+              <Download className="h-4 w-4" />
+              <span>{exporting ? 'Exporting...' : 'Export CSV (Excel)'}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePrintPdf}
+              disabled={!reportData || loadingReport}
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print / Save PDF</span>
+            </Button>
+          </div>
+        }
+      />
+
+      {catalogError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+        >
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{catalogError}</span>
+        </div>
+      )}
+
+      {/* Category Navigation */}
+      <div className="flex flex-wrap gap-2 print:hidden">
+        {visibleCategories.map((cat) => {
+          const active = cat.id === activeCategory;
+          return (
+            <Button
+              key={cat.id}
+              type="button"
+              size="sm"
+              variant={active ? 'default' : 'outline'}
+              onClick={() => handleCategorySelect(cat.id)}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              <span>{cat.label}</span>
+            </Button>
+          );
+        })}
+      </div>
+
+      {/* Report Selector Cards */}
+      {catalogLoading ? (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-24 animate-pulse rounded-lg border border-slate-200 bg-slate-100" />
+          ))}
+        </div>
+      ) : categoryReports.length === 0 ? (
+        <Card>
+          <CardContent className="py-8 text-center text-sm text-slate-500">
+            No reports are available for your current role permissions.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 print:hidden">
+          {categoryReports.map((rep) => {
+            const isSelected = rep.key === selectedKey;
+            return (
+              <button
+                key={rep.key}
+                type="button"
+                onClick={() => handleReportSelect(rep.key)}
+                className={`text-left rounded-lg border p-4 transition-all ${
+                  isSelected
+                    ? 'border-teal-600 bg-teal-50/50 ring-1 ring-teal-600'
+                    : 'border-slate-200 bg-white hover:border-navy-300 hover:bg-slate-50'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-navy-900">{rep.title}</h3>
+                  {isSelected && <Badge variant="teal">Selected</Badge>}
+                </div>
+                <p className="mt-1.5 text-xs text-slate-600 line-clamp-2">{rep.description}</p>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Filters & Report Output */}
+      {selectedDefinition && (
+        <>
+          <Card className="print:hidden">
+            <CardHeader>
+              <CardTitle className="text-base">{selectedDefinition.title}</CardTitle>
+              <CardDescription>{selectedDefinition.description}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleGenerate} className="space-y-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {supported.has('search') && (
+                    <FormField id="rep-search" label="Search">
+                      <div className="relative">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                        <Input
+                          id="rep-search"
+                          placeholder="Keyword, ref, or name..."
+                          value={filters.search}
+                          onChange={(e) => setFilters({ ...filters, search: e.target.value })}
+                          className="pl-9"
+                        />
+                      </div>
+                    </FormField>
+                  )}
+
+                  {supported.has('dateFrom') && (
+                    <FormField id="rep-date-from" label="Date From">
+                      <Input
+                        id="rep-date-from"
+                        type="date"
+                        value={filters.dateFrom}
+                        onChange={(e) => setFilters({ ...filters, dateFrom: e.target.value })}
+                      />
+                    </FormField>
+                  )}
+
+                  {supported.has('dateTo') && (
+                    <FormField id="rep-date-to" label="Date To">
+                      <Input
+                        id="rep-date-to"
+                        type="date"
+                        value={filters.dateTo}
+                        onChange={(e) => setFilters({ ...filters, dateTo: e.target.value })}
+                      />
+                    </FormField>
+                  )}
+
+                  {supported.has('status') && selectedDefinition.statusOptions?.length > 0 && (
+                    <FormField id="rep-status" label="Status">
+                      <Select
+                        id="rep-status"
+                        value={filters.status}
+                        onChange={(e) => setFilters({ ...filters, status: e.target.value })}
+                      >
+                        <option value="">All Statuses</option>
+                        {selectedDefinition.statusOptions.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                  )}
+
+                  {supported.has('category') && (
+                    <FormField id="rep-category" label="Category / Department">
+                      <Input
+                        id="rep-category"
+                        placeholder="e.g. Nursing, Safeguarding..."
+                        value={filters.category}
+                        onChange={(e) => setFilters({ ...filters, category: e.target.value })}
+                      />
+                    </FormField>
+                  )}
+
+                  {supported.has('staffId') && staffOptions.length > 0 && (
+                    <FormField id="rep-staff" label="Staff Member">
+                      <Select
+                        id="rep-staff"
+                        value={filters.staffId}
+                        onChange={(e) => setFilters({ ...filters, staffId: e.target.value })}
+                      >
+                        <option value="">All Staff</option>
+                        {staffOptions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.employeeCode} — {s.firstName} {s.lastName}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                  )}
+
+                  {supported.has('serviceUserId') && serviceUserOptions.length > 0 && (
+                    <FormField id="rep-su" label="Service User">
+                      <Select
+                        id="rep-su"
+                        value={filters.serviceUserId}
+                        onChange={(e) => setFilters({ ...filters, serviceUserId: e.target.value })}
+                      >
+                        <option value="">All Service Users</option>
+                        {serviceUserOptions.map((su) => (
+                          <option key={su.id} value={su.id}>
+                            {su.referenceCode} — {su.firstName} {su.lastName}
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                  )}
+
+                  {supported.has('isPrn') && (
+                    <FormField id="rep-prn" label="Medication Regimen">
+                      <Select
+                        id="rep-prn"
+                        value={filters.isPrn}
+                        onChange={(e) => setFilters({ ...filters, isPrn: e.target.value })}
+                      >
+                        <option value="">All (Scheduled & PRN)</option>
+                        <option value="false">Scheduled Only</option>
+                        <option value="true">PRN Only</option>
+                      </Select>
+                    </FormField>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" disabled={loadingReport}>
+                      <RefreshCw className={`h-4 w-4 ${loadingReport ? 'animate-spin' : ''}`} />
+                      <span>{loadingReport ? 'Generating...' : 'Generate Report'}</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleClearFilters}
+                      disabled={loadingReport}
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      <span>Clear Filters</span>
+                    </Button>
+                  </div>
+                  <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    <span>CSV exports open directly in Microsoft Excel and include formula-injection protection.</span>
+                  </p>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          {reportError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{reportError}</span>
+            </div>
+          )}
+
+          {/* Summary KPI Cards */}
+          {reportData?.summaryCards?.length > 0 && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {reportData.summaryCards.map((card) => (
+                <Card key={card.label}>
+                  <CardContent className="p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                      {card.label}
+                    </p>
+                    <p className="mt-1 text-2xl font-bold text-navy-900">{card.value}</p>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+
+          {/* Result Table & Pagination */}
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base">{selectedDefinition.title}</CardTitle>
+                  <CardDescription>
+                    {reportData?.report?.generatedAt
+                      ? `Generated at ${reportData.report.generatedAt.slice(0, 19).replace('T', ' ')} UTC`
+                      : 'Live report results'}
+                  </CardDescription>
+                </div>
+                {reportData?.pagination && (
+                  <Badge variant="neutral">{reportData.pagination.total} Matching Records</Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {loadingReport ? (
+                <div className="space-y-2">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="h-10 animate-pulse rounded bg-slate-100" />
+                  ))}
+                </div>
+              ) : !reportData || reportData.items.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center text-sm text-slate-600">
+                  No records match the selected report filters.
+                </div>
+              ) : (
+                <>
+                  <ResponsiveTable
+                    columns={tableColumns}
+                    data={reportData.items}
+                    emptyMessage="No report records found."
+                  />
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 print:hidden">
+                    <p className="text-xs text-slate-500">
+                      Page {reportData.pagination.page} of {reportData.pagination.totalPages} (
+                      {reportData.pagination.total} total)
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={reportData.pagination.page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                        <span>Previous</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={reportData.pagination.page >= reportData.pagination.totalPages}
+                        onClick={() => setPage((p) => p + 1)}
+                      >
+                        <span>Next</span>
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+

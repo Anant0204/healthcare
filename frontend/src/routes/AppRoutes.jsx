@@ -77,6 +77,10 @@ const MedicationDetailPage = lazyNamed(
   () => import('@/modules/medications/MedicationDetailPage'),
   'MedicationDetailPage'
 );
+const ReportsPage = lazyNamed(
+  () => import('@/modules/reports/ReportsPage'),
+  'ReportsPage'
+);
 const HrManagementPage = lazyNamed(() => import('@/modules/hr/HrManagementPage'), 'HrManagementPage');
 const StaffRecordsListPage = lazyNamed(
   () => import('@/modules/staff/StaffRecordsListPage'),
@@ -149,6 +153,7 @@ export function AppRoutes() {
     'risk-assessments',
     'daily-care-notes',
     'medication-records',
+    'reports',
   ]);
   const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
     (mod) => !implementedIds.has(mod.id)
@@ -548,6 +553,15 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="medication_records:view">
               <MedicationDetailPage />
+            </PermissionRoute>
+          }
+        />
+
+        <Route
+          path="/reports"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <ReportsPage />
             </PermissionRoute>
           }
         />

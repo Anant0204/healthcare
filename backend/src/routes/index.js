@@ -17,6 +17,7 @@ import policyRoutes from './policyRoutes.js';
 import complianceRoutes from './complianceRoutes.js';
 import auditRoutes from './auditRoutes.js';
 import actionPlanRoutes from './actionPlanRoutes.js';
+import reportRoutes from './reportRoutes.js';
 
 const router = Router();
 
@@ -38,5 +39,6 @@ router.use('/policies', policyRoutes);
 router.use('/compliance', complianceRoutes);
 router.use('/audits', auditRoutes);
 router.use('/action-plans', actionPlanRoutes);
+router.use('/reports', reportRoutes);
 
 export default router;
