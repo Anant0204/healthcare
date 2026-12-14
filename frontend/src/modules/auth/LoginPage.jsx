@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, AlertCircle, Lock, Mail, Loader2, Eye } from 'lucide-react';
+import { AlertCircle, Lock, Mail, Loader2, Eye } from 'lucide-react';
+import { BeaumontLogo } from '@/components/common/BeaumontLogo';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -85,14 +86,12 @@ export function LoginPage() {
     <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-8 sm:px-6">
       <div className="mx-auto w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center space-y-2">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-navy-900 text-white shadow-sm">
-            <Activity className="h-6 w-6 text-teal-400" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-navy-900">
+          <BeaumontLogo size={56} variant="light" className="drop-shadow-xs" />
+          <h1 className="text-2xl font-bold tracking-wider text-navy-900 uppercase">
             Beaumont Ridge
           </h1>
-          <p className="text-sm text-slate-600">
-            Complex Care Management System
+          <p className="text-xs font-medium tracking-[0.22em] text-slate-600 uppercase">
+            Complex Care
           </p>
         </div>
 
