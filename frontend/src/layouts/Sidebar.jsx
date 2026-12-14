@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, X, ChevronDown, ChevronRight, UserCog, Shield } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, X, ChevronDown, ChevronRight, UserCog } from 'lucide-react';
 import { BeaumontLogo } from '@/components/common/BeaumontLogo';
 import { getVisibleSidebarMenus } from '@/utils/navigation';
 import { useLayout } from '@/hooks/useLayout';
@@ -23,8 +23,7 @@ function SidebarContent({ collapsed, onNavigate }) {
 
   const visibleMenus = getVisibleSidebarMenus(hasPermission);
   const canManageUsers = hasPermission('users:manage');
-  const canManageRoles = hasPermission('roles:manage');
-  const showAdminSection = canManageUsers || canManageRoles;
+  const showAdminSection = canManageUsers;
 
   return (
     <div className="flex h-full flex-col bg-navy-900 text-white">
@@ -174,25 +173,6 @@ function SidebarContent({ collapsed, onNavigate }) {
               >
                 <UserCog className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {!collapsed && <span className="truncate">User Management</span>}
-              </NavLink>
-            )}
-            {canManageRoles && (
-              <NavLink
-                to="/admin/roles"
-                onClick={onNavigate}
-                title={collapsed ? 'Roles & Permissions' : undefined}
-                className={({ isActive }) =>
-                  cn(
-                    'flex items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors min-h-[40px]',
-                    collapsed && 'justify-center px-2',
-                    isActive
-                      ? 'bg-teal-600 text-white shadow-xs'
-                      : 'text-navy-100 hover:bg-navy-800 hover:text-white'
-                  )
-                }
-              >
-                <Shield className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!collapsed && <span className="truncate">Roles &amp; Permissions</span>}
               </NavLink>
             )}
           </div>

@@ -16,7 +16,6 @@ const ModulePlaceholderPage = lazyNamed(
   'ModulePlaceholderPage'
 );
 const UsersPage = lazyNamed(() => import('@/modules/admin/UsersPage'), 'UsersPage');
-const RolesPage = lazyNamed(() => import('@/modules/admin/RolesPage'), 'RolesPage');
 const ServiceUsersListPage = lazyNamed(
   () => import('@/modules/serviceUsers/ServiceUsersListPage'),
   'ServiceUsersListPage'
@@ -583,15 +582,6 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="users:manage">
               <UsersPage />
-            </PermissionRoute>
-          }
-        />
-
-        <Route
-          path="/admin/roles"
-          element={
-            <PermissionRoute permission="roles:manage">
-              <RolesPage />
             </PermissionRoute>
           }
         />

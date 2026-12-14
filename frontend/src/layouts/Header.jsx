@@ -14,8 +14,7 @@ export function Header() {
   const roleName = user?.role?.name || 'User';
 
   const canManageUsers = hasPermission('users:manage');
-  const canManageRoles = hasPermission('roles:manage');
-  const adminTarget = canManageUsers ? '/admin/users' : canManageRoles ? '/admin/roles' : null;
+  const adminTarget = canManageUsers ? '/admin/users' : null;
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 shrink-0">
