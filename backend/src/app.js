@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import { rateLimit } from 'express-rate-limit';
 import { env } from './config/env.js';
+import { corsOptions } from './config/cors.js';
 import apiRoutes from './routes/index.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
@@ -28,12 +29,7 @@ const apiRateLimiter = rateLimit({
 });
 
 app.use(helmet());
-app.use(
-  cors({
-    origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
-    credentials: true,
-  })
-);
+app.use(cors(corsOptions));
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
