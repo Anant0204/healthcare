@@ -137,20 +137,21 @@ export function DashboardPage() {
       widget: widgets?.complianceOverview,
     },
   ];
-  const visibleKpiCards = loading ? kpiCards : kpiCards.filter((item) => Boolean(item.widget));
-  const showOpenVacancies = loading || overview?.openVacancies !== undefined;
-  const showActivePolicies = loading || overview?.activePolicies !== undefined;
-  const showFoundation = loading || Boolean(foundation);
+  const isInitialLoading = loading && !summary;
+  const visibleKpiCards = kpiCards.filter((item) => Boolean(item.widget));
+  const showOpenVacancies = overview?.openVacancies !== undefined;
+  const showActivePolicies = overview?.activePolicies !== undefined;
+  const showFoundation = Boolean(foundation);
   const overviewCardCount =
     (showOpenVacancies ? 1 : 0) + (showActivePolicies ? 1 : 0) + (showFoundation ? 3 : 0);
   const showOverviewSection = overviewCardCount > 0;
-  const showComplianceCard = loading || Boolean(widgets?.complianceOverview);
-  const showAuditCard = loading || Boolean(widgets?.auditStatus);
+  const showComplianceCard = Boolean(widgets?.complianceOverview);
+  const showAuditCard = Boolean(widgets?.auditStatus);
   const complianceAuditCount = (showComplianceCard ? 1 : 0) + (showAuditCard ? 1 : 0);
-  const showTrainingCard = loading || Boolean(widgets?.upcomingTraining);
-  const showExpiringDocsCard = loading || Boolean(widgets?.expiringDocuments);
-  const showRecentActivitiesCard = loading || Boolean(widgets?.recentActivities);
-  const showMedicationAlertsCard = loading || Boolean(widgets?.medicationAlerts);
+  const showTrainingCard = Boolean(widgets?.upcomingTraining);
+  const showExpiringDocsCard = Boolean(widgets?.expiringDocuments);
+  const showRecentActivitiesCard = Boolean(widgets?.recentActivities);
+  const showMedicationAlertsCard = Boolean(widgets?.medicationAlerts);
 
   const activityColumns = [
     { key: 'actor', header: 'User' },
@@ -274,8 +275,23 @@ export function DashboardPage() {
         </div>
       )}
 
+      {/* Initial Loading Skeleton (prevents flashing unauthorized role widgets) */}
+      {isInitialLoading && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((idx) => (
+            <Card key={idx}>
+              <CardContent className="p-5 space-y-3">
+                <div className="h-4 w-28 animate-pulse rounded bg-slate-200" />
+                <div className="h-8 w-16 animate-pulse rounded bg-slate-200" />
+                <div className="h-3 w-40 animate-pulse rounded bg-slate-100" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
       {/* Primary KPIs */}
-      {visibleKpiCards.length > 0 && (
+      {!isInitialLoading && visibleKpiCards.length > 0 && (
         <section aria-labelledby="kpi-section-heading" className="space-y-3">
           <h2 id="kpi-section-heading" className="text-base font-semibold text-navy-900">
             Operational Overview
