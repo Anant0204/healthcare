@@ -331,6 +331,22 @@ export async function acknowledgePolicy(policyId, data, actor, prisma) {
         }
       }
 
+      const existingAck = await tx.policyAcknowledgement.findFirst({
+        where: {
+          policyVersionId: targetVersion.id,
+          supersededAt: null,
+          ...(resolvedStaffId ? { staffId: resolvedStaffId } : { userId: resolvedUserId }),
+        },
+        select: { id: true },
+      });
+      if (existingAck) {
+        throw new AppError(
+          'This policy version has already been acknowledged by the subject.',
+          409,
+          'ALREADY_ACKNOWLEDGED'
+        );
+      }
+
       return await tx.policyAcknowledgement.create({
         data: {
           policyVersionId: targetVersion.id,

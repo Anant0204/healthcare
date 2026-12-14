@@ -1,5 +1,5 @@
 import { AppError } from '../utils/AppError.js';
-import { migrateUserPolicyAcknowledgementsToStaff, rethrowIfConflict } from '../utils/staffLinking.js';
+import { migrateUserPolicyAcknowledgementsToStaff, rethrowIfConflict, syncLinkedUserEmail } from '../utils/staffLinking.js';
 
 const STAFF_USER_SELECT = {
   id: true,
@@ -109,13 +109,7 @@ export async function createStaffProfile(data, actorId, prisma) {
         if (user.staffProfile) {
           throw new AppError('This user account is already linked to another staff profile.', 409, 'USER_ALREADY_LINKED');
         }
-        // User.email is authoritative when linked; sync User.email if caller updated it, or enforce match
-        if (user.email.toLowerCase() !== resolvedEmail) {
-          await tx.user.update({
-            where: { id: user.id },
-            data: { email: resolvedEmail },
-          });
-        }
+        await syncLinkedUserEmail(tx, user, resolvedEmail, data.confirmUserEmailSync);
       }
 
       const created = await tx.staffProfile.create({
@@ -155,7 +149,7 @@ export async function updateStaffProfile(id, data, actorId, prisma) {
     return await prisma.$transaction(async (tx) => {
       const existing = await tx.staffProfile.findUnique({
         where: { id },
-        select: { id: true, userId: true, email: true, startDate: true },
+        select: { id: true, userId: true, email: true, startDate: true, updatedAt: true },
       });
       if (!existing) {
         throw new AppError('Staff profile not found.', 404, 'STAFF_NOT_FOUND');
@@ -169,10 +163,11 @@ export async function updateStaffProfile(id, data, actorId, prisma) {
       const targetUserId = data.userId !== undefined ? data.userId : existing.userId;
       const nextEmail = data.email !== undefined ? data.email.trim().toLowerCase() : existing.email;
 
+      let linkedUser = null;
       if (data.userId !== undefined && data.userId !== null && data.userId !== existing.userId) {
         const user = await tx.user.findUnique({
           where: { id: data.userId },
-          select: { id: true, staffProfile: { select: { id: true } } },
+          select: { id: true, email: true, staffProfile: { select: { id: true } } },
         });
         if (!user) {
           throw new AppError('Linked user account not found.', 400, 'USER_NOT_FOUND');
@@ -180,17 +175,20 @@ export async function updateStaffProfile(id, data, actorId, prisma) {
         if (user.staffProfile && user.staffProfile.id !== id) {
           throw new AppError('This user account is already linked to another staff profile.', 409, 'USER_ALREADY_LINKED');
         }
+        linkedUser = user;
       }
 
       if (targetUserId && (data.email !== undefined || data.userId !== undefined)) {
-        await tx.user.update({
+        const userToCheck = linkedUser ?? (await tx.user.findUnique({
           where: { id: targetUserId },
-          data: { email: nextEmail },
-        });
+          select: { id: true, email: true },
+        }));
+        await syncLinkedUserEmail(tx, userToCheck, nextEmail, data.confirmUserEmailSync);
       }
 
-      const updated = await tx.staffProfile.update({
-        where: { id },
+      const expectedUpdatedAt = data.expectedUpdatedAt ?? existing.updatedAt;
+      const casResult = await tx.staffProfile.updateMany({
+        where: { id, updatedAt: expectedUpdatedAt },
         data: {
           ...(data.userId !== undefined ? { userId: data.userId } : {}),
           ...(data.firstName !== undefined ? { firstName: data.firstName } : {}),
@@ -205,6 +203,17 @@ export async function updateStaffProfile(id, data, actorId, prisma) {
           ...(data.endDate !== undefined ? { endDate: data.endDate } : {}),
           updatedById: actorId,
         },
+      });
+      if (casResult.count === 0) {
+        throw new AppError(
+          'This staff profile was modified by another user. Refresh and try again.',
+          409,
+          'VERSION_CONFLICT'
+        );
+      }
+
+      const updated = await tx.staffProfile.findUnique({
+        where: { id },
         include: STAFF_INCLUDE,
       });
 

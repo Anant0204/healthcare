@@ -169,28 +169,37 @@ async function main() {
       .map((permKey) => permissionMap.get(permKey))
       .filter(Boolean);
 
-    // Sync role permissions idempotently without removing users or unrelated roles
-    await prisma.rolePermission.deleteMany({
-      where: {
-        roleId: role.id,
-        permissionId: { notIn: targetPermissionIds },
-      },
+    const existingPermCount = await prisma.rolePermission.count({
+      where: { roleId: role.id },
     });
 
-    for (const permissionId of targetPermissionIds) {
-      await prisma.rolePermission.upsert({
-        where: {
-          roleId_permissionId: {
+    if (process.env.SEED_RESET_ROLES === 'true' || existingPermCount === 0) {
+      if (process.env.SEED_RESET_ROLES === 'true') {
+        await prisma.rolePermission.deleteMany({
+          where: {
+            roleId: role.id,
+            permissionId: { notIn: targetPermissionIds },
+          },
+        });
+      }
+
+      for (const permissionId of targetPermissionIds) {
+        await prisma.rolePermission.upsert({
+          where: {
+            roleId_permissionId: {
+              roleId: role.id,
+              permissionId,
+            },
+          },
+          update: {},
+          create: {
             roleId: role.id,
             permissionId,
           },
-        },
-        update: {},
-        create: {
-          roleId: role.id,
-          permissionId,
-        },
-      });
+        });
+      }
+    } else {
+      console.log(`Preserved custom permissions for role ${roleDef.name} (set SEED_RESET_ROLES=true to reset).`);
     }
   }
 
@@ -221,73 +230,77 @@ async function main() {
     console.log('Skipped initial admin user seed (set ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD in .env to create one).');
   }
 
-  // 4. Seed 4 role-based demo users ONLY if demo env variables are provided
-  const demoAccounts = [
-    {
-      roleName: 'ADMIN',
-      email: process.env.DEMO_ADMIN_EMAIL?.trim().toLowerCase(),
-      password: process.env.DEMO_ADMIN_PASSWORD || process.env.DEMO_USER_PASSWORD,
-      firstName: 'Demo',
-      lastName: 'Admin',
-    },
-    {
-      roleName: 'CARE_MANAGER',
-      email: process.env.DEMO_CARE_MANAGER_EMAIL?.trim().toLowerCase(),
-      password: process.env.DEMO_CARE_MANAGER_PASSWORD || process.env.DEMO_USER_PASSWORD,
-      firstName: 'Demo',
-      lastName: 'Care Manager',
-    },
-    {
-      roleName: 'NURSE',
-      email: process.env.DEMO_NURSE_EMAIL?.trim().toLowerCase(),
-      password: process.env.DEMO_NURSE_PASSWORD || process.env.DEMO_USER_PASSWORD,
-      firstName: 'Demo',
-      lastName: 'Nurse',
-    },
-    {
-      roleName: 'CARE_WORKER',
-      email: process.env.DEMO_CARE_WORKER_EMAIL?.trim().toLowerCase(),
-      password: process.env.DEMO_CARE_WORKER_PASSWORD || process.env.DEMO_USER_PASSWORD,
-      firstName: 'Demo',
-      lastName: 'Care Worker',
-    },
-  ];
-
-  let seededDemoCount = 0;
-  for (const demo of demoAccounts) {
-    if (!demo.email || !demo.password) {
-      continue;
-    }
-    if (demo.password.length < 12) {
-      throw new Error(`Demo password for ${demo.roleName} must be at least 12 characters long.`);
-    }
-    const roleId = roleMap.get(demo.roleName);
-    const passwordHash = await bcrypt.hash(demo.password, 12);
-
-    await prisma.user.upsert({
-      where: { email: demo.email },
-      update: {
-        passwordHash,
-        firstName: demo.firstName,
-        lastName: demo.lastName,
-        isActive: true,
-        roleId,
+  // 4. Seed 4 role-based demo users ONLY in non-production environments when demo env variables are provided
+  if (process.env.NODE_ENV === 'production') {
+    console.log('Skipped role-based demo user seeds in production.');
+  } else {
+    const demoAccounts = [
+      {
+        roleName: 'ADMIN',
+        email: process.env.DEMO_ADMIN_EMAIL?.trim().toLowerCase(),
+        password: process.env.DEMO_ADMIN_PASSWORD || process.env.DEMO_USER_PASSWORD,
+        firstName: 'Demo',
+        lastName: 'Admin',
       },
-      create: {
-        email: demo.email,
-        passwordHash,
-        firstName: demo.firstName,
-        lastName: demo.lastName,
-        isActive: true,
-        roleId,
+      {
+        roleName: 'CARE_MANAGER',
+        email: process.env.DEMO_CARE_MANAGER_EMAIL?.trim().toLowerCase(),
+        password: process.env.DEMO_CARE_MANAGER_PASSWORD || process.env.DEMO_USER_PASSWORD,
+        firstName: 'Demo',
+        lastName: 'Care Manager',
       },
-    });
-    seededDemoCount++;
-    console.log(`Role-based demo user ensured for ${demo.roleName} (${demo.email}).`);
-  }
+      {
+        roleName: 'NURSE',
+        email: process.env.DEMO_NURSE_EMAIL?.trim().toLowerCase(),
+        password: process.env.DEMO_NURSE_PASSWORD || process.env.DEMO_USER_PASSWORD,
+        firstName: 'Demo',
+        lastName: 'Nurse',
+      },
+      {
+        roleName: 'CARE_WORKER',
+        email: process.env.DEMO_CARE_WORKER_EMAIL?.trim().toLowerCase(),
+        password: process.env.DEMO_CARE_WORKER_PASSWORD || process.env.DEMO_USER_PASSWORD,
+        firstName: 'Demo',
+        lastName: 'Care Worker',
+      },
+    ];
 
-  if (seededDemoCount === 0) {
-    console.log('Skipped role-based demo user seeds (set DEMO_*_EMAIL and DEMO_USER_PASSWORD in .env to create them).');
+    let seededDemoCount = 0;
+    for (const demo of demoAccounts) {
+      if (!demo.email || !demo.password) {
+        continue;
+      }
+      if (demo.password.length < 12) {
+        throw new Error(`Demo password for ${demo.roleName} must be at least 12 characters long.`);
+      }
+      const roleId = roleMap.get(demo.roleName);
+      const passwordHash = await bcrypt.hash(demo.password, 12);
+
+      await prisma.user.upsert({
+        where: { email: demo.email },
+        update: {
+          passwordHash,
+          firstName: demo.firstName,
+          lastName: demo.lastName,
+          isActive: true,
+          roleId,
+        },
+        create: {
+          email: demo.email,
+          passwordHash,
+          firstName: demo.firstName,
+          lastName: demo.lastName,
+          isActive: true,
+          roleId,
+        },
+      });
+      seededDemoCount++;
+      console.log(`Role-based demo user ensured for ${demo.roleName} (${demo.email}).`);
+    }
+
+    if (seededDemoCount === 0) {
+      console.log('Skipped role-based demo user seeds (set DEMO_*_EMAIL and DEMO_USER_PASSWORD in .env to create them).');
+    }
   }
 
   console.log('Seeded permissions and provisional roles.');

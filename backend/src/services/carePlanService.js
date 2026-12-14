@@ -178,24 +178,31 @@ export async function listCarePlans(
     ? await buildRestrictedCarePlanWhere(actor, status, prisma)
     : null;
 
+  const andConditions = [];
+  if (restricted) {
+    andConditions.push(restrictedWhere);
+  } else if (status) {
+    andConditions.push({ status });
+  }
+  if (reviewDueOnly) {
+    andConditions.push({
+      status: { in: ['ACTIVE', 'UNDER_REVIEW'] },
+      nextReviewDate: { lte: dueCutoff },
+    });
+  }
+  if (search) {
+    andConditions.push({
+      OR: [
+        { planReference: { contains: search, mode: 'insensitive' } },
+        { title: { contains: search, mode: 'insensitive' } },
+        { domain: { contains: search, mode: 'insensitive' } },
+      ],
+    });
+  }
+
   const where = {
-    ...(restricted ? restrictedWhere : status ? { status } : {}),
     ...(serviceUserId ? { serviceUserId } : {}),
-    ...(reviewDueOnly
-      ? {
-          status: { in: ['ACTIVE', 'UNDER_REVIEW'] },
-          nextReviewDate: { lte: dueCutoff },
-        }
-      : {}),
-    ...(search
-      ? {
-          OR: [
-            { planReference: { contains: search, mode: 'insensitive' } },
-            { title: { contains: search, mode: 'insensitive' } },
-            { domain: { contains: search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
+    ...(andConditions.length > 0 ? { AND: andConditions } : {}),
   };
 
   const skip = (page - 1) * limit;
@@ -462,25 +469,27 @@ export async function addCarePlanReview(id, data, actorId, prisma) {
     throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
   }
 
-  const existing = await prisma.carePlan.findUnique({
-    where: { id },
-    select: { id: true, status: true, currentVersion: true },
-  });
-
-  if (!existing) {
-    throw new AppError('Care plan not found.', 404, 'RECORD_NOT_FOUND');
-  }
-
-  if (existing.status === 'ARCHIVED') {
-    throw new AppError('Cannot record a review on an archived care plan.', 400, 'CANNOT_REVIEW_ARCHIVED_PLAN');
-  }
-
-  const nextStatus =
-    data.outcome === 'ESCALATED_FOR_CLINICAL_REVIEW' && existing.status === 'ACTIVE'
-      ? 'UNDER_REVIEW'
-      : existing.status;
-
   return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "care_plans" WHERE id = ${id} FOR UPDATE`;
+
+    const existing = await tx.carePlan.findUnique({
+      where: { id },
+      select: { id: true, status: true, currentVersion: true },
+    });
+
+    if (!existing) {
+      throw new AppError('Care plan not found.', 404, 'RECORD_NOT_FOUND');
+    }
+
+    if (existing.status === 'ARCHIVED') {
+      throw new AppError('Cannot record a review on an archived care plan.', 400, 'CANNOT_REVIEW_ARCHIVED_PLAN');
+    }
+
+    const nextStatus =
+      data.outcome === 'ESCALATED_FOR_CLINICAL_REVIEW' && existing.status === 'ACTIVE'
+        ? 'UNDER_REVIEW'
+        : existing.status;
+
     await tx.carePlanReview.create({
       data: {
         carePlanId: id,

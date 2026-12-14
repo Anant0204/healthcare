@@ -56,7 +56,10 @@ export function ComplianceDetailPage() {
     setError('');
     setSuccessMsg('');
     try {
-      await updateComplianceRecord(id, { markChecked: true });
+      await updateComplianceRecord(id, {
+        markChecked: true,
+        ...(record?.updatedAt ? { expectedUpdatedAt: record.updatedAt } : {}),
+      });
       setSuccessMsg('Compliance check timestamp recorded.');
       await loadRecord();
     } catch (err) {
@@ -72,7 +75,10 @@ export function ComplianceDetailPage() {
     setError('');
     setSuccessMsg('');
     try {
-      await updateComplianceRecord(id, { status: 'ARCHIVED' });
+      await updateComplianceRecord(id, {
+        status: 'ARCHIVED',
+        ...(record?.updatedAt ? { expectedUpdatedAt: record.updatedAt } : {}),
+      });
       setConfirmArchive(false);
       setSuccessMsg('Compliance record archived.');
       await loadRecord();

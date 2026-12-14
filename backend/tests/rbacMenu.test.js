@@ -44,11 +44,13 @@ const ROLE_PERMISSIONS = {
     'risk_assessments:view',
     'daily_care_notes:view',
     'medication_records:view',
+    'policies:acknowledge',
   ],
   CARE_WORKER: [
     'dashboard:view',
     'care_plans:view',
     'daily_care_notes:view',
+    'policies:acknowledge',
   ],
 };
 
@@ -86,7 +88,7 @@ describe('Role-Based 8-Menu Sidebar Visibility', () => {
     assert.equal(hasPerm('roles:manage'), false);
   });
 
-  it('NURSE sees only the 5 assigned main menus', () => {
+  it('NURSE sees only the 6 assigned main menus (including Policies via policies:acknowledge)', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('NURSE'));
     assert.deepEqual(
       menus.map((m) => m.name),
@@ -96,15 +98,20 @@ describe('Role-Based 8-Menu Sidebar Visibility', () => {
         'Care Plans & Risk',
         'Daily Care Notes',
         'Medication (MAR)',
+        'Compliance & Governance',
       ]
     );
     assert.deepEqual(
       menus.find((m) => m.id === 'care-plans-risk').children.map((c) => c.name),
       ['Care Plans', 'Risk Assessments']
     );
+    assert.deepEqual(
+      menus.find((m) => m.id === 'compliance-governance').children.map((c) => c.name),
+      ['Policies']
+    );
   });
 
-  it('CARE_WORKER sees only the 3 assigned main menus (no unrestricted Service Users access)', () => {
+  it('CARE_WORKER sees only the 4 assigned main menus (including Policies via policies:acknowledge)', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('CARE_WORKER'));
     assert.deepEqual(
       menus.map((m) => m.name),
@@ -112,11 +119,16 @@ describe('Role-Based 8-Menu Sidebar Visibility', () => {
         'Dashboard',
         'Care Plans & Risk',
         'Daily Care Notes',
+        'Compliance & Governance',
       ]
     );
     assert.deepEqual(
       menus.find((m) => m.id === 'care-plans-risk').children.map((c) => c.name),
       ['Care Plans']
+    );
+    assert.deepEqual(
+      menus.find((m) => m.id === 'compliance-governance').children.map((c) => c.name),
+      ['Policies']
     );
   });
 });

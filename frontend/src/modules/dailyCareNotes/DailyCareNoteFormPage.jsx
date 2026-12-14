@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function DailyCareNoteFormPage() {
   const navigate = useNavigate();
@@ -21,7 +22,7 @@ export function DailyCareNoteFormPage() {
   const [serviceUsers, setServiceUsers] = useState([]);
   const [form, setForm] = useState({
     serviceUserId: '',
-    activityAt: new Date().toISOString().slice(0, 16),
+    activityAt: toLocalDateTimeInput(),
     shiftType: 'MORNING',
     category: 'Personal Care',
     noteText: '',

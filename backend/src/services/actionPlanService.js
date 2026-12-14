@@ -217,44 +217,59 @@ export async function createActionPlan(data, actorId, prisma) {
 
 export async function updateActionPlan(id, data, actorId, prisma) {
   requireDb(prisma);
-  const existing = await prisma.actionPlan.findUnique({
-    where: { id },
-    select: { id: true, status: true, completedAt: true },
-  });
-  if (!existing) {
-    throw new AppError('Action plan not found.', 404, 'ACTION_PLAN_NOT_FOUND');
-  }
 
-  if (data.ownerId) {
-    const owner = await prisma.user.findUnique({
-      where: { id: data.ownerId },
-      select: { id: true, isActive: true },
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.actionPlan.findUnique({
+      where: { id },
+      select: { id: true, status: true, completedAt: true, updatedAt: true },
     });
-    if (!owner || !owner.isActive) {
-      throw new AppError('Selected action plan owner is invalid or inactive.', 400, 'INVALID_OWNER');
+    if (!existing) {
+      throw new AppError('Action plan not found.', 404, 'ACTION_PLAN_NOT_FOUND');
     }
-  }
 
-  let nextCompletedAt = existing.completedAt;
-  if (data.status !== undefined) {
-    nextCompletedAt = data.status === 'COMPLETED' ? existing.completedAt || new Date() : null;
-  }
+    if (data.ownerId) {
+      const owner = await tx.user.findUnique({
+        where: { id: data.ownerId },
+        select: { id: true, isActive: true },
+      });
+      if (!owner || !owner.isActive) {
+        throw new AppError('Selected action plan owner is invalid or inactive.', 400, 'INVALID_OWNER');
+      }
+    }
 
-  return prisma.actionPlan.update({
-    where: { id },
-    data: {
-      ...(data.title !== undefined ? { title: data.title } : {}),
-      ...(data.description !== undefined ? { description: data.description } : {}),
-      ...(data.priority !== undefined ? { priority: data.priority } : {}),
-      ...(data.status !== undefined ? { status: data.status, completedAt: nextCompletedAt } : {}),
-      ...(data.dueDate !== undefined ? { dueDate: data.dueDate } : {}),
-      ...(data.ownerId !== undefined ? { ownerId: data.ownerId } : {}),
-      updatedById: actorId,
-    },
-    include: {
-      owner: { select: { id: true, firstName: true, lastName: true } },
-      serviceUser: { select: { id: true, referenceCode: true, firstName: true, lastName: true } },
-    },
+    let nextCompletedAt = existing.completedAt;
+    if (data.status !== undefined) {
+      nextCompletedAt = data.status === 'COMPLETED' ? existing.completedAt || new Date() : null;
+    }
+
+    const expectedUpdatedAt = data.expectedUpdatedAt ?? existing.updatedAt;
+    const casResult = await tx.actionPlan.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
+      data: {
+        ...(data.title !== undefined ? { title: data.title } : {}),
+        ...(data.description !== undefined ? { description: data.description } : {}),
+        ...(data.priority !== undefined ? { priority: data.priority } : {}),
+        ...(data.status !== undefined ? { status: data.status, completedAt: nextCompletedAt } : {}),
+        ...(data.dueDate !== undefined ? { dueDate: data.dueDate } : {}),
+        ...(data.ownerId !== undefined ? { ownerId: data.ownerId } : {}),
+        updatedById: actorId,
+      },
+    });
+    if (casResult.count === 0) {
+      throw new AppError(
+        'This action plan was modified by another user. Refresh and try again.',
+        409,
+        'VERSION_CONFLICT'
+      );
+    }
+
+    return tx.actionPlan.findUnique({
+      where: { id },
+      include: {
+        owner: { select: { id: true, firstName: true, lastName: true } },
+        serviceUser: { select: { id: true, referenceCode: true, firstName: true, lastName: true } },
+      },
+    });
   });
 }
 

@@ -159,7 +159,7 @@ export async function updateComplianceRecord(id, data, actorId, prisma) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.complianceRecord.findUnique({
       where: { id },
-      select: { id: true, scope: true, staffId: true, serviceUserId: true },
+      select: { id: true, scope: true, staffId: true, serviceUserId: true, updatedAt: true },
     });
     if (!existing) {
       throw new AppError('Compliance record not found.', 404, 'COMPLIANCE_NOT_FOUND');
@@ -199,8 +199,9 @@ export async function updateComplianceRecord(id, data, actorId, prisma) {
       }
     }
 
-    return tx.complianceRecord.update({
-      where: { id },
+    const expectedUpdatedAt = data.expectedUpdatedAt ?? existing.updatedAt;
+    const casResult = await tx.complianceRecord.updateMany({
+      where: { id, updatedAt: expectedUpdatedAt },
       data: {
         ...(data.scope !== undefined ? { scope: data.scope } : {}),
         ...(data.category !== undefined ? { category: data.category } : {}),
@@ -214,6 +215,17 @@ export async function updateComplianceRecord(id, data, actorId, prisma) {
         ...(data.markChecked ? { lastCheckedAt: new Date() } : {}),
         updatedById: actorId,
       },
+    });
+    if (casResult.count === 0) {
+      throw new AppError(
+        'This compliance record was modified by another user. Refresh and try again.',
+        409,
+        'VERSION_CONFLICT'
+      );
+    }
+
+    return tx.complianceRecord.findUnique({
+      where: { id },
       include: {
         ownerUser: { select: { id: true, firstName: true, lastName: true } },
         staff: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },

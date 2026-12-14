@@ -1,32 +1,13 @@
 import { z } from 'zod';
+import {
+  dateOnlySchema,
+  optionalNullableDate,
+  optionalNullableString,
+  optionalExpectedUpdatedAt,
+  hasAnyMutableField,
+} from './common.js';
 
 const EMPLOYEE_CODE_REGEX = /^[A-Z0-9-]{3,32}$/;
-
-const dateOnlySchema = (label) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be in YYYY-MM-DD format.`)
-    .refine((val) => {
-      const parsed = new Date(`${val}T00:00:00.000Z`);
-      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
-    }, `${label} must be a valid calendar date.`)
-    .transform((val) => new Date(`${val}T00:00:00.000Z`));
-
-const optionalNullableDate = (label) =>
-  z
-    .union([dateOnlySchema(label), z.literal(''), z.null()])
-    .optional()
-    .transform((v) => (v === '' || v === undefined ? undefined : v));
-
-const optionalNullableString = (maxLen) =>
-  z
-    .string()
-    .trim()
-    .max(maxLen)
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === undefined ? null : v));
 
 export const staffIdParamSchema = z.object({
   id: z.string().uuid('Invalid staff profile ID.'),
@@ -63,6 +44,7 @@ export const createStaffSchema = z
     employmentStatus: z.enum(['ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'TERMINATED']).default('ACTIVE'),
     startDate: dateOnlySchema('Start date'),
     endDate: optionalNullableDate('End date'),
+    confirmUserEmailSync: z.boolean().optional().default(false),
   })
   .refine((d) => !d.endDate || d.endDate >= d.startDate, {
     message: 'End date must be on or after start date.',
@@ -71,6 +53,7 @@ export const createStaffSchema = z
 
 export const updateStaffSchema = z
   .object({
+    expectedUpdatedAt: optionalExpectedUpdatedAt,
     userId: z.string().uuid('Invalid user ID.').optional().nullable(),
     firstName: z.string().trim().min(1).max(80).optional(),
     lastName: z.string().trim().min(1).max(80).optional(),
@@ -82,10 +65,14 @@ export const updateStaffSchema = z
     employmentStatus: z.enum(['ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'TERMINATED']).optional(),
     startDate: dateOnlySchema('Start date').optional(),
     endDate: optionalNullableDate('End date'),
+    confirmUserEmailSync: z.boolean().optional().default(false),
   })
   .refine((d) => !d.endDate || !d.startDate || d.endDate >= d.startDate, {
     message: 'End date must be on or after start date.',
     path: ['endDate'],
+  })
+  .refine((d) => hasAnyMutableField(d, ['confirmUserEmailSync', 'expectedUpdatedAt']), {
+    message: 'At least one field must be provided for update.',
   });
 
 export const createStaffDocumentSchema = z
@@ -101,6 +88,9 @@ export const createStaffDocumentSchema = z
   .refine((d) => !d.expiryDate || !d.issuedDate || d.expiryDate >= d.issuedDate, {
     message: 'Expiry date must be on or after issued date.',
     path: ['expiryDate'],
+  })
+  .refine((d) => hasAnyMutableField(d), {
+    message: 'At least one field must be provided for update.',
   });
 
 export const updateStaffDocumentSchema = z
@@ -116,5 +106,8 @@ export const updateStaffDocumentSchema = z
   .refine((d) => !d.expiryDate || !d.issuedDate || d.expiryDate >= d.issuedDate, {
     message: 'Expiry date must be on or after issued date.',
     path: ['expiryDate'],
+  })
+  .refine((d) => hasAnyMutableField(d), {
+    message: 'At least one field must be provided for update.',
   });
 

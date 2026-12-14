@@ -28,14 +28,26 @@ const buttonVariants = cva(
 );
 
 export const Button = React.forwardRef(
-  ({ className, variant, size, type = 'button', ...props }, ref) => {
+  ({ className, variant, size, type = 'button', asChild = false, children, ...props }, ref) => {
+    const buttonClasses = cn(buttonVariants({ variant, size, className }));
+
+    if (asChild && React.isValidElement(children)) {
+      return React.cloneElement(children, {
+        ...props,
+        ref,
+        className: cn(buttonClasses, children.props.className),
+      });
+    }
+
     return (
       <button
         ref={ref}
         type={type}
-        className={cn(buttonVariants({ variant, size, className }))}
+        className={buttonClasses}
         {...props}
-      />
+      >
+        {children}
+      </button>
     );
   }
 );

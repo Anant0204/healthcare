@@ -1,5 +1,5 @@
 import { AppError } from '../utils/AppError.js';
-import { migrateUserPolicyAcknowledgementsToStaff, rethrowIfConflict } from '../utils/staffLinking.js';
+import { migrateUserPolicyAcknowledgementsToStaff, rethrowIfConflict, syncLinkedUserEmail } from '../utils/staffLinking.js';
 
 function requireDb(prisma) {
   if (!prisma) {
@@ -220,9 +220,7 @@ export async function hireApplicant(applicantId, data, actorId, prisma) {
         if (user.staffProfile) {
           throw new AppError('This user account is already linked to another staff profile.', 409, 'USER_ALREADY_LINKED');
         }
-        if (user.email.toLowerCase() !== staffEmail) {
-          await tx.user.update({ where: { id: user.id }, data: { email: staffEmail } });
-        }
+        await syncLinkedUserEmail(tx, user, staffEmail, data.confirmUserEmailSync);
       }
 
       const staff = await tx.staffProfile.create({

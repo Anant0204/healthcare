@@ -54,7 +54,10 @@ export function ActionPlanDetailPage() {
     setError('');
     setSuccessMsg('');
     try {
-      await updateActionPlan(id, { status: targetStatus });
+      await updateActionPlan(id, {
+        status: targetStatus,
+        ...(plan?.updatedAt ? { expectedUpdatedAt: plan.updatedAt } : {}),
+      });
       setConfirmStatus('');
       setSuccessMsg(`Action plan updated to ${targetStatus}.`);
       await loadPlan();

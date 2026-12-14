@@ -40,6 +40,10 @@ if (parsed.data.NODE_ENV === 'production') {
     console.error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET are required in production.');
     process.exit(1);
   }
+  if (parsed.data.JWT_ACCESS_SECRET.length < 32 || parsed.data.JWT_REFRESH_SECRET.length < 32) {
+    console.error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be at least 32 characters in production.');
+    process.exit(1);
+  }
   if (parsed.data.JWT_ACCESS_SECRET === parsed.data.JWT_REFRESH_SECRET) {
     console.error('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be distinct in production.');
     process.exit(1);

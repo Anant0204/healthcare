@@ -8,6 +8,10 @@ function requireDb(prisma) {
 }
 
 function validateTrainingStatusDates({ status, scheduledDate, completedDate, expiryDate }) {
+  if (completedDate && expiryDate && expiryDate < completedDate) {
+    throw new AppError('Expiry date must be on or after completed date.', 400, 'INVALID_TRAINING_DATES');
+  }
+
   if (status === 'SCHEDULED') {
     if (!scheduledDate || completedDate) {
       throw new AppError(

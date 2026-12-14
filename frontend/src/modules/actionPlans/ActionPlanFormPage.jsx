@@ -60,6 +60,7 @@ export function ActionPlanFormPage() {
   const [complianceRecords, setComplianceRecords] = useState([]);
   const [riskAssessments, setRiskAssessments] = useState([]);
   const [riskActions, setRiskActions] = useState([]);
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -110,6 +111,7 @@ export function ActionPlanFormPage() {
         setRiskAssessments(raRes?.items || []);
 
         if (existing) {
+          setExpectedUpdatedAt(existing.updatedAt || null);
           setForm({
             actionRef: existing.actionRef || '',
             title: existing.title || '',
@@ -238,6 +240,7 @@ export function ActionPlanFormPage() {
           status: form.status,
           dueDate: form.dueDate,
           ownerId: form.ownerId,
+          ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
         });
       } else {
         saved = await createActionPlan({

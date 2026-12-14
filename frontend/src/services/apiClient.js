@@ -75,7 +75,8 @@ export async function apiRequest(path, options = {}, { skipAuthRefresh = false }
     ...(options.headers || {}),
   };
 
-  if (inMemoryAccessToken && !headers.Authorization) {
+  const hadAccessToken = Boolean(inMemoryAccessToken);
+  if (hadAccessToken && !headers.Authorization) {
     headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
 
@@ -87,19 +88,25 @@ export async function apiRequest(path, options = {}, { skipAuthRefresh = false }
 
   const data = await response.json().catch(() => null);
 
-  if (
-    response.status === 401 &&
-    !skipAuthRefresh &&
-    data?.error?.code === 'TOKEN_EXPIRED'
-  ) {
-    try {
-      await performRefresh();
-      return apiRequest(path, options, { skipAuthRefresh: true });
-    } catch {
+  if (response.status === 401 && !skipAuthRefresh) {
+    if (data?.error?.code === 'TOKEN_EXPIRED') {
+      try {
+        await performRefresh();
+        return apiRequest(path, options, { skipAuthRefresh: true });
+      } catch {
+        setAccessToken(null);
+        if (onUnauthorizedCallback) {
+          onUnauthorizedCallback();
+        }
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+    }
+
+    if (hadAccessToken) {
+      setAccessToken(null);
       if (onUnauthorizedCallback) {
         onUnauthorizedCallback();
       }
-      throw new Error('Your session has expired. Please sign in again.');
     }
   }
 

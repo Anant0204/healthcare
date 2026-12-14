@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 function getOutcomeVariant(outcome) {
   if (outcome === 'ADMINISTERED' || outcome === 'SELF_ADMINISTERED') return 'teal';
@@ -39,7 +40,7 @@ export function MedicationDetailPage() {
   const [success, setSuccess] = useState(location.state?.flash || '');
 
   const [marForm, setMarForm] = useState({
-    administeredAt: new Date().toISOString().slice(0, 16),
+    administeredAt: toLocalDateTimeInput(),
     outcome: 'ADMINISTERED',
     outcomeReason: '',
     prnReason: '',
@@ -391,11 +392,16 @@ export function MedicationDetailPage() {
                     <option value="OTHER">Other</option>
                   </Select>
                 </FormField>
-                <FormField id="corr-out-reason" label="Outcome Reason (if applicable)">
+                <FormField
+                  id="corr-out-reason"
+                  label="Outcome Reason (if applicable)"
+                  required={['REFUSED', 'OMITTED', 'UNAVAILABLE', 'OTHER'].includes(correctionForm.outcome)}
+                >
                   <Input
                     id="corr-out-reason"
                     value={correctionForm.outcomeReason}
                     onChange={(e) => setCorrectionForm({ ...correctionForm, outcomeReason: e.target.value })}
+                    required={['REFUSED', 'OMITTED', 'UNAVAILABLE', 'OTHER'].includes(correctionForm.outcome)}
                   />
                 </FormField>
               </div>

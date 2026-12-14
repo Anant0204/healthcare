@@ -129,6 +129,17 @@ export function DashboardPage() {
       widget: widgets?.complianceOverview,
     },
   ];
+  const visibleKpiCards = loading ? kpiCards : kpiCards.filter((item) => Boolean(item.widget));
+  const showOpenVacancies = loading || overview?.openVacancies !== undefined;
+  const showActivePolicies = loading || overview?.activePolicies !== undefined;
+  const showFoundation = loading || Boolean(foundation);
+  const showOverviewSection = showOpenVacancies || showActivePolicies || showFoundation;
+  const showComplianceCard = loading || Boolean(widgets?.complianceOverview);
+  const showAuditCard = loading || Boolean(widgets?.auditStatus);
+  const showTrainingCard = loading || Boolean(widgets?.upcomingTraining);
+  const showExpiringDocsCard = loading || Boolean(widgets?.expiringDocuments);
+  const showRecentActivitiesCard = loading || Boolean(widgets?.recentActivities);
+  const showMedicationAlertsCard = loading || Boolean(widgets?.medicationAlerts);
 
   const activityColumns = [
     { key: 'actor', header: 'User' },
@@ -253,12 +264,13 @@ export function DashboardPage() {
       )}
 
       {/* Primary KPIs */}
-      <section aria-labelledby="kpi-section-heading" className="space-y-3">
-        <h2 id="kpi-section-heading" className="text-base font-semibold text-navy-900">
-          Operational Overview
-        </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {kpiCards.map((item) => {
+      {visibleKpiCards.length > 0 && (
+        <section aria-labelledby="kpi-section-heading" className="space-y-3">
+          <h2 id="kpi-section-heading" className="text-base font-semibold text-navy-900">
+            Operational Overview
+          </h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {visibleKpiCards.map((item) => {
             const Icon = item.icon;
             return (
               <Card key={item.key}>
@@ -293,238 +305,267 @@ export function DashboardPage() {
                 </CardContent>
               </Card>
             );
-          })}
-        </div>
-      </section>
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Workforce, Recruitment, Policies & Foundation */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wide">
-              Open Vacancies
-            </CardDescription>
-            <UserPlus className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-navy-900">
-              {loading ? '...' : overview?.openVacancies ?? 0}
-            </p>
-            <p className="text-xs text-slate-500">Active recruitment</p>
-          </CardContent>
-        </Card>
+      {showOverviewSection && (
+        <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {showOpenVacancies && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardDescription className="text-xs font-medium uppercase tracking-wide">
+                  Open Vacancies
+                </CardDescription>
+                <UserPlus className="h-4 w-4 text-teal-700" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold text-navy-900">
+                  {loading ? '...' : overview?.openVacancies ?? 0}
+                </p>
+                <p className="text-xs text-slate-500">Active recruitment</p>
+              </CardContent>
+            </Card>
+          )}
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wide">
-              Active Policies
-            </CardDescription>
-            <FileText className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-navy-900">
-              {loading ? '...' : overview?.activePolicies ?? 0}
-            </p>
-            <p className="text-xs text-slate-500">Published governance</p>
-          </CardContent>
-        </Card>
+          {showActivePolicies && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardDescription className="text-xs font-medium uppercase tracking-wide">
+                  Active Policies
+                </CardDescription>
+                <FileText className="h-4 w-4 text-teal-700" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                <p className="text-2xl font-bold text-navy-900">
+                  {loading ? '...' : overview?.activePolicies ?? 0}
+                </p>
+                <p className="text-xs text-slate-500">Published governance</p>
+              </CardContent>
+            </Card>
+          )}
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wide">
-              System Users
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-navy-900">
-              {loading ? '...' : foundation?.totalUsers ?? '--'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-slate-500">Registered accounts</p>
-          </CardContent>
-        </Card>
+          {showFoundation && (
+            <>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium uppercase tracking-wide">
+                    System Users
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold text-navy-900">
+                    {loading ? '...' : foundation?.totalUsers ?? '--'}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-slate-500">Registered accounts</p>
+                </CardContent>
+              </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wide">
-              Active Accounts
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-teal-700">
-              {loading ? '...' : foundation?.activeUsers ?? '--'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-slate-500">Enabled logins</p>
-          </CardContent>
-        </Card>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium uppercase tracking-wide">
+                    Active Accounts
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold text-teal-700">
+                    {loading ? '...' : foundation?.activeUsers ?? '--'}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-slate-500">Enabled logins</p>
+                </CardContent>
+              </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription className="text-xs font-medium uppercase tracking-wide">
-              Configured Roles
-            </CardDescription>
-            <CardTitle className="text-2xl font-bold text-navy-900">
-              {loading ? '...' : foundation?.totalRoles ?? '--'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-slate-500">RBAC definitions</p>
-          </CardContent>
-        </Card>
-      </section>
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-xs font-medium uppercase tracking-wide">
+                    Configured Roles
+                  </CardDescription>
+                  <CardTitle className="text-2xl font-bold text-navy-900">
+                    {loading ? '...' : foundation?.totalRoles ?? '--'}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-xs text-slate-500">RBAC definitions</p>
+                </CardContent>
+              </Card>
+            </>
+          )}
+        </section>
+      )}
 
       {/* Compliance & Audit Visual Breakdowns */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Compliance Status Breakdown</CardTitle>
-              <CardDescription>{widgets?.complianceOverview?.message}</CardDescription>
-            </div>
-            <ShieldCheck className="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-14 animate-pulse rounded bg-slate-100" />
-            ) : (
-              <StatusBreakdownBar
-                breakdown={widgets?.complianceOverview?.breakdown}
-                colorMap={{
-                  COMPLIANT: 'bg-teal-600',
-                  DUE_SOON: 'bg-amber-500',
-                  OVERDUE: 'bg-red-600',
-                  NON_COMPLIANT: 'bg-rose-700',
-                  ARCHIVED: 'bg-slate-400',
-                }}
-                labelMap={{
-                  COMPLIANT: 'Compliant',
-                  DUE_SOON: 'Due Soon',
-                  OVERDUE: 'Overdue',
-                  NON_COMPLIANT: 'Non-Compliant',
-                  ARCHIVED: 'Archived',
-                }}
-              />
-            )}
-          </CardContent>
-        </Card>
+      {(showComplianceCard || showAuditCard) && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {showComplianceCard && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Compliance Status Breakdown</CardTitle>
+                  <CardDescription>{widgets?.complianceOverview?.message}</CardDescription>
+                </div>
+                <ShieldCheck className="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="h-14 animate-pulse rounded bg-slate-100" />
+                ) : (
+                  <StatusBreakdownBar
+                    breakdown={widgets?.complianceOverview?.breakdown}
+                    colorMap={{
+                      COMPLIANT: 'bg-teal-600',
+                      DUE_SOON: 'bg-amber-500',
+                      OVERDUE: 'bg-red-600',
+                      NON_COMPLIANT: 'bg-rose-700',
+                      ARCHIVED: 'bg-slate-400',
+                    }}
+                    labelMap={{
+                      COMPLIANT: 'Compliant',
+                      DUE_SOON: 'Due Soon',
+                      OVERDUE: 'Overdue',
+                      NON_COMPLIANT: 'Non-Compliant',
+                      ARCHIVED: 'Archived',
+                    }}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          )}
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Audit Status & Open Findings</CardTitle>
-              <CardDescription>
-                Open Findings: {loading ? '...' : widgets?.auditStatus?.value ?? 0}
-              </CardDescription>
-            </div>
-            <ClipboardCheck className="h-5 w-5 text-navy-700 shrink-0" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-14 animate-pulse rounded bg-slate-100" />
-            ) : (
-              <StatusBreakdownBar
-                breakdown={widgets?.auditStatus?.breakdown}
-                colorMap={{
-                  PLANNED: 'bg-sky-500',
-                  IN_PROGRESS: 'bg-amber-500',
-                  COMPLETED: 'bg-teal-600',
-                  ARCHIVED: 'bg-slate-400',
-                }}
-                labelMap={{
-                  PLANNED: 'Planned',
-                  IN_PROGRESS: 'In Progress',
-                  COMPLETED: 'Completed',
-                  ARCHIVED: 'Archived',
-                }}
-              />
-            )}
-          </CardContent>
-        </Card>
-      </section>
+          {showAuditCard && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Audit Status & Open Findings</CardTitle>
+                  <CardDescription>
+                    Open Findings: {loading ? '...' : widgets?.auditStatus?.value ?? 0}
+                  </CardDescription>
+                </div>
+                <ClipboardCheck className="h-5 w-5 text-navy-700 shrink-0" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="h-14 animate-pulse rounded bg-slate-100" />
+                ) : (
+                  <StatusBreakdownBar
+                    breakdown={widgets?.auditStatus?.breakdown}
+                    colorMap={{
+                      PLANNED: 'bg-sky-500',
+                      IN_PROGRESS: 'bg-amber-500',
+                      COMPLETED: 'bg-teal-600',
+                      ARCHIVED: 'bg-slate-400',
+                    }}
+                    labelMap={{
+                      PLANNED: 'Planned',
+                      IN_PROGRESS: 'In Progress',
+                      COMPLETED: 'Completed',
+                      ARCHIVED: 'Archived',
+                    }}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </section>
+      )}
 
       {/* Training & Expiring Documents */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Upcoming & Expiring Training</CardTitle>
-              <CardDescription>{widgets?.upcomingTraining?.message}</CardDescription>
-            </div>
-            <GraduationCap className="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-24 animate-pulse rounded bg-slate-100" />
-            ) : widgets?.upcomingTraining?.items?.length ? (
-              <ResponsiveTable columns={trainingColumns} data={widgets.upcomingTraining.items} />
-            ) : (
-              <EmptyWidgetState message="No scheduled or expiring training records." />
-            )}
-          </CardContent>
-        </Card>
+      {(showTrainingCard || showExpiringDocsCard) && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {showTrainingCard && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Upcoming & Expiring Training</CardTitle>
+                  <CardDescription>{widgets?.upcomingTraining?.message}</CardDescription>
+                </div>
+                <GraduationCap className="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="h-24 animate-pulse rounded bg-slate-100" />
+                ) : widgets?.upcomingTraining?.items?.length ? (
+                  <ResponsiveTable columns={trainingColumns} data={widgets.upcomingTraining.items} />
+                ) : (
+                  <EmptyWidgetState message="No scheduled or expiring training records." />
+                )}
+              </CardContent>
+            </Card>
+          )}
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Expiring Staff Documents</CardTitle>
-              <CardDescription>{widgets?.expiringDocuments?.message}</CardDescription>
-            </div>
-            <FileWarning className="h-5 w-5 text-amber-600 shrink-0" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-24 animate-pulse rounded bg-slate-100" />
-            ) : widgets?.expiringDocuments?.items?.length ? (
-              <ResponsiveTable columns={documentColumns} data={widgets.expiringDocuments.items} />
-            ) : (
-              <EmptyWidgetState message="No expiring or expired staff documents." />
-            )}
-          </CardContent>
-        </Card>
-      </section>
+          {showExpiringDocsCard && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Expiring Staff Documents</CardTitle>
+                  <CardDescription>{widgets?.expiringDocuments?.message}</CardDescription>
+                </div>
+                <FileWarning className="h-5 w-5 text-amber-600 shrink-0" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="h-24 animate-pulse rounded bg-slate-100" />
+                ) : widgets?.expiringDocuments?.items?.length ? (
+                  <ResponsiveTable columns={documentColumns} data={widgets.expiringDocuments.items} />
+                ) : (
+                  <EmptyWidgetState message="No expiring or expired staff documents." />
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </section>
+      )}
 
       {/* Recent Activities & Medication Alerts */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Recent Activities</CardTitle>
-              <CardDescription>{widgets?.recentActivities?.message}</CardDescription>
-            </div>
-            <Activity className="h-5 w-5 text-navy-700 shrink-0" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-24 animate-pulse rounded bg-slate-100" />
-            ) : widgets?.recentActivities?.items?.length ? (
-              <ResponsiveTable columns={activityColumns} data={widgets.recentActivities.items} />
-            ) : (
-              <EmptyWidgetState message={widgets?.recentActivities?.message} />
-            )}
-          </CardContent>
-        </Card>
+      {(showRecentActivitiesCard || showMedicationAlertsCard) && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {showRecentActivitiesCard && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Recent Activities</CardTitle>
+                  <CardDescription>{widgets?.recentActivities?.message}</CardDescription>
+                </div>
+                <Activity className="h-5 w-5 text-navy-700 shrink-0" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="h-24 animate-pulse rounded bg-slate-100" />
+                ) : widgets?.recentActivities?.items?.length ? (
+                  <ResponsiveTable columns={activityColumns} data={widgets.recentActivities.items} />
+                ) : (
+                  <EmptyWidgetState message={widgets?.recentActivities?.message} />
+                )}
+              </CardContent>
+            </Card>
+          )}
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0">
-            <div>
-              <CardTitle>Medication Alerts (MAR)</CardTitle>
-              <CardDescription>{widgets?.medicationAlerts?.message}</CardDescription>
-            </div>
-            <Pill className="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="h-24 animate-pulse rounded bg-slate-100" />
-            ) : widgets?.medicationAlerts?.items?.length ? (
-              <ResponsiveTable
-                columns={medicationAlertColumns}
-                data={widgets.medicationAlerts.items}
-              />
-            ) : (
-              <EmptyWidgetState message="No MAR escalations, refusals, or omissions recorded." />
-            )}
-          </CardContent>
-        </Card>
-      </section>
+          {showMedicationAlertsCard && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>Medication Alerts (MAR)</CardTitle>
+                  <CardDescription>{widgets?.medicationAlerts?.message}</CardDescription>
+                </div>
+                <Pill className="h-5 w-5 text-teal-700 shrink-0" aria-hidden="true" />
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="h-24 animate-pulse rounded bg-slate-100" />
+                ) : widgets?.medicationAlerts?.items?.length ? (
+                  <ResponsiveTable
+                    columns={medicationAlertColumns}
+                    data={widgets.medicationAlerts.items}
+                  />
+                ) : (
+                  <EmptyWidgetState message="No MAR escalations, refusals, or omissions recorded." />
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </section>
+      )}
     </div>
   );
 }

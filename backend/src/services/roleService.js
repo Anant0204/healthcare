@@ -46,14 +46,15 @@ export async function createRole(data, prisma) {
     throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
   }
 
-  const permissions = data.permissionKeys.length
+  const uniqueKeys = [...new Set(data.permissionKeys)];
+  const permissions = uniqueKeys.length
     ? await prisma.permission.findMany({
-        where: { key: { in: data.permissionKeys } },
+        where: { key: { in: uniqueKeys } },
         select: { id: true, key: true },
       })
     : [];
 
-  if (permissions.length !== data.permissionKeys.length) {
+  if (permissions.length !== uniqueKeys.length) {
     throw new AppError('One or more permission keys are invalid.', 400, 'INVALID_PERMISSION');
   }
 
@@ -103,6 +104,16 @@ export async function updateRolePermissions(roleId, data, prisma) {
   }
 
   const uniqueKeys = [...new Set(data.permissionKeys)];
+  if (existingRole.isSystem) {
+    const missingCritical = ['roles:manage', 'users:manage'].filter((k) => !uniqueKeys.includes(k));
+    if (missingCritical.length > 0) {
+      throw new AppError(
+        `System role ${existingRole.name} must retain critical permissions: ${missingCritical.join(', ')}.`,
+        400,
+        'SYSTEM_ROLE_PERMISSION_LOCKED'
+      );
+    }
+  }
   const permissions = uniqueKeys.length
     ? await prisma.permission.findMany({
         where: { key: { in: uniqueKeys } },

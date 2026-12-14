@@ -70,6 +70,35 @@ export async function migrateUserPolicyAcknowledgementsToStaff(tx, userId, staff
 }
 
 /**
+ * Guards against silently overwriting a linked User's login email.
+ * Requires explicit confirmation before updating User.email and revokes active
+ * refresh tokens when the login email changes.
+ */
+export async function syncLinkedUserEmail(tx, user, targetEmail, confirmUserEmailSync = false) {
+  if (!user || user.email.toLowerCase() === targetEmail) {
+    return;
+  }
+
+  if (!confirmUserEmailSync) {
+    throw new AppError(
+      'Linked user login email differs from staff profile email. Explicit confirmation is required to update the user login email.',
+      409,
+      'USER_EMAIL_SYNC_REQUIRED'
+    );
+  }
+
+  await tx.user.update({
+    where: { id: user.id },
+    data: { email: targetEmail },
+  });
+
+  await tx.refreshToken.updateMany({
+    where: { userId: user.id, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
+
+/**
  * Converts Prisma unique constraint (P2002) or PostgreSQL trigger unique violation (23505)
  * into a clean 409 AppError.
  */

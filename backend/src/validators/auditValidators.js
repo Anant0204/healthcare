@@ -1,26 +1,12 @@
 import { z } from 'zod';
+import {
+  dateOnlySchema,
+  optionalNullableString,
+  optionalExpectedUpdatedAt,
+  hasAnyMutableField,
+} from './common.js';
 
 const AUDIT_REF_REGEX = /^[A-Z0-9-]{3,32}$/;
-
-const dateOnlySchema = (label) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be in YYYY-MM-DD format.`)
-    .refine((val) => {
-      const parsed = new Date(`${val}T00:00:00.000Z`);
-      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
-    }, `${label} must be a valid calendar date.`)
-    .transform((val) => new Date(`${val}T00:00:00.000Z`));
-
-const optionalNullableString = (maxLen) =>
-  z
-    .string()
-    .trim()
-    .max(maxLen)
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === undefined ? null : v));
 
 export const auditIdParamSchema = z.object({
   id: z.string().uuid('Invalid audit record ID.'),
@@ -55,15 +41,20 @@ export const createAuditSchema = z.object({
   serviceUserId: z.string().uuid().optional().nullable().transform((v) => v || null),
 });
 
-export const updateAuditSchema = z.object({
-  title: z.string().trim().min(3).max(150).optional(),
-  auditType: z.string().trim().min(2).max(80).optional(),
-  scopeSummary: optionalNullableString(2000),
-  auditDate: dateOnlySchema('Audit date').optional(),
-  status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED']).optional(),
-  auditorId: z.string().uuid().optional(),
-  serviceUserId: z.string().uuid().optional().nullable(),
-});
+export const updateAuditSchema = z
+  .object({
+    expectedUpdatedAt: optionalExpectedUpdatedAt,
+    title: z.string().trim().min(3).max(150).optional(),
+    auditType: z.string().trim().min(2).max(80).optional(),
+    scopeSummary: optionalNullableString(2000),
+    auditDate: dateOnlySchema('Audit date').optional(),
+    status: z.enum(['PLANNED', 'IN_PROGRESS', 'COMPLETED', 'ARCHIVED']).optional(),
+    auditorId: z.string().uuid().optional(),
+    serviceUserId: z.string().uuid().optional().nullable(),
+  })
+  .refine((d) => hasAnyMutableField(d, ['expectedUpdatedAt']), {
+    message: 'At least one field must be provided for update.',
+  });
 
 export const createAuditFindingSchema = z.object({
   severity: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('MEDIUM'),
@@ -71,10 +62,14 @@ export const createAuditFindingSchema = z.object({
   recommendation: optionalNullableString(2000),
 });
 
-export const updateAuditFindingSchema = z.object({
-  severity: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
-  description: z.string().trim().min(5).max(2000).optional(),
-  recommendation: optionalNullableString(2000),
-  status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED']).optional(),
-});
+export const updateAuditFindingSchema = z
+  .object({
+    severity: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+    description: z.string().trim().min(5).max(2000).optional(),
+    recommendation: optionalNullableString(2000),
+    status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED']).optional(),
+  })
+  .refine((d) => hasAnyMutableField(d), {
+    message: 'At least one field must be provided for update.',
+  });
 

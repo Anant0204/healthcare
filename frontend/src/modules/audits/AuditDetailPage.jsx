@@ -91,7 +91,10 @@ export function AuditDetailPage() {
     setError('');
     setSuccessMsg('');
     try {
-      await updateAudit(id, { status: targetStatus });
+      await updateAudit(id, {
+        status: targetStatus,
+        ...(audit?.updatedAt ? { expectedUpdatedAt: audit.updatedAt } : {}),
+      });
       setConfirmStatus('');
       setSuccessMsg(`Audit marked as ${targetStatus}.`);
       await loadAudit();

@@ -29,6 +29,14 @@ export function errorHandler(err, req, res, _next) {
     statusCode = 409;
     code = 'UNIQUE_CONSTRAINT_VIOLATION';
     message = 'A record with this unique value already exists.';
+  } else if (err?.code === 'P2003') {
+    statusCode = 400;
+    code = 'FOREIGN_KEY_VIOLATION';
+    message = 'Referenced record does not exist.';
+  } else if (err?.code === 'P2023') {
+    statusCode = 400;
+    code = 'INVALID_ID_FORMAT';
+    message = 'Invalid identifier format.';
   } else if (err?.code === 'P2025') {
     statusCode = 404;
     code = 'RECORD_NOT_FOUND';

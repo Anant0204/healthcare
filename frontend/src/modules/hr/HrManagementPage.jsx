@@ -129,6 +129,8 @@ export function HrManagementPage() {
   ];
 
   const expiringDocs = dashboard?.widgets?.expiringDocuments?.items || [];
+  const expiringDocsCount =
+    dashboard?.widgets?.expiringDocuments?.value ?? expiringDocs.length;
 
   return (
     <div className="space-y-6">
@@ -220,7 +222,7 @@ export function HrManagementPage() {
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold text-amber-700">
-              {loading ? '...' : expiringDocs.length}
+              {loading ? '...' : expiringDocsCount}
             </p>
             <p className="text-xs text-slate-500">Within 30 days or expired</p>
           </CardContent>

@@ -43,8 +43,16 @@ export const listAdministrationsQuerySchema = z.object({
   serviceUserId: z.string().uuid().optional(),
   medicationRecordId: z.string().uuid().optional(),
   outcome: z.enum(MAR_OUTCOMES).optional(),
-  dateFrom: z.string().trim().optional(),
-  dateTo: z.string().trim().optional(),
+  dateFrom: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || !Number.isNaN(Date.parse(v)), 'Invalid dateFrom.')
+    .optional(),
+  dateTo: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || !Number.isNaN(Date.parse(v)), 'Invalid dateTo.')
+    .optional(),
 });
 
 export const medicationIdParamSchema = z.object({
@@ -88,7 +96,14 @@ export const updateMedicationStatusSchema = z.object({
 export const createAdministrationSchema = z
   .object({
     scheduledFor: z
-      .union([z.literal(''), z.null(), z.string().trim()])
+      .union([
+        z.literal(''),
+        z.null(),
+        z
+          .string()
+          .trim()
+          .refine((v) => !Number.isNaN(Date.parse(v)), 'Invalid scheduled date/time.'),
+      ])
       .optional()
       .transform((v) => (v === '' || v === undefined || v === null ? null : new Date(v))),
     administeredAt: z

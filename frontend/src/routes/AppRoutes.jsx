@@ -1,50 +1,138 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { PermissionRoute } from '@/components/auth/PermissionRoute';
-import { LoginPage } from '@/modules/auth/LoginPage';
-import { AccessDeniedPage } from '@/modules/auth/AccessDeniedPage';
-import { DashboardPage } from '@/modules/dashboard/DashboardPage';
-import { ModulePlaceholderPage } from '@/modules/placeholder/ModulePlaceholderPage';
-import { UsersPage } from '@/modules/admin/UsersPage';
-import { RolesPage } from '@/modules/admin/RolesPage';
-import { ServiceUsersListPage } from '@/modules/serviceUsers/ServiceUsersListPage';
-import { ServiceUserFormPage } from '@/modules/serviceUsers/ServiceUserFormPage';
-import { ServiceUserDetailPage } from '@/modules/serviceUsers/ServiceUserDetailPage';
-import { CarePlansListPage } from '@/modules/carePlans/CarePlansListPage';
-import { CarePlanFormPage } from '@/modules/carePlans/CarePlanFormPage';
-import { CarePlanDetailPage } from '@/modules/carePlans/CarePlanDetailPage';
-import { RiskAssessmentsListPage } from '@/modules/riskAssessments/RiskAssessmentsListPage';
-import { RiskAssessmentFormPage } from '@/modules/riskAssessments/RiskAssessmentFormPage';
-import { RiskAssessmentDetailPage } from '@/modules/riskAssessments/RiskAssessmentDetailPage';
-import { DailyCareNotesListPage } from '@/modules/dailyCareNotes/DailyCareNotesListPage';
-import { DailyCareNoteFormPage } from '@/modules/dailyCareNotes/DailyCareNoteFormPage';
-import { DailyCareNoteDetailPage } from '@/modules/dailyCareNotes/DailyCareNoteDetailPage';
-import { MedicationsListPage } from '@/modules/medications/MedicationsListPage';
-import { MedicationFormPage } from '@/modules/medications/MedicationFormPage';
-import { MedicationDetailPage } from '@/modules/medications/MedicationDetailPage';
-import { HrManagementPage } from '@/modules/hr/HrManagementPage';
-import { StaffRecordsListPage } from '@/modules/staff/StaffRecordsListPage';
-import { StaffFormPage } from '@/modules/staff/StaffFormPage';
-import { StaffDetailPage } from '@/modules/staff/StaffDetailPage';
-import { RecruitmentListPage } from '@/modules/recruitment/RecruitmentListPage';
-import { VacancyFormPage } from '@/modules/recruitment/VacancyFormPage';
-import { VacancyDetailPage } from '@/modules/recruitment/VacancyDetailPage';
-import { TrainingPage } from '@/modules/training/TrainingPage';
-import { PoliciesListPage } from '@/modules/policies/PoliciesListPage';
-import { PolicyFormPage } from '@/modules/policies/PolicyFormPage';
-import { PolicyDetailPage } from '@/modules/policies/PolicyDetailPage';
-import { ComplianceListPage } from '@/modules/compliance/ComplianceListPage';
-import { ComplianceFormPage } from '@/modules/compliance/ComplianceFormPage';
-import { ComplianceDetailPage } from '@/modules/compliance/ComplianceDetailPage';
-import { AuditsListPage } from '@/modules/audits/AuditsListPage';
-import { AuditFormPage } from '@/modules/audits/AuditFormPage';
-import { AuditDetailPage } from '@/modules/audits/AuditDetailPage';
-import { ActionPlansListPage } from '@/modules/actionPlans/ActionPlansListPage';
-import { ActionPlanFormPage } from '@/modules/actionPlans/ActionPlanFormPage';
-import { ActionPlanDetailPage } from '@/modules/actionPlans/ActionPlanDetailPage';
 import { PLACEHOLDER_MODULE_ROUTES } from '@/utils/navigation';
+
+const lazyNamed = (importer, exportName) =>
+  lazy(() => importer().then((mod) => ({ default: mod[exportName] })));
+
+const LoginPage = lazyNamed(() => import('@/modules/auth/LoginPage'), 'LoginPage');
+const AccessDeniedPage = lazyNamed(() => import('@/modules/auth/AccessDeniedPage'), 'AccessDeniedPage');
+const DashboardPage = lazyNamed(() => import('@/modules/dashboard/DashboardPage'), 'DashboardPage');
+const ModulePlaceholderPage = lazyNamed(
+  () => import('@/modules/placeholder/ModulePlaceholderPage'),
+  'ModulePlaceholderPage'
+);
+const UsersPage = lazyNamed(() => import('@/modules/admin/UsersPage'), 'UsersPage');
+const RolesPage = lazyNamed(() => import('@/modules/admin/RolesPage'), 'RolesPage');
+const ServiceUsersListPage = lazyNamed(
+  () => import('@/modules/serviceUsers/ServiceUsersListPage'),
+  'ServiceUsersListPage'
+);
+const ServiceUserFormPage = lazyNamed(
+  () => import('@/modules/serviceUsers/ServiceUserFormPage'),
+  'ServiceUserFormPage'
+);
+const ServiceUserDetailPage = lazyNamed(
+  () => import('@/modules/serviceUsers/ServiceUserDetailPage'),
+  'ServiceUserDetailPage'
+);
+const CarePlansListPage = lazyNamed(
+  () => import('@/modules/carePlans/CarePlansListPage'),
+  'CarePlansListPage'
+);
+const CarePlanFormPage = lazyNamed(
+  () => import('@/modules/carePlans/CarePlanFormPage'),
+  'CarePlanFormPage'
+);
+const CarePlanDetailPage = lazyNamed(
+  () => import('@/modules/carePlans/CarePlanDetailPage'),
+  'CarePlanDetailPage'
+);
+const RiskAssessmentsListPage = lazyNamed(
+  () => import('@/modules/riskAssessments/RiskAssessmentsListPage'),
+  'RiskAssessmentsListPage'
+);
+const RiskAssessmentFormPage = lazyNamed(
+  () => import('@/modules/riskAssessments/RiskAssessmentFormPage'),
+  'RiskAssessmentFormPage'
+);
+const RiskAssessmentDetailPage = lazyNamed(
+  () => import('@/modules/riskAssessments/RiskAssessmentDetailPage'),
+  'RiskAssessmentDetailPage'
+);
+const DailyCareNotesListPage = lazyNamed(
+  () => import('@/modules/dailyCareNotes/DailyCareNotesListPage'),
+  'DailyCareNotesListPage'
+);
+const DailyCareNoteFormPage = lazyNamed(
+  () => import('@/modules/dailyCareNotes/DailyCareNoteFormPage'),
+  'DailyCareNoteFormPage'
+);
+const DailyCareNoteDetailPage = lazyNamed(
+  () => import('@/modules/dailyCareNotes/DailyCareNoteDetailPage'),
+  'DailyCareNoteDetailPage'
+);
+const MedicationsListPage = lazyNamed(
+  () => import('@/modules/medications/MedicationsListPage'),
+  'MedicationsListPage'
+);
+const MedicationFormPage = lazyNamed(
+  () => import('@/modules/medications/MedicationFormPage'),
+  'MedicationFormPage'
+);
+const MedicationDetailPage = lazyNamed(
+  () => import('@/modules/medications/MedicationDetailPage'),
+  'MedicationDetailPage'
+);
+const HrManagementPage = lazyNamed(() => import('@/modules/hr/HrManagementPage'), 'HrManagementPage');
+const StaffRecordsListPage = lazyNamed(
+  () => import('@/modules/staff/StaffRecordsListPage'),
+  'StaffRecordsListPage'
+);
+const StaffFormPage = lazyNamed(() => import('@/modules/staff/StaffFormPage'), 'StaffFormPage');
+const StaffDetailPage = lazyNamed(() => import('@/modules/staff/StaffDetailPage'), 'StaffDetailPage');
+const RecruitmentListPage = lazyNamed(
+  () => import('@/modules/recruitment/RecruitmentListPage'),
+  'RecruitmentListPage'
+);
+const VacancyFormPage = lazyNamed(
+  () => import('@/modules/recruitment/VacancyFormPage'),
+  'VacancyFormPage'
+);
+const VacancyDetailPage = lazyNamed(
+  () => import('@/modules/recruitment/VacancyDetailPage'),
+  'VacancyDetailPage'
+);
+const TrainingPage = lazyNamed(() => import('@/modules/training/TrainingPage'), 'TrainingPage');
+const PoliciesListPage = lazyNamed(
+  () => import('@/modules/policies/PoliciesListPage'),
+  'PoliciesListPage'
+);
+const PolicyFormPage = lazyNamed(() => import('@/modules/policies/PolicyFormPage'), 'PolicyFormPage');
+const PolicyDetailPage = lazyNamed(
+  () => import('@/modules/policies/PolicyDetailPage'),
+  'PolicyDetailPage'
+);
+const ComplianceListPage = lazyNamed(
+  () => import('@/modules/compliance/ComplianceListPage'),
+  'ComplianceListPage'
+);
+const ComplianceFormPage = lazyNamed(
+  () => import('@/modules/compliance/ComplianceFormPage'),
+  'ComplianceFormPage'
+);
+const ComplianceDetailPage = lazyNamed(
+  () => import('@/modules/compliance/ComplianceDetailPage'),
+  'ComplianceDetailPage'
+);
+const AuditsListPage = lazyNamed(() => import('@/modules/audits/AuditsListPage'), 'AuditsListPage');
+const AuditFormPage = lazyNamed(() => import('@/modules/audits/AuditFormPage'), 'AuditFormPage');
+const AuditDetailPage = lazyNamed(() => import('@/modules/audits/AuditDetailPage'), 'AuditDetailPage');
+const ActionPlansListPage = lazyNamed(
+  () => import('@/modules/actionPlans/ActionPlansListPage'),
+  'ActionPlansListPage'
+);
+const ActionPlanFormPage = lazyNamed(
+  () => import('@/modules/actionPlans/ActionPlanFormPage'),
+  'ActionPlanFormPage'
+);
+const ActionPlanDetailPage = lazyNamed(
+  () => import('@/modules/actionPlans/ActionPlanDetailPage'),
+  'ActionPlanDetailPage'
+);
 
 export function AppRoutes() {
   const implementedIds = new Set([
@@ -67,7 +155,14 @@ export function AppRoutes() {
   );
 
   return (
-    <Routes>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[40vh] items-center justify-center text-sm text-slate-500">
+          Loading module...
+        </div>
+      }
+    >
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
 
       <Route
@@ -490,6 +585,7 @@ export function AppRoutes() {
         <Route path="/access-denied" element={<AccessDeniedPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

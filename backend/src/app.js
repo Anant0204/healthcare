@@ -3,11 +3,29 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
+import { rateLimit } from 'express-rate-limit';
 import { env } from './config/env.js';
 import apiRoutes from './routes/index.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
+
+app.set('trust proxy', 1);
+
+const apiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === 'test',
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many requests, please try again later.',
+    },
+  },
+});
 
 app.use(helmet());
 app.use(
@@ -32,7 +50,7 @@ app.get('/', (_req, res) => {
   });
 });
 
-app.use('/api', apiRoutes);
+app.use('/api', apiRateLimiter, apiRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

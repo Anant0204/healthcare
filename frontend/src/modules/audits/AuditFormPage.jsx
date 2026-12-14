@@ -34,6 +34,7 @@ export function AuditFormPage() {
   });
   const [auditors, setAuditors] = useState([]);
   const [serviceUsers, setServiceUsers] = useState([]);
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -72,6 +73,7 @@ export function AuditFormPage() {
         setServiceUsers(suRes?.items || []);
 
         if (existing) {
+          setExpectedUpdatedAt(existing.updatedAt || null);
           setForm({
             auditRef: existing.auditRef || '',
             title: existing.title || '',
@@ -136,7 +138,10 @@ export function AuditFormPage() {
       };
 
       const saved = isEdit
-        ? await updateAudit(id, basePayload)
+        ? await updateAudit(id, {
+            ...basePayload,
+            ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+          })
         : await createAudit({
             auditRef: form.auditRef.trim().toUpperCase(),
             ...basePayload,

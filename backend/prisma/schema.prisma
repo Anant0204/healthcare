@@ -289,6 +289,8 @@ model ServiceUserAssignment {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
+  // NOTE: Raw SQL partial unique index on ("userId", "serviceUserId") WHERE "isActive" = true
+  // is managed in migration 20261211113751_phase3_3_assignments; do not run `prisma db push`.
   @@index([userId, isActive])
   @@index([serviceUserId, isActive])
   @@map("service_user_assignments")
@@ -544,6 +546,8 @@ model MedicationAdministration {
 
   corrections            MedicationAdministrationCorrection[]
 
+  // NOTE: Raw SQL partial unique index on ("medicationRecordId", "scheduledFor") WHERE "scheduledFor" IS NOT NULL
+  // is managed in migration 20261212105000_phase9_unique_constraints; do not run `prisma db push`.
   @@index([serviceUserId, administeredAt])
   @@index([medicationRecordId, scheduledFor])
   @@index([administeredById])
@@ -851,6 +855,8 @@ model PolicyAcknowledgement {
   supersededAt          DateTime?
   supersededReason      String?
 
+  // NOTE: Raw SQL partial unique indexes on ("policyVersionId", "staffId") and ("policyVersionId", "userId")
+  // WHERE "supersededAt" IS NULL are managed in migration 20261212105000_phase9_unique_constraints; do not run `prisma db push`.
   @@index([policyVersionId])
   @@index([staffId])
   @@index([userId])

@@ -149,27 +149,32 @@ export async function listRiskAssessments(
   dueCutoff.setUTCHours(23, 59, 59, 999);
   dueCutoff.setUTCDate(dueCutoff.getUTCDate() + REVIEW_DUE_DAYS);
 
+  const andConditions = [];
+  if (status) {
+    andConditions.push({ status });
+  }
+  if (reviewDueOnly) {
+    andConditions.push({
+      status: { in: ['ACTIVE', 'UNDER_REVIEW'] },
+      nextReviewDate: { lte: dueCutoff },
+    });
+  }
+  if (search) {
+    andConditions.push({
+      OR: [
+        { assessmentRef: { contains: search, mode: 'insensitive' } },
+        { title: { contains: search, mode: 'insensitive' } },
+        { category: { contains: search, mode: 'insensitive' } },
+      ],
+    });
+  }
+
   const where = {
     ...(assignedIds !== null ? { serviceUserId: { in: assignedIds } } : {}),
     ...(serviceUserId ? { serviceUserId } : {}),
     ...(carePlanId ? { carePlanId } : {}),
-    ...(status ? { status } : {}),
     ...(riskLevel ? { riskLevel } : {}),
-    ...(reviewDueOnly
-      ? {
-          status: { in: ['ACTIVE', 'UNDER_REVIEW'] },
-          nextReviewDate: { lte: dueCutoff },
-        }
-      : {}),
-    ...(search
-      ? {
-          OR: [
-            { assessmentRef: { contains: search, mode: 'insensitive' } },
-            { title: { contains: search, mode: 'insensitive' } },
-            { category: { contains: search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
+    ...(andConditions.length > 0 ? { AND: andConditions } : {}),
   };
 
   const skip = (page - 1) * limit;
@@ -254,6 +259,16 @@ export async function createRiskAssessment(data, actorId, prisma) {
     );
   }
 
+  if (data.templateId) {
+    const template = await prisma.riskAssessmentTemplate.findUnique({
+      where: { id: data.templateId },
+      select: { id: true, isActive: true },
+    });
+    if (!template || !template.isActive) {
+      throw new AppError('Selected risk assessment template is invalid or inactive.', 400, 'INVALID_TEMPLATE');
+    }
+  }
+
   if (data.carePlanId) {
     const cp = await prisma.carePlan.findUnique({
       where: { id: data.carePlanId },
@@ -314,6 +329,30 @@ export async function updateRiskAssessment(id, data, actorId, prisma) {
       400,
       'CANNOT_EDIT_ARCHIVED_ASSESSMENT'
     );
+  }
+
+  if (data.responsibleUserId && data.responsibleUserId !== existing.responsibleUserId) {
+    const responsibleUser = await prisma.user.findUnique({
+      where: { id: data.responsibleUserId },
+      select: { id: true, isActive: true },
+    });
+    if (!responsibleUser || !responsibleUser.isActive) {
+      throw new AppError('Responsible person must be an active user.', 400, 'INVALID_OWNER');
+    }
+  }
+
+  if (data.carePlanId) {
+    const cp = await prisma.carePlan.findUnique({
+      where: { id: data.carePlanId },
+      select: { id: true, serviceUserId: true },
+    });
+    if (!cp || cp.serviceUserId !== existing.serviceUserId) {
+      throw new AppError(
+        'Selected care plan does not belong to this service user.',
+        400,
+        'INVALID_CARE_PLAN'
+      );
+    }
   }
 
   const nextState = {

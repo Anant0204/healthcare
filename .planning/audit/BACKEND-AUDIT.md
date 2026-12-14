@@ -1,149 +1,114 @@
-# Backend Architecture, API & Security Audit (`BACKEND-AUDIT.md`)
+# Backend Audit Report (Post-Phase 9 & Phase 10)
 
-**Scope:** `c:\Users\ASUS\Desktop\healthcare\backend\src` (routes, controllers, services, validators, middleware, config, utils) + cross-check against `backend/prisma/schema.prisma` and `backend/prisma/seed.js`.  
-**Verification Method:** Static code inspection of every file in `backend/src`. Runtime execution against a live PostgreSQL database was **not** performed in this read-only audit.
-
----
-
-## 1. Module-by-Module Classification Matrix
-
-| Module | Base Route | Classification | Notes |
-|---|---|---|---|
-| **Health** | `/api/health` | **Fully implemented** | DB connectivity check (`SELECT 1`); minor stale `phase` label. |
-| **Auth & Sessions** | `/api/auth` | **Fully implemented** | Login, demo-login, refresh token rotation + reuse detection, logout, `/me`. Lacks rate limiting. |
-| **Users** | `/api/users` | **Partially implemented** | `GET /`, `POST /`, `PATCH /:id` implemented. No pagination/filtering, no `GET /:id`. |
-| **Roles & Permissions** | `/api/roles` | **Partially implemented** | `GET /`, `GET /permissions`, `POST /`, `PUT /:id/permissions`. Duplicate key bug in `createRole`; no `ADMIN` system-role protection. |
-| **Management Dashboard** | `/api/dashboard` | **Broken (RBAC Leak)** | Real DB aggregations work, but `GET /summary` leaks clinical/HR/MAR/login PII to `CARE_WORKER`. |
-| **Service Users** | `/api/service-users` | **Fully implemented** | Paginated list, search, status filter, detail, create, patch, status/archive. |
-| **Care Plans** | `/api/care-plans` | **Partially implemented** | Versioned CRUD, reviews, status transitions, worker scoping. `reviewDueOnly` overwrites `status` filter. |
-| **Assignments** | `/api/assignments` | **Fully implemented** | List, assignable workers, create, revoke. List is unpaginated. |
-| **Risk Assessments** | `/api/risk-assessments` | **Partially implemented** | Versioned CRUD, control actions, status transitions. `reviewDueOnly` bug; `updateRiskAssessment` skips `responsibleUserId`/`carePlanId` validation; `RiskAssessmentTemplate` has no endpoints. |
-| **Daily Care Notes** | `/api/daily-care-notes` | **Partially implemented** | Immutable notes + row-locked append-only amendments. `search` overwrites `concernsOnly`; unvalidated `dateFrom`/`dateTo` can trigger 500. |
-| **Medications (MAR)** | `/api/medications` | **Partially implemented** | Meds CRUD/status, MAR administration, row-locked corrections. Unvalidated `dateFrom`/`dateTo`/`scheduledFor` can trigger 500; `outcome` filter ignores corrections. |
-| **Staff & HR** | `/api/staff` | **Partially implemented** | Staff profiles, user linking, documents metadata. `""` in `PATCH` date fields doesn't clear dates; no file upload. |
-| **Recruitment** | `/api/recruitment` | **Fully implemented** | Vacancies, applicants, stage transitions, transactional hire + staff creation + policy ack migration. Minor `optionalNullableDate` `""` issue. |
-| **Training** | `/api/training` | **Partially implemented** | Courses & training records. `EXPIRED` status lacks `expiryDate >= completedDate` check; `""` in `PATCH` date fields doesn't clear dates. |
-| **Policies** | `/api/policies` | **Partially implemented** | Versioned policies, status, self-service & admin-recorded acknowledgements. Empty `PATCH` bumps version; `effectiveDate: ""` ignored. |
-| **Compliance** | `/api/compliance` | **Fully implemented** | Scoped (`ORGANIZATION`/`STAFF`/`SERVICE_USER`) CRUD with action-plan consistency checks. |
-| **Audits** | `/api/audits` | **Partially implemented** | Audits + row-locked findings. `updateAudit` `serviceUserId` conflict check mishandles `NULL` / clearing. |
-| **Action Plans** | `/api/action-plans` | **Fully implemented** | Multi-source (`AUDIT`/`COMPLIANCE`/`RISK`/`GENERAL`) CRUD with `FOR SHARE` locking. |
-| **Reports** | `/api/reports` | **Not implemented** | No routes, controllers, services, or models. |
-| **Notifications** | `/api/notifications` | **Not implemented** | No routes, controllers, services, or models. |
-| **Settings** | `/api/settings` | **Not implemented** | No routes, controllers, services, or models. |
-| **File Uploads** | N/A | **Not implemented** | No upload middleware (`multer`) or file storage/download endpoints. |
+**Audit Date:** 2026-12-14  
+**Scope:** `c:\Users\ASUS\Desktop\healthcare\backend\src` (Read-Only Static Code Inspection)  
+**Methodology:** Direct line-by-line inspection of routes, controllers, services, validators, middleware, config, and utilities after Phase 9 and Phase 10 remediations. No files outside `.planning/audit/` were modified, no database queries or migrations were executed, and no runtime claims are made beyond static code evidence.
 
 ---
 
-## 2. Detailed Findings & Bug Register
+## 1. Executive Summary
 
-### HIGH Severity
+Phase 9 and Phase 10 remediated **all CRITICAL and HIGH backend bugs** (`BUG-001` through `BUG-009`) and **all targeted MEDIUM backend bugs** (`BUG-011` through `BUG-022`), with only one minor SQL `NULL` edge case remaining in `BUG-017` (`auditService.js:158`) and a secondary dashboard alert query caveat for `BUG-019` (`dashboardService.js:146`).
 
-#### BE-01: Dashboard Summary Leaks Clinical, HR, MAR, and User PII to `CARE_WORKER`
-- **Module:** Dashboard (`backend/src/routes/dashboardRoutes.js:7-9`, `backend/src/services/dashboardService.js:7-216`)
-- **Root Cause:** `GET /api/dashboard/summary` only checks `requirePermissions('dashboard:view')`, which `CARE_WORKER` possesses (`backend/prisma/seed.js:134`). `getDashboardSummary()` unconditionally queries and returns `medicationAlertRows` (service user names + medication names), `upcomingTrainingRows` (staff names + employee codes), `expiringDocumentRows` (staff names + document titles), and `recentLogins` (user names + roles + timestamps), even though `CARE_WORKER` lacks `service_users:view`, `medication_records:view`, `staff_records:view`, `hr:view`, `training:view`, `compliance:view`, `audits:view`, and `action_plans:view`.
-- **Expected vs Actual:** Dashboard widgets should be filtered by `req.user.permissions` (and active assignments for clinical data). Currently, any `CARE_WORKER` receives organization-wide sensitive PII.
-- **Recommended Fix:** Pass `req.user` into `getDashboardSummary(req.user, prisma)` and gate each query/widget on the corresponding permission (and `getAssignedServiceUserFilter` where applicable).
-
-#### BE-02: `dailyCareNoteService.listDailyCareNotes` — `search` Silently Overwrites `concernsOnly`
-- **Module:** Daily Care Notes (`backend/src/services/dailyCareNoteService.js:82-90`)
-- **Root Cause:** Both `concernsOnly` (line 82) and `search` (lines 83-90) spread an `OR` key directly onto the top-level `where` object. When both query params are supplied, `search`'s `OR` overwrites `concernsOnly`'s `OR`.
-- **Expected vs Actual:** Both filters should apply together (`AND`). Currently `concernsOnly=true` is silently ignored whenever `search` is non-empty.
-- **Recommended Fix:** Push both `OR` clauses into `where.AND = [...]`.
-
-#### BE-03: Unvalidated Date Strings Cause `Invalid Date` -> Unhandled `500 INTERNAL_ERROR`
-- **Module:** Daily Care Notes & Medications
-  - `backend/src/validators/dailyCareNoteValidators.js:14-15` + `backend/src/services/dailyCareNoteService.js:70-74` (`dateFrom`, `dateTo`)
-  - `backend/src/validators/medicationValidators.js:46-47` + `backend/src/services/medicationService.js:242-246` (`dateFrom`, `dateTo`)
-  - `backend/src/validators/medicationValidators.js:90-93` (`scheduledFor` in `createAdministrationSchema`)
-- **Root Cause:** `dateFrom`, `dateTo`, and `scheduledFor` are accepted as arbitrary strings and passed to `new Date(v)` without checking `!Number.isNaN(parsed.getTime())`. Passing an invalid date string produces `Invalid Date`, causing Prisma to throw a runtime error that `errorHandler.js` reports as `500 INTERNAL_ERROR`.
-- **Recommended Fix:** Validate all date/datetime inputs in Zod with `.refine((v) => !Number.isNaN(new Date(v).getTime()), 'Invalid date.')`.
-
-#### BE-04: `reviewDueOnly=true` Overwrites `status` Filter & Bypasses `CARE_WORKER` Status Restriction
-- **Module:** Care Plans & Risk Assessments
-  - `backend/src/services/carePlanService.js:182-189`
-  - `backend/src/services/riskAssessmentService.js:156-163`
-- **Root Cause:** `where` spreads `status` (or `restrictedWhere.status`) and then `reviewDueOnly` spreads `status: { in: ['ACTIVE', 'UNDER_REVIEW'] }`, overwriting `where.status`.
-- **Expected vs Actual:** Passing `status=ARCHIVED&reviewDueOnly=true` should return 0 items (since archived plans are not review-due); instead it ignores `status=ARCHIVED` and returns `ACTIVE`/`UNDER_REVIEW` items.
-- **Recommended Fix:** Combine `status` and `reviewDueOnly` via `AND` or intersect the allowed status sets.
-
-#### BE-05: Missing Rate Limiting on Authentication Endpoints
-- **Module:** Auth / App (`backend/src/app.js:10-36`, `backend/src/routes/authRoutes.js:9-13`)
-- **Root Cause:** No rate-limiting middleware is applied to `/api/auth/login`, `/api/auth/demo-login`, or `/api/auth/refresh`.
-- **Recommended Fix:** Add `express-rate-limit` on `/api/auth` write endpoints.
+No new `CRITICAL` or `HIGH` regressions were introduced by Phase 9/10 in `backend/src`. Remaining backend items consist of:
+- **1 minor edge case (`BUG-017`)** in `auditService.js:158` (`NOT: { serviceUserId }` missing `NULL` rows when reassigning an audit to a specific service user).
+- **1 secondary MAR correction caveat (`BUG-019`)** in `dashboardService.js:146` (dashboard alerts query base `outcome` instead of effective corrected outcome) and in-memory filtering in `medicationService.js:259-283`.
+- **4 remaining `LOW` issues** (`BUG-026`, `BUG-028`, `BUG-029`, `BUG-036`) plus optional `expectedUpdatedAt` fallback / non-versioned secondary models (`ServiceUser`, `RecruitmentVacancy`, `RecruitmentApplicant`, `TrainingRecord`, `StaffDocument`, `AuditFinding`).
+- **5 missing backend capabilities** (`/api/reports`, `/api/notifications`, `/api/settings`, binary file upload/storage endpoints, and `RiskAssessmentTemplate` routes).
 
 ---
 
-### MEDIUM Severity
+## 2. Verification of BUG-001 – BUG-022 Backend Fixes
 
-#### BE-06: `updateRiskAssessment` Skips `responsibleUserId` & `carePlanId` Validation; `createRiskAssessment` Skips `templateId` Validation
-- **Module:** Risk Assessments (`backend/src/services/riskAssessmentService.js:271-296, 299-357`)
-- **Root Cause:** `updateRiskAssessment` does not check that a new `responsibleUserId` is an active user or that a new `carePlanId` belongs to `existing.serviceUserId` (unlike `createRiskAssessment` at lines 226-269). `createRiskAssessment` also passes `data.templateId` directly to Prisma without checking existence in `riskAssessmentTemplate`, causing an unhandled `P2003` 500 error if non-existent.
-- **Recommended Fix:** Validate `responsibleUserId`, `carePlanId`, and `templateId` explicitly before persistence.
-
-#### BE-07: `errorHandler.js` Does Not Handle Prisma `P2003` (FK Violation) or `P2023`
-- **Module:** Middleware (`backend/src/middleware/errorHandler.js:28-36`)
-- **Root Cause:** Only `P2002` (409) and `P2025` (404) are handled; `P2003` foreign-key failures fall through to `500 INTERNAL_ERROR`.
-- **Recommended Fix:** Map `P2003` to `400` (`FOREIGN_KEY_CONSTRAINT`) and `P2023` to `400`.
-
-#### BE-08: `roleService.createRole` Fails on Duplicate `permissionKeys` & No Protection for `ADMIN` System Role
-- **Module:** Roles (`backend/src/services/roleService.js:49-58, 91-158`)
-- **Root Cause:** `createRole` compares `permissions.length !== data.permissionKeys.length` without deduplicating `data.permissionKeys` (unlike `updateRolePermissions` at line 105). Additionally, `updateRolePermissions` allows stripping `roles:manage`/`users:manage` from `ADMIN` (`isSystem: true`).
-- **Recommended Fix:** Deduplicate `data.permissionKeys` in `createRole`; prevent removing core admin permissions from `ADMIN`.
-
-#### BE-09: `optionalNullableDate` Transforms `""` to `undefined`, Blocking Date Clearing on `PATCH`
-- **Module:** Staff, Recruitment, Training, Policies
-  - `backend/src/validators/staffValidators.js:16-20`
-  - `backend/src/validators/recruitmentValidators.js:17-21`
-  - `backend/src/validators/trainingValidators.js:16-20`
-  - `backend/src/validators/policyValidators.js:16-20`
-- **Root Cause:** `optionalNullableDate` transforms `v === '' || v === undefined ? undefined : v`. Sending `""` on `PATCH` becomes `undefined`, so `data.field !== undefined` is `false` and the existing DB date is retained. In `trainingService.updateTrainingRecord`, transitioning `COMPLETED` -> `SCHEDULED` with `completedDate: ""` fails because `existing.completedDate` is kept.
-- **Recommended Fix:** Transform `""` to `null` (only `undefined` should remain `undefined`).
-
-#### BE-10: `auditService.updateAudit` `serviceUserId` Conflict Check Mishandles `NULL` and Clearing
-- **Module:** Audits (`backend/src/services/auditService.js:150-167`)
-- **Root Cause:** `if (nextServiceUserId !== null && nextServiceUserId !== existing.serviceUserId)` skips the check when clearing `serviceUserId` to `null`, and `NOT: { serviceUserId: nextServiceUserId }` fails to match rows where `serviceUserId IS NULL` in SQL.
-- **Recommended Fix:** Check whenever `nextServiceUserId !== existing.serviceUserId` and explicitly handle `null` in the Prisma filter.
-
-#### BE-11: `trainingService.validateTrainingStatusDates` Missing `expiryDate < completedDate` Check for `EXPIRED`
-- **Module:** Training (`backend/src/services/trainingService.js:26-34`)
-- **Root Cause:** `COMPLETED` enforces `expiryDate >= completedDate` (line 23), but `EXPIRED` only checks that both dates are non-null.
-- **Recommended Fix:** Add `if (expiryDate < completedDate)` check for `EXPIRED`.
-
-#### BE-12: `medicationService.listAdministrations` Filters on Original `outcome`, Ignoring Corrections
-- **Module:** Medications (`backend/src/services/medicationService.js:253, 80-98`)
-- **Root Cause:** `where.outcome` filters against `MedicationAdministration.outcome` rather than the latest `MedicationAdministrationCorrection.correctedValues.outcome`.
-- **Recommended Fix:** Document or support filtering by effective outcome (e.g., via a `latestOutcome` column or subquery).
-
-#### BE-13: `staffService.updateStaffProfile` Silently Overwrites Linked `User.email`
-- **Module:** Staff (`backend/src/services/staffService.js:169-190`)
-- **Root Cause:** Linking a `userId` to an existing `StaffProfile` without passing `email` overwrites `User.email` with `existing.email`.
-- **Recommended Fix:** Only sync `User.email` when `data.email` is explicitly updated, or validate email match explicitly.
-
-#### BE-14: Missing Empty-Body `.refine()` on `PATCH` Validators (Version-Bumping Side Effects)
-- **Module:** Policies, Risk Assessments, Staff, Compliance, Audits, Action Plans, Users
-  - `backend/src/validators/policyValidators.js:74-84` (empty editable fields still increment `currentVersion` and create a duplicate `PolicyVersion`)
-  - `backend/src/validators/riskAssessmentValidators.js:88-107` (same — bumps `currentVersion`)
-  - `backend/src/validators/staffValidators.js:72-89`, `complianceValidators.js:56-67`, `auditValidators.js:58-66`, `actionPlanValidators.js:50-57`, `userValidators.js:19-24`
-- **Recommended Fix:** Add `.refine()` requiring at least one editable field on all `PATCH` schemas.
+| Bug ID | Severity (Orig.) | Area | Status | Evidence (`file:line`) | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `BUG-001` | CRITICAL | Rate limiting & proxy trust | **FIXED** | `backend/src/app.js:13,15-28,53`; `backend/src/routes/authRoutes.js:10-42` | `trust proxy = 1`; `/api` limited to 300/15m; `/auth/login` & `/auth/demo-login` limited to 10/15m; `/auth/refresh` limited to 30/15m (skipped in `NODE_ENV=test`). |
+| `BUG-002` | HIGH | Dashboard RBAC & PHI isolation | **FIXED** | `backend/src/services/dashboardService.js:8-35,64-157,170-300` | `getDashboardSummary(actor, prisma)` uses `getAssignedServiceUserFilter` for `activeClients`, `openRiskActions`, and `medicationAlerts`, and gates all widgets by actor permissions (returning `null` when unauthorized). |
+| `BUG-003` | HIGH | Policy acknowledgement concurrency | **FIXED** | `backend/src/services/policyService.js:264-367` | `acknowledgePolicy` wrapped in `prisma.$transaction`, checks `supersededAt: null` via `tx.policyAcknowledgement.findFirst`, and maps `P2002`/`23505` via `rethrowIfConflict` to `409 ALREADY_ACKNOWLEDGED`. |
+| `BUG-004` | HIGH | MAR administration concurrency | **FIXED** | `backend/src/services/medicationService.js:356-407` | `recordAdministration` wrapped in `prisma.$transaction`, checks `(medicationRecordId, scheduledFor)` when `scheduledFor` is set, and maps `P2002`/`23505` to `409 DUPLICATE_MAR_SLOT`. |
+| `BUG-005` | HIGH | Daily care notes `where.OR` overwrite | **FIXED** | `backend/src/services/dailyCareNoteService.js:77-96` | `concernsOnly` and `search` push separate `OR` clauses into `andConditions` -> `AND: andConditions`. |
+| `BUG-006` | HIGH | Care plan & risk `reviewDueOnly` overwrite | **FIXED** | `backend/src/services/carePlanService.js:181-206`; `backend/src/services/riskAssessmentService.js:152-178` | Both services combine `status`, `reviewDueOnly`, and `search` via `andConditions` -> `AND: andConditions`. |
+| `BUG-007` | HIGH | Date query/body validation | **FIXED** | `backend/src/validators/dailyCareNoteValidators.js:14-23`; `backend/src/validators/medicationValidators.js:46-55,98-108` | `dateFrom`, `dateTo`, and `scheduledFor` validate `!Number.isNaN(Date.parse(v))` before `new Date(v)`. |
+| `BUG-008` | HIGH | Seed idempotency | **FIXED** | `backend/prisma/seed.js:172-184` | Role permissions are only seeded when `existingPermCount === 0` or `SEED_RESET_ROLES === 'true'`. |
+| `BUG-009` | HIGH | Admin & system role protection | **FIXED** | `backend/src/services/roleService.js:107-116`; `backend/src/services/userService.js:97-125,138-143` | `updateRolePermissions` blocks removing `roles:manage`/`users:manage` from `isSystem` roles (`ADMIN`); `updateUser` checks `activeAdminCount <= 1` inside `$transaction` before deactivating/demoting an active `ADMIN`, and revokes refresh tokens on deactivation/role change. |
+| `BUG-011` | MEDIUM | Linked user email sync guard | **FIXED** | `backend/src/utils/staffLinking.js:77-99`; `backend/src/services/staffService.js:112,186`; `backend/src/services/recruitmentService.js:223` | `syncLinkedUserEmail` throws `409 USER_EMAIL_SYNC_REQUIRED` unless `confirmUserEmailSync === true`, and revokes active `refreshToken`s when `User.email` changes. |
+| `BUG-012` | MEDIUM | Refresh token atomic rotation | **FIXED** | `backend/src/services/authService.js:257-293` | Atomic `tx.refreshToken.updateMany({ where: { id: existingRecord.id, revokedAt: null } })` inside `$transaction`; revokes token family on `rotated.count === 0`. |
+| `BUG-013` | MEDIUM | Risk assessment FK & ownership checks | **FIXED** | `backend/src/services/riskAssessmentService.js:262-284,334-356` | `createRiskAssessment` validates `templateId` (`isActive`) and `carePlanId` (`serviceUserId` match); `updateRiskAssessment` validates `responsibleUserId` (`isActive`) and `carePlanId` (`serviceUserId` match). |
+| `BUG-014` | MEDIUM | Prisma `P2003`/`P2023` error mapping | **FIXED** | `backend/src/middleware/errorHandler.js:32-39` | Maps `P2003` -> `400 FOREIGN_KEY_VIOLATION` and `P2023` -> `400 INVALID_ID_FORMAT`. |
+| `BUG-015` | MEDIUM | Role permission key deduplication | **FIXED** | `backend/src/services/roleService.js:49,106` | `createRole` and `updateRolePermissions` deduplicate `data.permissionKeys` via `[...new Set(...)]`. |
+| `BUG-016` | MEDIUM | Nullable date clearing (`""` -> `null`) | **FIXED** | `backend/src/validators/common.js:14-22` | `optionalNullableDate` transforms `""` and `null` to `null` while keeping omitted keys `undefined`. Applied in `staffValidators.js`, `recruitmentValidators.js`, `trainingValidators.js`, `policyValidators.js`. |
+| `BUG-017` | MEDIUM | Audit `serviceUserId` consistency | **PARTIALLY FIXED** | `backend/src/services/auditService.js:150-169` | Clearing to `null` is now checked (`{ serviceUserId: { not: null } }` at lines 156-157), but reassigning to a non-null `serviceUserId` still uses `{ NOT: { serviceUserId: nextServiceUserId } }` (line 158), which misses `ActionPlan` rows where `serviceUserId IS NULL`. |
+| `BUG-018` | MEDIUM | Training `expiryDate >= completedDate` | **FIXED** | `backend/src/services/trainingService.js:10-13` | `validateTrainingStatusDates` enforces `expiryDate >= completedDate` across all statuses (`400 INVALID_TRAINING_DATES`). |
+| `BUG-019` | MEDIUM | MAR correction outcome filter | **FIXED (with caveat)** | `backend/src/services/medicationService.js:259-283` | `listAdministrations` fetches candidates matching `OR: [{ outcome }, { corrections: { some: {} } }]`, enriches, and filters on `effectiveValues?.outcome === outcome`. *Caveat:* loads all matching candidates into memory before slicing; `dashboardService.js:146` still queries base `outcome`. |
+| `BUG-020` | MEDIUM | Optimistic locking & review tx | **FIXED** | `carePlanService.js:472-518`; `actionPlanService.js:245-264`; `auditService.js:177-197`; `complianceService.js:202-225`; `staffService.js:189-213` | `addCarePlanReview` uses `$transaction` + `FOR UPDATE`. `ActionPlan`, `AuditRecord`, `ComplianceRecord`, and `StaffProfile` implement `expectedUpdatedAt` CAS returning `409 VERSION_CONFLICT`. |
+| `BUG-021` | MEDIUM | Empty PATCH body `.refine()` | **FIXED** | `backend/src/validators/common.js:42-46` | `hasAnyMutableField` applied across `policyValidators.js:66`, `riskAssessmentValidators.js:98`, `staffValidators.js:74,110`, `recruitmentValidators.js:50`, `trainingValidators.js:45,80`, `complianceValidators.js:56`, `auditValidators.js:55,72`, `actionPlanValidators.js:50`, `userValidators.js:27`. |
+| `BUG-022` | MEDIUM | Dashboard expiring docs count | **FIXED** | `backend/src/services/dashboardService.js:56,113-123,247` | Returns true `prisma.staffDocument.count(...)` instead of `items.length`. |
 
 ---
 
-### LOW Severity
+## 3. Remaining, Partial, & Newly Observed Backend Issues
 
-#### BE-15: Unpaginated List Endpoints & Inconsistent Response Envelopes
-- **Modules:** `backend/src/services/userService.js:24-35`, `roleService.js:3-42`, `assignmentService.js:61-75`, `trainingService.js:41-58`
-- **Root Cause:** These 4 list endpoints return raw arrays (`{ users }`, `{ roles }`, `{ permissions }`, `{ assignments }`, `{ courses }`) without `page`/`limit` pagination, unlike the other 12 modules (`{ items, pagination }`).
-
-#### BE-16: Stale Phase Label in Health Endpoint
-- **Module:** Health (`backend/src/services/healthService.js:20`)
-- **Root Cause:** Returns hardcoded `phase: 'Phase 1 - Foundation'`.
+### 3.1 Remaining / Partial Issues
+1. **`BUG-017` (MEDIUM — Partial Edge Case): `auditService.js` `NOT: { serviceUserId }` misses `NULL` rows**
+   - **Location:** `backend/src/services/auditService.js:158`
+   - **Detail:** When `nextServiceUserId !== null`, `{ NOT: { serviceUserId: nextServiceUserId } }` in SQL (`NOT ("serviceUserId" = $1)`) evaluates to `UNKNOWN` for `ActionPlan` rows with `serviceUserId IS NULL`. If an audit is reassigned to a service user while having org-wide (`serviceUserId: null`) action plans, this pre-check will not catch them.
+2. **`BUG-019` (LOW/MEDIUM — Secondary Caveat): `dashboardService.js` MAR alert query ignores corrections**
+   - **Location:** `backend/src/services/dashboardService.js:143-153`
+   - **Detail:** `medicationAlertRows` filters on `outcome: { in: ['REFUSED', 'OMITTED'] }` directly on the base `MedicationAdministration` column. An administration originally recorded as `OMITTED` and later corrected to `ADMINISTERED` still appears in dashboard alerts, while an entry corrected from `ADMINISTERED` to `REFUSED` does not. Also, `medicationService.js:259-275` performs in-memory filtering/slicing when `outcome` filter is supplied.
+3. **`BUG-026` (LOW): Unbounded `RefreshToken` table growth**
+   - **Location:** `backend/src/services/authService.js:230-324`
+   - **Detail:** Expired and old revoked `RefreshToken` rows are never purged.
+4. **`BUG-028` (LOW): Unpaginated list endpoints**
+   - **Location:**
+     - `backend/src/services/userService.js:24-35` (`listUsers`)
+     - `backend/src/services/roleService.js:3-42` (`listRoles`, `listPermissions`)
+     - `backend/src/services/assignmentService.js:61-75` (`listAssignments`)
+     - `backend/src/services/trainingService.js:45-61` (`listTrainingCourses`)
+   - **Detail:** These `findMany` queries lack `page`/`limit` (`skip`/`take`) pagination.
+5. **`BUG-029` (LOW): JWT secret min length & redundant `permissions` claim**
+   - **Location:** `backend/src/config/env.js:11-12`, `backend/src/services/authService.js:40-46`, `backend/src/middleware/auth.js:74`
+   - **Detail:** `envSchema` allows 16-character JWT secrets (`min(16)`) instead of `min(32)`. `buildAccessTokenForUser` embeds the full `permissions` array in the JWT payload even though `authenticate` reloads permissions from PostgreSQL on every request.
+6. **`BUG-036` (LOW): Stale phase metadata in health endpoint**
+   - **Location:** `backend/src/services/healthService.js:20`
+   - **Detail:** `getSystemHealth()` still hardcodes `phase: 'Phase 1 - Foundation'`.
+7. **Additional Observations (Informational / Low):**
+   - `backend/src/services/dashboardService.js:25-29`: `canViewMeds` grants `medicationAlerts` if `perms.has('service_users:view') || actor?.role?.name === 'CARE_WORKER'` even if the role lacks `medications:view`/`medications:administer` (mitigated by `marScope`).
+   - `backend/src/services/dashboardService.js:69-71`: `openActionPlans` count is unscoped by `assignedIds` when `action_plans:view` is held.
+   - `ServiceUser`, `RecruitmentVacancy`, `RecruitmentApplicant`, `TrainingRecord`, `StaffDocument`, and `AuditFinding` updates do not yet use `expectedUpdatedAt` CAS; and for `ActionPlan`/`AuditRecord`/`ComplianceRecord`/`StaffProfile`, `expectedUpdatedAt` is optional (falling back to `existing.updatedAt` when omitted).
 
 ---
 
-## 3. Missing Implementations Summary
+## 4. Missing Implementations
 
-1. **`/api/reports`:** Not implemented (no routes, controllers, services, or models).
-2. **`/api/notifications`:** Not implemented (no routes, controllers, services, or models).
-3. **`/api/settings`:** Not implemented (no routes, controllers, services, or models).
-4. **File Uploads:** Not implemented (no `multer` or storage/download endpoints for `StaffDocument` or `PolicyDocument`).
-5. **`RiskAssessmentTemplate` API:** Model exists in `backend/prisma/schema.prisma:321`, and `templateId` is accepted in `createRiskAssessmentSchema`, but no endpoints exist to list or manage templates.
+Verified against `backend/src/routes/index.js:23-40` and `backend/src/routes/riskAssessmentRoutes.js:1-91`:
+
+1. **`/api/reports` (Missing Module):** No reporting or export endpoints (PDF/CSV for CQC inspection packs, MAR logs, compliance matrices, or audit summaries).
+2. **`/api/notifications` (Missing Module):** No notification or reminder endpoints for overdue care plan reviews, expiring staff documents, training renewals, or MAR escalations.
+3. **`/api/settings` (Missing Module):** No organization/system settings API (e.g., review reminder lead days, password/session policy configuration).
+4. **File Uploads / Binary Attachments (Missing Capability):** No `multipart/form-data` upload middleware or object-storage/file-serving endpoints (`StaffDocument` and `PolicyDocument` store metadata and optional `externalDocumentUrl` only).
+5. **`RiskAssessmentTemplate` Routes (Missing Routes):** `riskAssessmentService.js:262-270` validates `templateId` against `prisma.riskAssessmentTemplate`, but `riskAssessmentRoutes.js` exposes no `GET/POST/PATCH` endpoints to list or manage templates.
+
+---
+
+## 5. Module-by-Module CRUD & Cross-Module Classification
+
+| Module (`routes/index.js`) | Primary Entities | CRUD & Lifecycle Support | Cross-Module Integration | Status |
+| --- | --- | --- | --- | --- |
+| `health` (`/api/health`) | System status | `GET` health check (`SELECT 1`) | Prisma DB connectivity | **Operational** (stale `phase` string) |
+| `auth` (`/api/auth`) | `User`, `RefreshToken` | `POST` login, demo-login, refresh (atomic rotation), logout; `GET` me | Loads `Role` & `Permission`s; enforces `DEMO_READ_ONLY` | **Operational** (rate-limited; no token purge) |
+| `users` (`/api/users`) | `User` | `GET` list (unpaginated), `POST` create, `PATCH` update (last-admin guard, token revocation) | Links to `Role`, `StaffProfile` | **Operational** |
+| `roles` (`/api/roles`) | `Role`, `Permission`, `RolePermission` | `GET` roles & permissions (unpaginated), `POST` create, `PATCH` permissions (system-role guard) | Drives `requirePermissions` across all modules | **Operational** |
+| `dashboard` (`/api/dashboard`) | Aggregations | `GET /summary` (permission- & assignment-scoped) | Aggregates all 12 domain modules | **Operational** (MAR alert base-outcome caveat) |
+| `service-users` (`/api/service-users`) | `ServiceUser` | `GET` list (paginated), `GET /:id`, `POST`, `PATCH`, `PATCH /:id/status` | Scoped by `ServiceUserAssignment`; parent of care/MAR/notes/risk | **Operational** |
+| `assignments` (`/api/assignments`) | `ServiceUserAssignment` | `GET` list (unpaginated), `GET /workers`, `POST` assign, `PATCH /:id/deactivate` | Enforces `CARE_WORKER` PHI isolation across modules | **Operational** |
+| `care-plans` (`/api/care-plans`) | `CarePlan`, `CarePlanVersion`, `CarePlanReview` | `GET` list/detail, `POST`, `PATCH` (versioned + `expectedVersion`), `POST /:id/reviews` (`FOR UPDATE`), `PATCH /:id/status` | Linked to `ServiceUser`, `RiskAssessment`, `DailyCareNote` | **Operational** |
+| `risk-assessments` (`/api/risk-assessments`) | `RiskAssessment`, `RiskAssessmentVersion`, `RiskControlAction` | `GET` list/detail/owners, `POST`, `PATCH` (`expectedVersion`), `POST/PATCH` control actions, `PATCH /:id/status` | Linked to `ServiceUser`, `CarePlan`, `RiskAssessmentTemplate` (no template routes) | **Operational** |
+| `daily-care-notes` (`/api/daily-care-notes`) | `DailyCareNote`, `DailyCareNoteAmendment` | `GET` list/detail, `POST` (immutable), `POST /:id/amendments` | Linked to `ServiceUser`, `CarePlan` | **Operational** |
+| `medications` (`/api/medications`) | `MedicationRecord`, `MedicationAdministration`, `MedicationAdministrationCorrection` | `GET` meds/MAR, `POST` med, `PATCH /:id/status`, `POST /:id/administrations` (`$transaction`), `POST /administrations/:adminId/corrections` | Linked to `ServiceUser`; dashboard MAR alerts | **Operational** |
+| `staff` (`/api/staff`) | `StaffProfile`, `StaffDocument` | `GET` list/detail/users, `POST`, `PATCH` (`expectedUpdatedAt` CAS), `POST/PATCH` documents | Links `User` (`syncLinkedUserEmail`, policy ack migration) | **Operational** |
+| `recruitment` (`/api/recruitment`) | `RecruitmentVacancy`, `RecruitmentApplicant` | `GET` list/detail, `POST`, `PATCH`, `POST /:id/applicants`, `PATCH` stage, `POST` hire (`$transaction`) | Hiring creates `StaffProfile` & links `User` | **Operational** |
+| `training` (`/api/training`) | `TrainingCourse`, `TrainingRecord` | `GET` courses (unpaginated) & records (paginated), `POST/PATCH` courses & records | Linked to `StaffProfile`; dashboard upcoming/expired | **Operational** |
+| `policies` (`/api/policies`) | `PolicyDocument`, `PolicyVersion`, `PolicyAcknowledgement` | `GET` list/detail, `POST`, `PATCH` (`expectedVersion`), `PATCH /:id/status`, `POST /:id/acknowledgements` (`$transaction`) | Links `StaffProfile` & `User` | **Operational** |
+| `compliance` (`/api/compliance`) | `ComplianceRecord` | `GET` list/detail, `POST`, `PATCH` (`expectedUpdatedAt` CAS) | Scope-validated (`ORGANIZATION`/`STAFF`/`SERVICE_USER`); linked to `ActionPlan` | **Operational** |
+| `audits` (`/api/audits`) | `AuditRecord`, `AuditFinding` | `GET` list/detail, `POST`, `PATCH` (`expectedUpdatedAt` CAS), `POST/PATCH` findings | Linked to `ServiceUser` & `ActionPlan` | **Operational** (`BUG-017` `NULL` edge case) |
+| `action-plans` (`/api/action-plans`) | `ActionPlan` | `GET` list/detail, `POST`, `PATCH` (`expectedUpdatedAt` CAS) | Cross-linked to `ComplianceRecord`, `AuditFinding`, `ServiceUser` | **Operational** |

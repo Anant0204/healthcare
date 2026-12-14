@@ -104,6 +104,7 @@ export function StaffDetailPage() {
       await updateStaffProfile(id, {
         userId: selectedLinkUserId,
         ...(targetUser?.email ? { email: targetUser.email } : {}),
+        ...(staff?.updatedAt ? { expectedUpdatedAt: staff.updatedAt } : {}),
       });
       setSelectedLinkUserId('');
       setSuccessMsg('Login account linked and policy acknowledgements synchronized.');

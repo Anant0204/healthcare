@@ -1,67 +1,59 @@
-# Database Audit Report
+# Database Audit Report (Post-Phase 9 & Phase 10)
 
-**Workspace:** `c:\Users\ASUS\Desktop\healthcare`  
-**Audit Type:** Static Code & Schema Inspection (Read-Only; runtime DB not queried)  
-**Scope:** `backend/prisma/schema.prisma`, `backend/prisma/migrations/*`, `backend/prisma/seed.js`, `backend/prisma/backfillAssignments.js`, and Prisma service layer (`backend/src/services/*.js`)
-
----
-
-## 1. Schema Architecture & Referential Integrity Summary
-
-The PostgreSQL schema (managed via Prisma) defines 22 domain models across 6 phases:
-- **Auth & RBAC:** `Role`, `Permission`, `RolePermission`, `User`, `RefreshToken`
-- **Clinical:** `ServiceUser`, `CarePlan`, `CarePlanVersion`, `CarePlanReview`, `ServiceUserAssignment`, `RiskAssessmentTemplate`, `RiskAssessment`, `RiskAssessmentVersion`, `RiskControlAction`, `DailyCareNote`, `DailyCareNoteAmendment`, `MedicationRecord`, `MedicationAdministration`, `MedicationAdministrationCorrection`
-- **HR & Training:** `StaffProfile`, `StaffDocument`, `RecruitmentVacancy`, `RecruitmentApplicant`, `TrainingCourse`, `TrainingRecord`
-- **Governance:** `PolicyDocument`, `PolicyVersion`, `PolicyAcknowledgement`, `ComplianceRecord`, `AuditRecord`, `AuditFinding`, `ActionPlan`
-
-### Strengths Observed
-- **UUID Primary Keys:** All models use `@id @default(uuid())` (except `RolePermission` which uses composite `@@id([roleId, permissionId])`).
-- **Protective `onDelete: Restrict`:** Clinical, HR, audit, and governance records consistently use `onDelete: Restrict` on `ServiceUser`, `User` (creator/owner/clinician), `MedicationRecord`, `MedicationAdministration`, `PolicyDocument`, `PolicyVersion`, `AuditRecord`, and `AuditFinding` (`backend/prisma/schema.prisma:55,170,207,523,556,822,966`).
-- **Optimistic Locking on Versioned Entities:** `CarePlan` (`backend/src/services/carePlanService.js:423-441`), `RiskAssessment` (`backend/src/services/riskAssessmentService.js:349-365`), and `PolicyDocument` (`backend/src/services/policyService.js:184-203`) use `updateMany({ where: { id, currentVersion: data.expectedVersion } })` inside `$transaction` to prevent lost updates.
-- **Row-Level Locking (`FOR UPDATE` / `FOR SHARE`):** Used in `dailyCareNoteService.js:206` (`amendmentNumber`), `medicationService.js:380` (`correctionNumber`), `auditService.js:199` (`findingNumber`), and `actionPlanService.js:107-168` (cross-module `serviceUserId` consistency).
+**Scope:** Static inspection of `backend/prisma/schema.prisma`, `backend/prisma/migrations/*` (including `20261212105000_phase9_unique_constraints`), `backend/prisma/seed.js`, and database-accessing services in `backend/src/services/*.js`.  
+**Runtime Verification Status:** `npx prisma migrate status` was executed (read-only) and exited with `P1001: Can't reach database server at 127.0.0.1:5432`. Therefore, **live database state and applied migration status are NOT runtime-verified**; all findings below are from static code inspection unless noted.
 
 ---
 
-## 2. Database Findings
+## 1. Phase 9 & Phase 10 Improvements Verified in Code
 
-### DB-01 [HIGH] Missing Unique Constraint / Trigger on `policy_acknowledgements` Allows Duplicate Active Acknowledgements
-- **Location:** `backend/prisma/schema.prisma:839-858`, `backend/prisma/migrations/20261211125733_phase5_policies_compliance/migration.sql:101-108`, `backend/src/services/policyService.js:334-351`
-- **Root Cause:** `policyService.js:334-351` does not perform an application-level uniqueness check before `tx.policyAcknowledgement.create(...)`; instead, it relies on `rethrowIfConflict(err, ..., 'ALREADY_ACKNOWLEDGED')` (`backend/src/utils/staffLinking.js:76-82`) to catch a `P2002` or PostgreSQL `23505` error. However, neither `schema.prisma` nor `20261211125733_phase5_policies_compliance/migration.sql` defines a unique index or trigger on `(policyVersionId, staffId)` or `(policyVersionId, userId)` where `supersededAt IS NULL`—only non-unique `CREATE INDEX` statements exist (`migration.sql:101-107`).
-- **Impact:** The same user or staff member can acknowledge the same `PolicyVersion` multiple times, producing duplicate `PolicyAcknowledgement` rows and distorting compliance reporting.
-- **Recommended Fix:** Add a migration with partial unique indexes on `"policy_acknowledgements" ("policyVersionId", "staffId") WHERE "supersededAt" IS NULL AND "staffId" IS NOT NULL` and `("policyVersionId", "userId") WHERE "supersededAt" IS NULL AND "userId" IS NOT NULL`, plus an explicit pre-insert check inside the transaction.
+- **Partial Unique Indexes Migration Created:** `backend/prisma/migrations/20261212105000_phase9_unique_constraints/migration.sql:1-11` defines three PostgreSQL partial unique indexes:
+  - `policy_acknowledgements_version_staff_active_key` on `("policyVersionId", "staffId") WHERE "supersededAt" IS NULL AND "staffId" IS NOT NULL`
+  - `policy_acknowledgements_version_user_active_key` on `("policyVersionId", "userId") WHERE "supersededAt" IS NULL AND "userId" IS NOT NULL`
+  - `medication_administrations_record_scheduled_key` on `("medicationRecordId", "scheduledFor") WHERE "scheduledFor" IS NOT NULL`
+- **Conflict Error Mapping:** `backend/src/utils/staffLinking.js:105-111` (`rethrowIfConflict`) maps both Prisma `P2002` and PostgreSQL `23505` to HTTP `409`, used in `policyService.js:366`, `medicationService.js:402`, `userService.js:68`, `staffService.js:141,227`, `recruitmentService.js:99,164,263`, `complianceService.js:152`, `auditService.js:117`, and `actionPlanService.js:214`.
+- **Row-Level Locking & Optimistic Concurrency:**
+  - `FOR UPDATE` / `FOR SHARE` row locks are used in `medicationService.js:417`, `carePlanService.js:473`, `dailyCareNoteService.js:211`, `auditService.js:213`, and `actionPlanService.js:112,136,167`.
+  - Version-based CAS (`currentVersion: data.expectedVersion`) is used in `carePlanService.js:433`, `policyService.js:185`, and `riskAssessmentService.js:389`.
+  - `updatedAt`-based CAS is used in `staffService.js:191`, `complianceService.js:204`, `auditService.js:179`, and `actionPlanService.js:247`.
+- **Referential Integrity:** `onDelete: Restrict` is consistently applied across clinical, HR, compliance, and audit models in `backend/prisma/schema.prisma`, preventing accidental cascading deletion of regulated records.
 
-### DB-02 [HIGH] Missing Unique Constraint and Transaction on Scheduled MAR Slots (`MedicationAdministration`)
-- **Location:** `backend/prisma/schema.prisma:520-551`, `backend/src/services/medicationService.js:330-370`
-- **Root Cause:** `schema.prisma:548` defines a non-unique index `@@index([medicationRecordId, scheduledFor])`. In `medicationService.js:330-370`, `recordAdministration` performs a non-transactional `findFirst` check for `(medicationRecordId, scheduledFor)` followed by `prisma.medicationAdministration.create(...)`.
-- **Impact:** Under concurrent requests (e.g., double-submit or two clinicians administering the same scheduled dose simultaneously), both `findFirst` queries return `null` and both `create` calls succeed, creating duplicate MAR administration entries for a single scheduled slot.
-- **Recommended Fix:** Add a PostgreSQL partial unique index `CREATE UNIQUE INDEX ... ON "medication_administrations" ("medicationRecordId", "scheduledFor") WHERE "scheduledFor" IS NOT NULL`, and wrap `recordAdministration` in `prisma.$transaction` catching `P2002` -> `409 DUPLICATE_MAR_SLOT`.
+---
 
-### DB-03 [MEDIUM] Partial Unique Index on `service_user_assignments` Is Invisible in `schema.prisma`
-- **Location:** `backend/prisma/schema.prisma:277-295`, `backend/prisma/migrations/20261211113751_phase3_3_assignments/migration.sql:35-38`
-- **Root Cause:** The partial unique index `service_user_assignments_active_pair_unique` (`WHERE "isActive" = true`) was hand-authored in `migration.sql:36-38`, which Prisma `schema.prisma` does not represent.
-- **Impact:** Any environment initialized with `prisma db push` instead of `prisma migrate deploy` will silently lack the uniqueness constraint on active worker assignments, allowing duplicate active assignments.
-- **Recommended Fix:** Document the custom migration dependency prominently and enforce `prisma migrate deploy` in CI/CD; consider a PostgreSQL `EXCLUDE` or trigger or periodic verification check.
+## 2. Remaining & New Database Findings
 
-### DB-04 [MEDIUM] Concurrent Refresh Token Rotation Race Condition
-- **Location:** `backend/src/services/authService.js:255-273`, `backend/prisma/schema.prisma:123-140`
-- **Root Cause:** `refreshUserSession` reads `existingRecord` (`revokedAt === null`) and then runs `prisma.$transaction([prisma.refreshToken.update({ where: { id: existingRecord.id } ... }), prisma.refreshToken.create(...)])` without filtering `revokedAt: null` in the `update` `where` clause or acquiring a `FOR UPDATE` row lock.
-- **Impact:** Two concurrent `/api/auth/refresh` requests with the same valid token can both pass the `revokedAt !== null` check, both update `existingRecord`, and both mint new active refresh tokens in the same `familyId` instead of triggering reuse detection.
-- **Recommended Fix:** Use `SELECT id FROM "refresh_tokens" WHERE id = ${existingRecord.id} FOR UPDATE` inside an interactive `$transaction`, or use `updateMany({ where: { id: existingRecord.id, revokedAt: null }, ... })` and abort with `401 REFRESH_TOKEN_REUSED` if `count === 0`.
+### [DB-01] Unapplied / Unverified Phase 9 Migration on Live Database (HIGH)
+- **Location:** `backend/prisma/migrations/20261212105000_phase9_unique_constraints/migration.sql:1-11`
+- **Observation:** The Phase 9 partial unique index migration exists on disk, but `npx prisma migrate status` failed with `P1001` (PostgreSQL unreachable at `127.0.0.1:5432`).
+- **Impact:** If `20261212105000_phase9_unique_constraints` has not been applied to the target PostgreSQL instance, concurrent requests to `acknowledgePolicy` (`policyService.js:334-363`) or `recordAdministration` (`medicationService.js:359-397`) will not be blocked at the database layer and can insert duplicate active policy acknowledgements or duplicate scheduled MAR entries.
+- **Recommendation:** Run `npx prisma migrate status` and `npx prisma migrate deploy` against the live database before production/staging traffic.
 
-### DB-05 [MEDIUM] Missing Optimistic Locking on `ActionPlan`, `AuditRecord`, `AuditFinding`, `ComplianceRecord`, `StaffProfile`, and `RecruitmentApplicant`
-- **Location:** `backend/src/services/actionPlanService.js:218-259`, `backend/src/services/auditService.js:121-193,227-250`, `backend/src/services/complianceService.js:156-224`, `backend/src/services/staffService.js:151-220`, `backend/src/services/recruitmentService.js:168-189,191-267`
-- **Root Cause:** Unlike `CarePlan`, `RiskAssessment`, and `PolicyDocument`, these models have no `version` / `expectedVersion` concurrency guard on `PATCH` updates. Additionally, `carePlanService.js:460-510` (`addCarePlanReview`) reads `existing.currentVersion` outside `$transaction` before creating `CarePlanReview` and updating `CarePlan`.
-- **Impact:** Concurrent edits to the same record silently overwrite each other (lost updates). In `addCarePlanReview`, a concurrent `updateCarePlan` can increment `currentVersion` while `CarePlanReview.resultingVersion` records the stale pre-transaction version.
-- **Recommended Fix:** Add `version` integer columns (or `updatedAt` CAS checks) to mutable governance/HR records, and move the `existing` read inside `$transaction` with `FOR UPDATE` in `addCarePlanReview`.
+### [DB-02] `schema.prisma` vs. Raw SQL Partial Unique Index Drift Risk (MEDIUM)
+- **Location:** `backend/prisma/schema.prisma:520-551` (`MedicationAdministration`), `backend/prisma/schema.prisma:839-858` (`PolicyAcknowledgement`), `backend/prisma/migrations/20261212105000_phase9_unique_constraints/migration.sql:1-11`
+- **Observation:** The three partial unique indexes from Phase 9 exist only in raw SQL migration `20261212105000_phase9_unique_constraints` and are not represented in `schema.prisma` (Prisma's schema DSL does not natively model `WHERE`-filtered partial unique indexes).
+- **Impact:** Running `prisma db push` or `prisma migrate dev` in the future can detect schema drift and attempt to drop those custom partial unique indexes.
+- **Recommendation:** Document that all schema changes must go through `prisma migrate dev --create-only` + manual review, and never run `prisma db push` against staging/production.
 
-### DB-06 [MEDIUM] Unbounded Growth of `refresh_tokens` Table
-- **Location:** `backend/prisma/schema.prisma:123-140`, `backend/src/services/authService.js:55-65,255-273,298-303`
-- **Root Cause:** Expired and revoked `RefreshToken` rows are never deleted; `logoutUser` and `refreshUserSession` only set `revokedAt`. Although `@@index([expiresAt])` exists (`schema.prisma:138`), no scheduled cleanup or opportunistic pruning exists.
-- **Impact:** Over time, `refresh_tokens` grows indefinitely, degrading index performance and increasing backup size.
-- **Recommended Fix:** Implement a periodic cleanup job (or prune expired/revoked tokens older than retention window) using the existing `expiresAt` index.
+### [DB-03] Unbounded Growth of `RefreshToken` Table (MEDIUM)
+- **Location:** `backend/prisma/schema.prisma:123-140` (`RefreshToken`), `backend/src/services/authService.js:48-93, 257-289, 306-323`
+- **Observation:** `authService.js` creates a new `RefreshToken` row on every login and every token refresh rotation (`revokedAt` is set on the old row, `replacedByTokenHash` is recorded), and revokes tokens on logout or user deactivation/role change (`userService.js:139-142`), but **never deletes** expired or revoked `RefreshToken` rows.
+- **Impact:** Over time, `refresh_tokens` will grow without bound, increasing table/index size (`tokenHash`, `userId`, `familyId`, `expiresAt`) and slowing queries.
+- **Recommendation:** Add a periodic cleanup job or opportunistic `deleteMany` for rows where `expiresAt < now()` (or `revokedAt < now() - retentionWindow`).
 
-### DB-07 [LOW] Missing Foreign-Key / Query Indexes on High-Traffic Columns
-- **Location:** `backend/prisma/schema.prisma:184-187,321-335,640-642,958-960`
-- **Root Cause:** Several foreign keys and filter columns lack indexes: `AuditRecord.serviceUserId` (`schema.prisma:946-960`), `CarePlan.createdById` (`schema.prisma:221-237`), `StaffDocument` status/expiry queries are indexed, but `RecruitmentApplicant.hiredStaffId` has `@unique` while `ComplianceRecord` lacks an index on `dueDate` alone (only composite `[scope, status, dueDate]` at `schema.prisma:885`).
-- **Impact:** Slower lookups as table sizes grow, particularly for service-user-scoped audit queries and dashboard due-date aggregations.
-- **Recommended Fix:** Add `@@index([serviceUserId])` on `AuditRecord` and `@@index([dueDate])` on `ComplianceRecord`.
+### [DB-04] Missing Standalone Index on `ComplianceRecord.dueDate` (LOW)
+- **Location:** `backend/prisma/schema.prisma:885-889`, `backend/src/services/complianceService.js:73`
+- **Observation:** `ComplianceRecord` has `@@index([scope, status, dueDate])`, `@@index([ownerUserId])`, `@@index([staffId])`, and `@@index([serviceUserId])`, but no standalone `@@index([dueDate])` or `@@index([status, dueDate])`. `listComplianceRecords` (`complianceService.js:73`) orders by `[{ dueDate: 'asc' }, { updatedAt: 'desc' }]` even when `scope` and `status` are omitted.
+- **Impact:** Unfiltered list queries must sort all rows rather than using a leading `dueDate` index.
+- **Recommendation:** Add `@@index([dueDate])` (and/or `@@index([status, dueDate])`) to `ComplianceRecord`.
+
+### [DB-05] Missing Foreign-Key Indexes on `AuditRecord.serviceUserId` and `ActionPlan.serviceUserId` (LOW)
+- **Location:** `backend/prisma/schema.prisma:946-960` (`AuditRecord`), `backend/prisma/schema.prisma:1003-1017` (`ActionPlan`), `backend/src/services/auditService.js:17`, `backend/src/services/actionPlanService.js:19`
+- **Observation:** Both `AuditRecord` and `ActionPlan` define optional `serviceUserId` foreign keys and support filtering by `serviceUserId` in `listAudits` and `listActionPlans`, but neither model has `@@index([serviceUserId])`.
+- **Impact:** Filtering audits or action plans by `serviceUserId` (or checking FK references on `service_users`) results in sequential scans as tables grow.
+- **Recommendation:** Add `@@index([serviceUserId])` to both `AuditRecord` and `ActionPlan`.
+
+### [DB-06] Missing `rethrowIfConflict` Wrapper in `carePlanService.createCarePlan` (LOW)
+- **Location:** `backend/src/services/carePlanService.js:298-360`
+- **Observation:** `createCarePlan` checks `planReference` uniqueness with `findUnique` (line 298) before `prisma.$transaction` (line 325), without wrapping the transaction in `rethrowIfConflict`.
+- **Impact:** Under a concurrent duplicate `planReference` race, Prisma throws `P2002`, which `errorHandler.js:28-31` converts to a generic `UNIQUE_CONSTRAINT_VIOLATION` instead of `DUPLICATE_PLAN_REFERENCE`.
+- **Recommendation:** Wrap the transaction in `try/catch` with `rethrowIfConflict`.

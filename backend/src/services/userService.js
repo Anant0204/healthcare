@@ -95,6 +95,35 @@ export async function updateUser(id, data, actorId, prisma) {
   const shouldRevokeTokens = data.isActive === false || data.roleId !== undefined;
 
   const updated = await prisma.$transaction(async (tx) => {
+    const existingUser = await tx.user.findUnique({
+      where: { id },
+      select: { id: true, isActive: true, roleId: true, role: { select: { name: true } } },
+    });
+    if (!existingUser) {
+      throw new AppError('User account not found.', 404, 'RECORD_NOT_FOUND');
+    }
+
+    const isDeactivatingAdmin =
+      existingUser.role?.name === 'ADMIN' && existingUser.isActive && data.isActive === false;
+    const isDemotingActiveAdmin =
+      existingUser.role?.name === 'ADMIN' &&
+      existingUser.isActive &&
+      data.roleId !== undefined &&
+      data.roleId !== existingUser.roleId;
+
+    if (isDeactivatingAdmin || isDemotingActiveAdmin) {
+      const activeAdminCount = await tx.user.count({
+        where: { isActive: true, role: { name: 'ADMIN' } },
+      });
+      if (activeAdminCount <= 1) {
+        throw new AppError(
+          'Cannot deactivate or change the role of the last active ADMIN user.',
+          400,
+          'LAST_ADMIN_PROTECTED'
+        );
+      }
+    }
+
     const user = await tx.user.update({
       where: { id },
       data: {

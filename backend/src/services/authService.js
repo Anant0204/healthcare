@@ -253,15 +253,28 @@ export async function refreshUserSession({ rawRefreshToken, userAgent, ipAddress
   const refreshDurationMs = parseDurationToMs(env.JWT_REFRESH_EXPIRES_IN);
   const newExpiresAt = new Date(Date.now() + refreshDurationMs);
 
-  await prisma.$transaction([
-    prisma.refreshToken.update({
-      where: { id: existingRecord.id },
+  const now = new Date();
+  const rotationResult = await prisma.$transaction(async (tx) => {
+    const rotated = await tx.refreshToken.updateMany({
+      where: {
+        id: existingRecord.id,
+        revokedAt: null,
+      },
       data: {
-        revokedAt: new Date(),
+        revokedAt: now,
         replacedByTokenHash: newHash,
       },
-    }),
-    prisma.refreshToken.create({
+    });
+
+    if (rotated.count === 0) {
+      await tx.refreshToken.updateMany({
+        where: { familyId: existingRecord.familyId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      return { reused: true };
+    }
+
+    await tx.refreshToken.create({
       data: {
         tokenHash: newHash,
         familyId: existingRecord.familyId,
@@ -270,8 +283,14 @@ export async function refreshUserSession({ rawRefreshToken, userAgent, ipAddress
         userAgent: userAgent ? String(userAgent).slice(0, 255) : null,
         ipAddress: ipAddress ? String(ipAddress).slice(0, 64) : null,
       },
-    }),
-  ]);
+    });
+
+    return { reused: false };
+  });
+
+  if (rotationResult.reused) {
+    throw new AppError('Refresh token reuse detected. Session revoked.', 401, 'REFRESH_TOKEN_REUSED');
+  }
 
   const permissions = existingRecord.user.role.permissions.map((rp) => rp.permission.key);
   const accessToken = buildAccessTokenForUser(existingRecord.user, permissions);

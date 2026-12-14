@@ -74,20 +74,25 @@ export async function listDailyCareNotes(
     activityRange.lte = end;
   }
 
+  const andConditions = [];
+  if (concernsOnly) {
+    andConditions.push({ OR: [{ hasConcern: true }, { escalationRequired: true }] });
+  }
+  if (search) {
+    andConditions.push({
+      OR: [
+        { noteText: { contains: search, mode: 'insensitive' } },
+        { category: { contains: search, mode: 'insensitive' } },
+      ],
+    });
+  }
+
   const where = {
     ...(assignedIds !== null ? { serviceUserId: { in: assignedIds } } : {}),
     ...(serviceUserId ? { serviceUserId } : {}),
     ...(category ? { category: { contains: category, mode: 'insensitive' } } : {}),
     ...(Object.keys(activityRange).length > 0 ? { activityAt: activityRange } : {}),
-    ...(concernsOnly ? { OR: [{ hasConcern: true }, { escalationRequired: true }] } : {}),
-    ...(search
-      ? {
-          OR: [
-            { noteText: { contains: search, mode: 'insensitive' } },
-            { category: { contains: search, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
+    ...(andConditions.length > 0 ? { AND: andConditions } : {}),
   };
 
   const skip = (page - 1) * limit;

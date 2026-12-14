@@ -1,76 +1,57 @@
-# Security Audit Report
+# Security Audit Report (Post-Phase 9 & Phase 10)
 
-**Workspace:** `c:\Users\ASUS\Desktop\healthcare`  
-**Audit Type:** Static Code & Architecture Inspection (Read-Only; `.env` secrets not read or exposed)  
-**Scope:** `backend/src/app.js`, `backend/src/config/env.js`, `backend/src/middleware/*`, `backend/src/routes/*`, `backend/src/services/*`, `backend/src/validators/*`, `backend/src/utils/*`, `backend/package.json`
-
----
-
-## 1. Security Posture Summary
-
-### Strengths Observed
-- **Password Hashing:** `bcryptjs` with cost factor `12` (`backend/src/services/userService.js:51`, `backend/prisma/seed.js:205,265`) and 12-character complexity regex (`backend/src/validators/userValidators.js:3`).
-- **Live DB Permission Loading:** `authenticate` (`backend/src/middleware/auth.js:36-90`) re-fetches `user.isActive` and `role.permissions` from PostgreSQL on every request, preventing stale-JWT privilege retention after deactivation or role changes.
-- **Refresh Token Handling:** Refresh tokens are stored as SHA-256 hashes (`backend/src/utils/jwt.js:54-56`), delivered in `HttpOnly`, `SameSite=Strict` (prod), `Secure` (prod) cookies scoped to `/api/auth` (`backend/src/utils/cookies.js:5-14`), with token-family reuse detection (`backend/src/services/authService.js:227-233`).
-- **Demo Read-Only Guard:** `rejectDemoWrites` (`backend/src/middleware/auth.js:124-135`) is applied to all domain routers (`backend/src/routes/*.js`), blocking non-GET/HEAD/OPTIONS requests from demo accounts.
-- **Clinical Worker Isolation:** `assignmentAccess.js` (`getAssignedServiceUserFilter`, `assertAssignedServiceUserAccess`) isolates `CARE_WORKER` access on `DailyCareNote`, `MedicationRecord`, `MedicationAdministration`, `RiskAssessment`, and `CarePlan`.
-- **SQL Injection Resistance:** Prisma parameterized queries and tagged template `$queryRaw` / `$executeRaw` are used throughout; no string-interpolated raw SQL was found.
+**Scope:** Static inspection of `backend/src/app.js`, `backend/src/config/env.js`, `backend/src/middleware/auth.js`, `backend/src/middleware/errorHandler.js`, `backend/src/utils/jwt.js`, `backend/src/utils/cookies.js`, `backend/src/utils/demoAccounts.js`, `backend/src/routes/*.js`, `backend/src/services/*.js`, and `backend/prisma/seed.js`.  
+**Note:** `.env` files were NOT read and no secrets were exposed.
 
 ---
 
-## 2. Security Findings
+## 1. Security Controls Verified in Code
 
-### SEC-01 [CRITICAL] No Rate Limiting on Authentication or API Endpoints
-- **Location:** `backend/src/app.js:10-39`, `backend/src/routes/authRoutes.js:9-13`, `backend/package.json:16-27`
-- **Root Cause:** Neither `express-rate-limit` nor any other rate-limiting middleware is installed or configured anywhere in the backend.
-- **Impact:** `/api/auth/login`, `/api/auth/demo-login`, and `/api/auth/refresh` are completely exposed to unlimited brute-force password guessing, credential stuffing, and token-flooding DoS attacks.
-- **Recommended Fix:** Add strict rate limiting (e.g., `express-rate-limit` with IP + email key) on `/api/auth/login` (e.g., 10 attempts / 15 min), `/api/auth/refresh`, and a general `/api/*` rate limiter. Configure `app.set('trust proxy', 1)` in `app.js` when deployed behind a reverse proxy so `req.ip` reflects the real client IP.
+- **HTTP Hardening & Rate Limiting:** `backend/src/app.js:13-39` configures `trust proxy`, `helmet()`, `cors` with `credentials: true`, `1mb` JSON/urlencoded body limits, and global `/api` rate limiting (`300` req / 15 min). `backend/src/routes/authRoutes.js:10-42` applies stricter rate limits on `/login` & `/demo-login` (`10` / 15 min) and `/refresh` (`30` / 15 min).
+- **Cookie Security:** `backend/src/utils/cookies.js:5-14` sets `httpOnly: true`, `secure: isProd`, `sameSite: isProd ? 'strict' : 'lax'`, `path: '/api/auth'` on `br_refresh_token`.
+- **JWT Verification & Rotation:** `backend/src/utils/jwt.js:20-52` enforces `issuer` and `audience` on both access and refresh tokens, and `backend/src/services/authService.js:228-293` implements refresh token rotation with atomic `revokedAt: null` CAS and family-wide reuse revocation.
+- **Live DB Auth & Permission Checks:** `backend/src/middleware/auth.js:37-93` loads `user.isActive` and `role.permissions` from PostgreSQL on every authenticated request, so deactivated users and revoked permissions take effect immediately.
+- **Demo Read-Only Enforcement:** `rejectDemoWrites` (`backend/src/middleware/auth.js:127-138`) is mounted on all 15 authenticated module routers (`backend/src/routes/*.js`).
+- **Last-Admin & System-Role Protections:** `backend/src/services/userService.js:77-125` blocks self-deactivation, self-role-change, and deactivating/demoting the last active `ADMIN`. `backend/src/services/roleService.js:107-116` prevents removing `roles:manage` or `users:manage` from system roles.
+- **Error Handling:** `backend/src/middleware/errorHandler.js:54-64` omits stack traces outside `development`.
 
-### SEC-02 [HIGH] Management Dashboard Exposes Cross-Patient PHI and Staff PII to `CARE_WORKER` Role
-- **Location:** `backend/src/routes/dashboardRoutes.js:7-9`, `backend/src/services/dashboardService.js:7-216`, `backend/prisma/seed.js:134`
-- **Root Cause:** `dashboardRoutes.js:7` only requires `dashboard:view`, which is granted to `CARE_WORKER` in `seed.js:134`. `dashboardService.js:7-216` executes unscoped global queries and returns:
-  - `medicationAlerts` (`dashboardService.js:89-98`): names and `referenceCode` of **all** service users with refused/omitted/escalated medications—even those not assigned to the `CARE_WORKER` and despite `CARE_WORKER` lacking `service_users:view` and `medication_records:view`.
-  - `upcomingTraining` & `expiringDocuments` (`dashboardService.js:46-74`): names, employee codes, and document expiry details of **all** staff members (despite `CARE_WORKER` lacking `hr:view` / `staff_records:view`).
-  - `recentActivities` (`dashboardService.js:75-86`): names, roles, and `lastLoginAt` of all users.
-- **Impact:** Horizontal & vertical privilege escalation / PHI & PII exposure (HIPAA / UK GDPR / CQC breach). Any `CARE_WORKER` can read medication alert PHI for unassigned service users and HR compliance PII for all staff.
-- **Recommended Fix:** Scope `getDashboardSummary` by `actor` permissions and `getAssignedServiceUserFilter(actor, prisma)`: omit HR/staff/audit/user-activity widgets unless the user holds the corresponding module `*:view` permission, and filter `medicationAlerts` to assigned service users (or omit if lacking `medication_records:view`).
+---
 
-### SEC-03 [HIGH] Missing Self-Lockout & System-Admin Protection in `userService` and `roleService`
-- **Location:** `backend/src/services/userService.js:72-120`, `backend/src/services/roleService.js:91-158`
-- **Root Cause:**
-  1. `userService.js:77-83` blocks deactivating or changing the role of *oneself*, but does not check whether the target user is the **last active `ADMIN`** in the system.
-  2. `roleService.js:91-158` allows `updateRolePermissions` on `isSystem: true` roles (`ADMIN`) without protecting core administrative permissions (`users:manage`, `roles:manage`).
-- **Impact:** An administrator (or compromised admin session) can strip `roles:manage` / `users:manage` from the `ADMIN` role or deactivate the last remaining `ADMIN` (via another admin), permanently locking out platform administration.
-- **Recommended Fix:** Prevent removing `users:manage` or `roles:manage` from `isSystem: true` (`ADMIN`) roles, and block deactivating or demoting the last active `ADMIN` user.
+## 2. Remaining & New Security Findings
 
-### SEC-04 [MEDIUM] Missing `trust proxy` Configuration in Express App
-- **Location:** `backend/src/app.js:10-25`, `backend/src/controllers/authController.js:13,39,68`
-- **Root Cause:** `app.set('trust proxy', ...)` is not configured in `app.js`.
-- **Impact:** Behind a reverse proxy (Nginx, ALB, Render, Cloudflare), `req.ip` logs the proxy's internal IP in `RefreshToken.ipAddress` instead of the client IP, degrading forensic auditability and rendering IP-based rate limiting ineffective once added.
-- **Recommended Fix:** Add configurable `TRUST_PROXY` env var and `app.set('trust proxy', env.TRUST_PROXY)` in `app.js`.
+### [SEC-01] Dashboard `canViewMeds` Permission-Key Mismatch & `CARE_WORKER` Bypass (MEDIUM)
+- **Location:** `backend/src/services/dashboardService.js:25-29` vs. `backend/prisma/seed.js:42-45, 130-141`
+- **Root Cause:** `dashboardService.js:25-29` computes `canViewMeds` using:
+  ```js
+  perms.has('medications:view') ||
+  perms.has('medications:administer') ||
+  perms.has('service_users:view') ||
+  actor?.role?.name === 'CARE_WORKER'
+  ```
+  However, `PERMISSIONS_CATALOG` in `seed.js:42-45` defines `medication_records:view` and `medication_records:administer` (NOT `medications:*`). Furthermore, `CARE_WORKER` (`seed.js:133-140`) intentionally does **not** have `medication_records:view` or `service_users:view`.
+- **Impact:**
+  1. **Privilege Leak:** `CARE_WORKER` receives `medicationAlertRows` (including `escalationRequired`, `REFUSED`, `OMITTED` MAR events for assigned service users) on `/api/dashboard` despite lacking `medication_records:view`.
+  2. **Broken RBAC for Custom Roles:** A custom role granted `medication_records:view` (without `service_users:view`) is denied `canViewMeds` on the dashboard because the code checks the non-existent `medications:view` key.
+- **Remediation:** Replace `medications:view` / `medications:administer` with `medication_records:view` / `medication_records:administer` and remove the hardcoded `actor?.role?.name === 'CARE_WORKER'` fallback.
 
-### SEC-05 [MEDIUM] Weak Minimum JWT Secret Length & Unnecessary Permission Claims in Access Token
-- **Location:** `backend/src/config/env.js:11-12`, `backend/src/services/authService.js:39-45`
-- **Root Cause:**
-  1. `env.js:11-12` enforces `.min(16)` (128-bit) on `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` instead of `.min(32)` (256-bit) recommended for HS256.
-  2. `authService.js:39-45` embeds the full `permissions` array in the signed JWT payload, even though `authenticate` (`backend/src/middleware/auth.js:73`) ignores `decoded.permissions` and loads permissions from the database.
-- **Impact:** Shorter-than-recommended HMAC secrets reduce brute-force margin; embedding 40+ permission keys bloats every `Authorization` header and exposes internal RBAC key structure in base64-decodable client tokens.
-- **Recommended Fix:** Increase `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` minimum length to 32 characters in `env.js`, and remove `permissions` from `buildAccessTokenForUser` in `authService.js`.
+### [SEC-02] Minimum 16-Character JWT Secret Length in `env.js` (MEDIUM)
+- **Location:** `backend/src/config/env.js:11-12`
+- **Root Cause:** `JWT_ACCESS_SECRET` and `JWT_REFRESH_SECRET` only require `.min(16)` characters.
+- **Impact:** For HS256 JWT signing (default in `jsonwebtoken`), 16 characters (128 bits max, often less if ASCII) is below the recommended 256-bit (32+ byte) secret strength, weakening resistance to offline brute-force if a token is captured.
+- **Remediation:** Increase `.min(16)` to `.min(32)` (and document high-entropy secret generation for production).
 
-### SEC-06 [MEDIUM] Linking Inactive Users or Changing Linked User Email Without Session Revocation
-- **Location:** `backend/src/services/staffService.js:101-119,172-190`, `backend/src/services/recruitmentService.js:212-226`
-- **Root Cause:** Neither `createStaffProfile` nor `hireApplicant` checks `user.isActive` when linking a `userId` to a `StaffProfile`, and when `staffService` or `recruitmentService` updates `user.email`, active `RefreshToken` rows for that user are not revoked.
-- **Impact:** An inactive user can be linked to an active staff profile, and a user whose login email was changed retains valid refresh tokens under the old session.
-- **Recommended Fix:** Enforce `user.isActive === true` when linking, and revoke active `RefreshToken`s whenever `user.email` is updated.
+### [SEC-03] Redundant `permissions` Claim Embedded in Access JWT Payload (LOW)
+- **Location:** `backend/src/services/authService.js:40-46`, `backend/src/middleware/auth.js:37-93`
+- **Root Cause:** `buildAccessTokenForUser` (`authService.js:40-46`) embeds the full `permissions` array inside the signed JWT access token, even though `authenticate` (`auth.js:37-74`) ignores `decoded.permissions` and fetches fresh permissions from PostgreSQL on every request.
+- **Impact:** Unnecessarily bloats `Authorization: Bearer` header size on every API call and exposes the user's complete RBAC permission list in the base64-encoded JWT payload to any client-side script or intermediary inspecting the token.
+- **Remediation:** Remove `permissions` from `buildAccessTokenForUser` (keep only `sub` and optionally `role`).
 
-### SEC-07 [MEDIUM] `carePlanOwners` and `riskOwners` Endpoints Expose All Active Staff Names/Roles Without `users:manage`
-- **Location:** `backend/src/routes/carePlanRoutes.js:26-36`, `backend/src/services/carePlanService.js:146-161`, `backend/src/routes/riskAssessmentRoutes.js:29-39`
-- **Root Cause:** `GET /api/care-plans/owners` and `GET /api/risk-assessments/owners` return all active users (`id`, `firstName`, `lastName`, `role.name`) to any user with `care_plans:create`/`edit` or `risk_assessments:create`/`edit`.
-- **Impact:** Minor user directory enumeration for clinical roles (no emails or secrets are exposed, only names and role names).
-- **Recommended Fix:** Acceptable for owner-picker UX if intentional, or restrict to eligible clinical roles (`NURSE`, `CARE_MANAGER`, `ADMIN`).
+### [SEC-04] `RefreshToken` Table Unbounded Growth / Lack of Token Pruning (LOW)
+- **Location:** `backend/src/services/authService.js:48-93, 257-289, 306-323`
+- **Root Cause:** Revoked and expired refresh tokens are never deleted from `refresh_tokens`.
+- **Impact:** Long-term storage growth and potential degradation of auth query latency.
+- **Remediation:** Periodically purge expired/revoked `RefreshToken` rows.
 
-### SEC-08 [LOW] File Upload & External Document URL Risks
-- **Location:** `backend/src/validators/policyValidators.js:31-43,70,83`, `backend/package.json:16-27`
-- **Root Cause:** No binary file upload capability exists in the backend (`multer` is not present). `PolicyVersion.externalDocumentUrl` is validated as `http://` or `https://` (`policyValidators.js:31-43`), which prevents `javascript:` / `data:` XSS schemes, though the server does not fetch or proxy the URL (no SSRF).
-- **Impact:** No current file-upload vulnerability; however, if file uploads are introduced later, MIME-type allowlisting, size limits, virus scanning, and non-public storage will be required.
-- **Recommended Fix:** Ensure `rel="noopener noreferrer"` on frontend links to `externalDocumentUrl`, and implement strict upload controls when binary upload is added.
+### [SEC-05] `NODE_ENV=production` Guard Not Enforced for `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` in Non-Production Tests (INFO)
+- **Location:** `backend/src/config/env.js:38-47`, `backend/src/utils/jwt.js:6-18`
+- **Observation:** `env.js` enforces secret presence and distinctness when `NODE_ENV === 'production'`, while `jwt.js` throws `500 SERVER_CONFIG_ERROR` if secrets are missing at runtime in non-production environments. This is safe, though startup validation in `development` would fail faster.

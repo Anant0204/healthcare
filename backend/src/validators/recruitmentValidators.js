@@ -1,33 +1,13 @@
 import { z } from 'zod';
+import {
+  dateOnlySchema,
+  optionalNullableDate,
+  optionalNullableString,
+  hasAnyMutableField,
+} from './common.js';
 
 const VACANCY_CODE_REGEX = /^[A-Z0-9-]{3,32}$/;
 const EMPLOYEE_CODE_REGEX = /^[A-Z0-9-]{3,32}$/;
-
-const dateOnlySchema = (label) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be in YYYY-MM-DD format.`)
-    .refine((val) => {
-      const parsed = new Date(`${val}T00:00:00.000Z`);
-      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
-    }, `${label} must be a valid calendar date.`)
-    .transform((val) => new Date(`${val}T00:00:00.000Z`));
-
-const optionalNullableDate = (label) =>
-  z
-    .union([dateOnlySchema(label), z.literal(''), z.null()])
-    .optional()
-    .transform((v) => (v === '' || v === undefined ? undefined : v));
-
-const optionalNullableString = (maxLen) =>
-  z
-    .string()
-    .trim()
-    .max(maxLen)
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === undefined ? null : v));
 
 export const vacancyIdParamSchema = z.object({
   id: z.string().uuid('Invalid vacancy ID.'),
@@ -58,14 +38,18 @@ export const createVacancySchema = z.object({
   hiringManagerId: z.string().uuid('Valid hiring manager is required.'),
 });
 
-export const updateVacancySchema = z.object({
-  title: z.string().trim().min(2).max(150).optional(),
-  department: optionalNullableString(100),
-  description: z.string().trim().min(5).max(4000).optional(),
-  status: z.enum(['DRAFT', 'OPEN', 'ON_HOLD', 'CLOSED']).optional(),
-  closingDate: optionalNullableDate('Closing date'),
-  hiringManagerId: z.string().uuid('Valid hiring manager is required.').optional(),
-});
+export const updateVacancySchema = z
+  .object({
+    title: z.string().trim().min(2).max(150).optional(),
+    department: optionalNullableString(100),
+    description: z.string().trim().min(5).max(4000).optional(),
+    status: z.enum(['DRAFT', 'OPEN', 'ON_HOLD', 'CLOSED']).optional(),
+    closingDate: optionalNullableDate('Closing date'),
+    hiringManagerId: z.string().uuid('Valid hiring manager is required.').optional(),
+  })
+  .refine((d) => hasAnyMutableField(d), {
+    message: 'At least one field must be provided for update.',
+  });
 
 export const createApplicantSchema = z.object({
   firstName: z.string().trim().min(1, 'First name is required.').max(80),
@@ -92,6 +76,7 @@ export const hireApplicantSchema = z.object({
   startDate: dateOnlySchema('Start date'),
   userId: z.string().uuid('Invalid user ID.').optional().nullable().transform((v) => v || null),
   email: z.string().trim().toLowerCase().email('Please enter a valid email address.').max(150).optional(),
+  confirmUserEmailSync: z.boolean().optional().default(false),
   notes: optionalNullableString(2000),
 });
 

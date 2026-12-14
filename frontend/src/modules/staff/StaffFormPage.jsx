@@ -46,6 +46,7 @@ export function StaffFormPage() {
 
   const [linkableUsers, setLinkableUsers] = useState([]);
   const [currentlyLinkedUser, setCurrentlyLinkedUser] = useState(null);
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -66,6 +67,7 @@ export function StaffFormPage() {
 
         if (existingStaff) {
           setCurrentlyLinkedUser(existingStaff.user || null);
+          setExpectedUpdatedAt(existingStaff.updatedAt || null);
           setForm({
             employeeCode: existingStaff.employeeCode || '',
             userId: existingStaff.userId || '',
@@ -158,7 +160,10 @@ export function StaffFormPage() {
 
       let saved;
       if (isEdit) {
-        saved = await updateStaffProfile(id, basePayload);
+        saved = await updateStaffProfile(id, {
+          ...basePayload,
+          ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
+        });
       } else {
         saved = await createStaffProfile({
           employeeCode: form.employeeCode.trim().toUpperCase(),

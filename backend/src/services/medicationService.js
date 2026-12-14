@@ -3,6 +3,7 @@ import {
   assertAssignedServiceUserAccess,
   getAssignedServiceUserFilter,
 } from '../utils/assignmentAccess.js';
+import { rethrowIfConflict } from '../utils/staffLinking.js';
 
 const USER_NAME_SELECT = {
   id: true,
@@ -246,24 +247,50 @@ export async function listAdministrations(
     range.lte = end;
   }
 
-  const where = {
+  const baseWhere = {
     ...(assignedIds !== null ? { serviceUserId: { in: assignedIds } } : {}),
     ...(serviceUserId ? { serviceUserId } : {}),
     ...(medicationRecordId ? { medicationRecordId } : {}),
-    ...(outcome ? { outcome } : {}),
     ...(Object.keys(range).length > 0 ? { administeredAt: range } : {}),
   };
 
   const skip = (page - 1) * limit;
+
+  if (outcome) {
+    const candidates = await prisma.medicationAdministration.findMany({
+      where: {
+        ...baseWhere,
+        OR: [{ outcome }, { corrections: { some: {} } }],
+      },
+      select: ADMINISTRATION_SELECT,
+      orderBy: [{ administeredAt: 'desc' }, { createdAt: 'desc' }],
+    });
+
+    const filtered = candidates
+      .map(enrichAdministration)
+      .filter((item) => item.effectiveValues?.outcome === outcome);
+    const total = filtered.length;
+
+    return {
+      items: filtered.slice(skip, skip + limit),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    };
+  }
+
   const [items, total] = await Promise.all([
     prisma.medicationAdministration.findMany({
-      where,
+      where: baseWhere,
       select: ADMINISTRATION_SELECT,
       orderBy: [{ administeredAt: 'desc' }, { createdAt: 'desc' }],
       skip,
       take: limit,
     }),
-    prisma.medicationAdministration.count({ where }),
+    prisma.medicationAdministration.count({ where: baseWhere }),
   ]);
 
   return {
@@ -326,48 +353,58 @@ export async function recordAdministration(medicationId, data, actor, prisma) {
     }
   }
 
-  // Duplicate scheduled slot check when scheduledFor is provided
-  if (data.scheduledFor) {
-    const existingSlot = await prisma.medicationAdministration.findFirst({
-      where: {
-        medicationRecordId: medicationId,
-        scheduledFor: data.scheduledFor,
-      },
-      select: { id: true },
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      // Duplicate scheduled slot check when scheduledFor is provided
+      if (data.scheduledFor) {
+        const existingSlot = await tx.medicationAdministration.findFirst({
+          where: {
+            medicationRecordId: medicationId,
+            scheduledFor: data.scheduledFor,
+          },
+          select: { id: true },
+        });
+        if (existingSlot) {
+          throw new AppError(
+            'An administration entry already exists for this scheduled slot.',
+            409,
+            'DUPLICATE_MAR_SLOT'
+          );
+        }
+      }
+
+      return tx.medicationAdministration.create({
+        data: {
+          medicationRecordId: medication.id,
+          serviceUserId: medication.serviceUserId,
+          medicationNameSnapshot: medication.medicationName,
+          doseSnapshot: medication.dose,
+          routeSnapshot: medication.route,
+          frequencySnapshot: medication.frequency,
+          instructionsSnapshot: medication.instructions,
+          isPrnSnapshot: medication.isPrn,
+          scheduledFor: data.scheduledFor,
+          administeredAt: data.administeredAt,
+          outcome: data.outcome,
+          outcomeReason: data.outcomeReason,
+          prnReason: data.prnReason,
+          escalationRequired: data.escalationRequired,
+          escalationNotes: data.escalationNotes,
+          administeredById: actor.id,
+          witnessedById: data.witnessedById,
+        },
+        select: ADMINISTRATION_SELECT,
+      });
     });
-    if (existingSlot) {
-      throw new AppError(
-        'An administration entry already exists for this scheduled slot.',
-        409,
-        'DUPLICATE_MAR_SLOT'
-      );
-    }
+
+    return enrichAdministration(created);
+  } catch (err) {
+    rethrowIfConflict(
+      err,
+      'An administration entry already exists for this scheduled slot.',
+      'DUPLICATE_MAR_SLOT'
+    );
   }
-
-  const created = await prisma.medicationAdministration.create({
-    data: {
-      medicationRecordId: medication.id,
-      serviceUserId: medication.serviceUserId,
-      medicationNameSnapshot: medication.medicationName,
-      doseSnapshot: medication.dose,
-      routeSnapshot: medication.route,
-      frequencySnapshot: medication.frequency,
-      instructionsSnapshot: medication.instructions,
-      isPrnSnapshot: medication.isPrn,
-      scheduledFor: data.scheduledFor,
-      administeredAt: data.administeredAt,
-      outcome: data.outcome,
-      outcomeReason: data.outcomeReason,
-      prnReason: data.prnReason,
-      escalationRequired: data.escalationRequired,
-      escalationNotes: data.escalationNotes,
-      administeredById: actor.id,
-      witnessedById: data.witnessedById,
-    },
-    select: ADMINISTRATION_SELECT,
-  });
-
-  return enrichAdministration(created);
 }
 
 export async function addAdministrationCorrection(adminId, data, actor, prisma) {

@@ -1,31 +1,20 @@
 import { z } from 'zod';
+import {
+  dateOnlySchema,
+  optionalNullableString,
+  hasAnyMutableField,
+} from './common.js';
 
 const REF_REGEX = /^[A-Z0-9-]{3,32}$/;
-
-const dateOnlySchema = (label) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be in YYYY-MM-DD format.`)
-    .refine((val) => {
-      const parsed = new Date(`${val}T00:00:00.000Z`);
-      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
-    }, `${label} must be a valid calendar date.`)
-    .transform((val) => new Date(`${val}T00:00:00.000Z`));
-
-const optionalNullableString = (max) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === undefined ? null : v));
 
 const optionalNullableScore = z
   .union([z.null(), z.literal(''), z.coerce.number().int().min(1).max(25)])
   .optional()
-  .transform((v) => (v === '' || v === undefined ? null : v));
+  .transform((v) => {
+    if (v === undefined) return undefined;
+    if (v === '' || v === null) return null;
+    return v;
+  });
 
 export const listRiskAssessmentsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -85,26 +74,30 @@ export const createRiskAssessmentSchema = z
     path: ['nextReviewDate'],
   });
 
-export const updateRiskAssessmentSchema = z.object({
-  expectedVersion: z.number().int().min(1, 'Expected version is required.'),
-  changeReason: z.string().trim().min(5, 'Change reason (5+ chars) is required.').max(500),
-  carePlanId: z
-    .union([z.literal(''), z.null(), z.string().uuid()])
-    .optional()
-    .transform((v) => (v === '' ? null : v)),
-  category: z.string().trim().min(2).max(80).optional(),
-  title: z.string().trim().min(3).max(150).optional(),
-  hazardDescription: z.string().trim().min(5).max(2000).optional(),
-  likelihoodScore: optionalNullableScore,
-  severityScore: optionalNullableScore,
-  riskScore: optionalNullableScore,
-  scoringMethodology: optionalNullableString(120),
-  riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
-  existingControls: z.string().trim().min(3).max(2000).optional(),
-  additionalControls: optionalNullableString(2000),
-  responsibleUserId: z.string().uuid().optional(),
-  nextReviewDate: dateOnlySchema('Next review date').optional(),
-});
+export const updateRiskAssessmentSchema = z
+  .object({
+    expectedVersion: z.number().int().min(1, 'Expected version is required.'),
+    changeReason: z.string().trim().min(5, 'Change reason (5+ chars) is required.').max(500),
+    carePlanId: z
+      .union([z.literal(''), z.null(), z.string().uuid()])
+      .optional()
+      .transform((v) => (v === '' ? null : v)),
+    category: z.string().trim().min(2).max(80).optional(),
+    title: z.string().trim().min(3).max(150).optional(),
+    hazardDescription: z.string().trim().min(5).max(2000).optional(),
+    likelihoodScore: optionalNullableScore,
+    severityScore: optionalNullableScore,
+    riskScore: optionalNullableScore,
+    scoringMethodology: optionalNullableString(120),
+    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+    existingControls: z.string().trim().min(3).max(2000).optional(),
+    additionalControls: optionalNullableString(2000),
+    responsibleUserId: z.string().uuid().optional(),
+    nextReviewDate: dateOnlySchema('Next review date').optional(),
+  })
+  .refine((d) => hasAnyMutableField(d, ['expectedVersion', 'changeReason']), {
+    message: 'At least one field must be provided for update.',
+  });
 
 export const createRiskControlActionSchema = z.object({
   description: z.string().trim().min(3, 'Action description is required.').max(1000),

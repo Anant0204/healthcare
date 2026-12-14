@@ -11,8 +11,16 @@ export const listDailyCareNotesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
   serviceUserId: z.string().uuid().optional(),
   category: z.string().trim().max(80).optional(),
-  dateFrom: z.string().trim().optional(),
-  dateTo: z.string().trim().optional(),
+  dateFrom: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || !Number.isNaN(Date.parse(v)), 'Invalid dateFrom.')
+    .optional(),
+  dateTo: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || !Number.isNaN(Date.parse(v)), 'Invalid dateTo.')
+    .optional(),
   concernsOnly: z
     .enum(['true', 'false'])
     .optional()

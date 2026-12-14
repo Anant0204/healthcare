@@ -1,104 +1,88 @@
-# Complete A-to-Z Project Audit Report — Beaumont Ridge Care Management System
+# Complete A-to-Z Project Audit Report — Beaumont Ridge Care Management System (Post-Phase 10)
 
-**Audit Date:** 2026-12-12  
-**Audit Mode:** STRICT READ-ONLY (Zero application code, config, dependency, or database modifications performed)  
+**Audit Date:** 2026-12-14  
+**Audit Mode:** STRICT READ-ONLY (Zero application source code, config, dependency, or database modifications performed)  
 **Audit Artifacts Directory:** `.planning/audit/`
 
 ---
 
 ## 1. Executive Summary & Overall Project Health Assessment
 
-**Overall Health:** **Moderate-Good (Strong Core Architecture, Pre-Production Hardening & 3 Promised Modules Remaining)**
+**Overall Health:** **Good (Core Hardening Applied; 0 CRITICAL Bugs Remaining; 3 Client Features & Automated QA Pending)**
 
-The Beaumont Ridge Complex Care Management System has a well-structured Express/Prisma/PostgreSQL backend and React/Vite/Tailwind frontend covering **14 of 15** sidebar modules plus Admin Users & Roles. Clinical immutability patterns (versioned Care Plans, Risk Assessments, Policies, append-only Daily Care Notes amendments, and MAR administration snapshots/corrections) are thoughtfully designed.
+Following Phases 9 and 10, **23 of the original 36 audit bugs have been resolved in code**—including auth rate limiting, dashboard permission gating, transactional policy/MAR guards, query filter intersections, date validation, `<Button asChild>` primitive fix, `ErrorHandler` `P2003`/`P2023` mapping, nullable date clearing, `PATCH` empty-body refines, optimistic locking in backend services, and frontend `React.lazy()` code splitting (reducing main bundle chunk from `636.30 kB` to `245.84 kB`).
 
-However, **36 bugs/gaps** were identified across security, concurrency, RBAC scoping, validation, UI primitives, and missing client-promised modules (`Reports`, `Notifications`, `Settings`), alongside **zero frontend UI/E2E test coverage**.
+The current codebase has **24 remaining active findings** (`0 CRITICAL`, `3 HIGH`, `12 MEDIUM`, `9 LOW`), primarily driven by:
+1. Unverified live PostgreSQL migration status in the sandbox (`AUDIT-001`).
+2. Missing frontend UI & E2E test suites and untested Phase 9/10 controls (`AUDIT-002`, `AUDIT-003`).
+3. A subtle `dashboardService.js` permission key typo (`medications:view` vs `medication_records:view`, `AUDIT-004`) and frontend not yet sending `expectedUpdatedAt` on 9 `PATCH` calls (`AUDIT-005`).
+4. Three incomplete client-promised modules: `/reports` (placeholder), `/notifications` (missing), and `/settings` (missing).
 
 ---
 
 ## 2. Domain-by-Domain Assessments
 
-### Frontend Completion Assessment
-- **Status:** **~85% Complete** — 14/15 sidebar modules + `/login`, `/admin/users`, `/admin/roles`, and `/access-denied` are implemented and connected to live APIs.
-- **Key Gaps:**
-  - `/reports` renders `ModulePlaceholderPage` (not implemented).
-  - `/notifications` and `/settings` (promised in client menu/wireframe list) do not exist.
-  - `Button` (`button.jsx`) does not implement `asChild`, causing invalid `<button><a>` HTML and React Console warnings across 50 call sites (`BUG-010`).
-  - `vite build` emits a single `635.79 kB` JS bundle with no `React.lazy()` code splitting (`BUG-024`).
-- **Detailed Report:** [FRONTEND-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/FRONTEND-AUDIT.md)
+### Frontend Completion Assessment (~88%)
+- 14 of 15 sidebar modules + `/login`, `/admin/users`, `/admin/roles`, `/access-denied`, `ErrorBoundary`, and `PasswordInput` are implemented.
+- `Button asChild`, `HrManagementPage` expiring-docs count, `MedicationDetailPage` correction validation, and route-level `React.lazy()` code splitting are resolved.
+- **Remaining Gaps:** `/reports` placeholder, missing `/notifications` & `/settings`, `expectedUpdatedAt` omitted on 9 `PATCH` calls (`AUDIT-005`), UTC `datetime-local` defaults (`AUDIT-010`), `RiskAssessmentDetailPage` `act-owner` placeholder (`AUDIT-011`), `limit: 50` dropdown caps (`AUDIT-012`), and non-`TOKEN_EXPIRED` `401` logout (`AUDIT-013`).
+- **Report:** [FRONTEND-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/FRONTEND-AUDIT.md)
 
-### Backend Completion Assessment
-- **Status:** **~88% Complete** — All 18 route groups in `backend/src/routes/index.js` are wired through Zod validators, auth/RBAC middleware, controllers, and Prisma services.
-- **Key Gaps:**
-  - Missing endpoints for `/api/reports`, `/api/notifications`, `/api/settings`, file uploads, and `RiskAssessmentTemplate`.
-  - Query filter overwrite bugs (`concernsOnly` + `search` in `dailyCareNoteService.js`, `reviewDueOnly` + `status` in `carePlanService.js` & `riskAssessmentService.js`).
-  - Unvalidated date query/body strings causing `Invalid Date` 500s (`BUG-007`).
-  - Unmapped Prisma `P2003`/`P2023` errors in `errorHandler.js` (`BUG-014`).
-- **Detailed Report:** [BACKEND-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/BACKEND-AUDIT.md)
+### Backend Completion Assessment (~90%)
+- All 18 route groups in `backend/src/routes/index.js` are wired with Zod validation, RBAC middleware, and Prisma services.
+- **Remaining Gaps:** Missing `/api/reports`, `/api/notifications`, `/api/settings`, file upload endpoints, and `RiskAssessmentTemplate` routes (`AUDIT-014`); `dashboardService.js` `canViewMeds` typo (`AUDIT-004`); `auditService.js:158` `NULL` conflict check (`AUDIT-006`); dashboard MAR alert base-outcome filter (`AUDIT-007`); unpaginated admin/training lists (`AUDIT-020`).
+- **Report:** [BACKEND-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/BACKEND-AUDIT.md)
 
 ### Database Health Assessment
-- **Status:** **Good Schema Design, Concurrency & Migration Gaps**
-- **Key Findings:**
-  - 26 models with strong `onDelete: Restrict` / `Cascade` choices and immutable audit/version tables.
-  - Missing partial unique indexes on `policy_acknowledgements` (`BUG-003`) and `medication_administrations` (`BUG-004`), allowing duplicate active acknowledgements and duplicate scheduled MAR doses under concurrency.
-  - Missing indexes on `ComplianceRecord.dueDate` and `AuditRecord.serviceUserId` (`BUG-027`).
-- **Detailed Report:** [DATABASE-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/DATABASE-AUDIT.md)
+- Phase 9 partial unique index migration (`20261212105000_phase9_unique_constraints`) exists on disk, but live PostgreSQL reachability failed (`P1001` in sandbox) so live application is unverified (`AUDIT-001`).
+- **Remaining Gaps:** Raw SQL partial unique indexes not represented in `schema.prisma` (`AUDIT-009`), unbounded `RefreshToken` growth (`AUDIT-016`), missing indexes on `ComplianceRecord.dueDate`, `AuditRecord.serviceUserId`, and `ActionPlan.serviceUserId` (`AUDIT-017`).
+- **Report:** [DATABASE-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/DATABASE-AUDIT.md)
 
 ### API Connectivity Assessment
-- **Status:** **High Alignment (14/14 Implemented Modules Connected)**
-- **Key Findings:**
-  - Frontend service URLs, HTTP methods, and payloads match backend routes cleanly across implemented modules.
-  - Minor mismatches: `HrManagementPage` caps expiring docs KPI at `5` (`BUG-022`), `MedicationDetailPage` correction form lacks conditional `required` on `outcomeReason` (`BUG-023`), list pages fire 4–7 parallel KPI requests (`BUG-035`), and `createRole`/`fetchCurrentUser`/`fetchHealthStatus` are unused in UI (`BUG-036`).
-- **Detailed Report:** [API-CONNECTIVITY-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/API-CONNECTIVITY-AUDIT.md)
+- **High Alignment:** All 14 implemented modules match backend URLs, methods, and schemas.
+- **Remaining Gaps:** Frontend omits `expectedUpdatedAt` on 9 Phase 10 `PATCH` endpoints (`AUDIT-005`), non-`TOKEN_EXPIRED` `401` leaves stale `AuthContext.user` (`AUDIT-013`), chatty multi-request list KPIs (`AUDIT-023`), and unused exports (`createRole`, `fetchCurrentUser`, `fetchHealthStatus`, `GET /api/medications/administrations`, `AUDIT-024`).
+- **Report:** [API-CONNECTIVITY-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/API-CONNECTIVITY-AUDIT.md)
 
 ### Security Assessment
-- **Status:** **Needs Hardening Before Production**
-- **Key Findings:**
-  - **CRITICAL (`BUG-001`):** No rate limiting on `/api/auth/login`, `/api/auth/demo-login`, or `/api/auth/refresh`.
-  - **HIGH (`BUG-002`):** `GET /api/dashboard/summary` leaks global PHI (all service users' medication alerts) and staff PII/logins to `CARE_WORKER`.
-  - **HIGH (`BUG-009`):** Admins can strip `roles:manage`/`users:manage` from `ADMIN` or deactivate/demote the last active `ADMIN`.
-  - **MEDIUM (`BUG-012`):** Refresh token rotation race condition in `refreshUserSession`.
-- **Detailed Report:** [SECURITY-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/SECURITY-AUDIT.md)
+- **Significantly Improved (0 CRITICAL):** Auth rate limiting (`express-rate-limit`), admin lockout protection, seed idempotency, atomic token rotation, strict policy URL validation, and refresh token revocation on user deactivation/role change are all implemented.
+- **Remaining Gaps:** `dashboardService.js:25-29` `canViewMeds` checks `medications:view` + `CARE_WORKER` fallback (`AUDIT-004`), `env.js` allows 16-char JWT secrets (`AUDIT-008`), and redundant `permissions` array embedded in JWT (`AUDIT-018`).
+- **Report:** [SECURITY-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/SECURITY-AUDIT.md)
 
 ### Data-Loss Risk Assessment
-- **Status:** **Moderate Risk Under Concurrency & Re-Seeding**
-- **Key Findings:**
-  - **HIGH (`BUG-008`):** Re-running `prisma/seed.js` wipes admin-customized `RolePermission` rows.
-  - **HIGH (`BUG-011` / DL-02):** Updating `StaffProfile.email` silently overwrites linked `User.email` without confirmation or token revocation.
-  - **MEDIUM (`BUG-016`, `BUG-020`):** `optionalNullableDate` prevents clearing dates via `""`; `ActionPlan`, `AuditRecord`, `ComplianceRecord`, and `StaffProfile` lack optimistic locking.
-- **Detailed Report:** [DATA-LOSS-RISK-REPORT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/DATA-LOSS-RISK-REPORT.md)
+- **Low-to-Moderate:** Transactional locking and `updatedAt` CAS checks exist on backend services, but frontend omits `expectedUpdatedAt` (`AUDIT-005`), live DB migration status is unverified (`AUDIT-001`), and no automated DB backup/PITR config exists in the repo.
+- **Report:** [DATA-LOSS-RISK-REPORT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/DATA-LOSS-RISK-REPORT.md)
 
 ### Testing & QA Assessment
-- **Status:** **Incomplete (Backend Integration Suites Exist, Frontend UI & E2E Missing)**
-- **Detailed Report:** [TESTING-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/TESTING-AUDIT.md)
+- **Incomplete:** Frontend UI/component tests and E2E tests are missing (`AUDIT-002`), Phase 9/10 controls lack automated test assertions (`AUDIT-003`), `rbacMenu.test.js` fixture is stale (`AUDIT-015`), and `backend/package.json:10` uses Unix-only `NODE_ENV=test`.
+- **Report:** [TESTING-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/TESTING-AUDIT.md)
 
 ---
 
-## 3. Total Identified Bugs by Severity
+## 3. Total Identified Bugs by Severity (Current State)
 
 | Severity | Count |
 | --- | ---: |
-| **CRITICAL** | 1 |
-| **HIGH** | 9 |
-| **MEDIUM** | 15 |
-| **LOW** | 11 |
-| **Total** | **36** |
+| **CRITICAL** | 0 |
+| **HIGH** | 3 |
+| **MEDIUM** | 12 |
+| **LOW** | 9 |
+| **Total Active** | **24** |
 
-Full 12-field bug specifications: [BUG-AND-ERROR-REGISTER.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/BUG-AND-ERROR-REGISTER.md)
+Full 12-field register: [BUG-AND-ERROR-REGISTER.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/BUG-AND-ERROR-REGISTER.md)
 
 ---
 
 ## 4. Runtime-Verified Results vs. Static Code Inspection & Limitations
 
-### Directly Observed Runtime Results (This Session)
-- **Frontend Unit Tests (`frontend/tests/navigation.test.js`):** **PASSED (6/6)** via `npm test`.
-- **Backend Pure Unit Test (`backend/tests/rbacMenu.test.js`):** **PASSED (4/4)** via `node --test tests/rbacMenu.test.js`.
-- **Frontend Production Build (`vite build`):** **PASSED** (`dist/assets/index-B_VYqTn5.js` at `635.79 kB`, exceeding 500 kB warning threshold).
-- **Live Browser Check (`http://localhost:5173`, earlier in session):** Login redirect, `/service-users`, `/admin/users`, `/reports` placeholder rendered; `/hr` logged `asChild` React DOM warning (`BUG-010`).
+### Runtime-Verified in This Audit
+- `frontend` unit tests (`frontend/tests/navigation.test.js`): **PASSED (6/6)**.
+- `backend` pure unit test (`backend/tests/rbacMenu.test.js`): **PASSED (4/4)** (against stale local fixture).
 
-### Unverified Areas & Sandbox Limitations (Static Inspection Only)
-- **Backend HTTP & Live PostgreSQL Suites (`health.test.js`, `auth.test.js`, `assignments.test.js`, `carePlans.test.js`, `dailyCareNotes.test.js`, `medications.test.js`, `riskAssessments.test.js`, `serviceUsers.test.js`, `phase4To8.test.js`, `phase4To8Hardening.test.js`):** Failed/blocked in the sandboxed environment with `fetch failed` / `connect EACCES 127.0.0.1` because loopback sockets and live PostgreSQL are blocked in the sandbox.
-- **Live E2E CRUD Workflows:** End-to-end form submissions, concurrency races, and multi-viewport responsive UI layouts (`1440px` to `320px`) were audited via static code inspection and were **not** executed against a live DB in this audit stage.
+### Static Inspection Only / Unverified at Runtime
+- **Live PostgreSQL & Migration Status:** `npx prisma migrate status` failed with `P1001: Can't reach database server at 127.0.0.1:5432` in the sandbox.
+- **Backend HTTP & Live DB Integration Suites (10 files):** Not executed in sandbox due to loopback socket (`EACCES`) and live DB unavailability.
+- **Frontend `dist/` Build:** Inspected on disk (`dist/assets/index-DhoAQVVh.js` at `245,843 B`, 76 asset files from Phase 10 `vite build`), not re-built during this read-only audit.
+- **Live Browser E2E:** Not re-executed in this audit pass.
 
 ---
 
@@ -106,14 +90,13 @@ Full 12-field bug specifications: [BUG-AND-ERROR-REGISTER.md](file:///c:/Users/A
 
 Full roadmap: [RECOMMENDED-FIX-ROADMAP.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/RECOMMENDED-FIX-ROADMAP.md)
 
-1. **GSD Phase 9 — Security, RBAC & Concurrency Hardening** (`BUG-001` – `BUG-012`)
-2. **GSD Phase 10 — Validation, Optimistic Locking & Performance** (`BUG-013` – `BUG-024`)
-3. **GSD Phase 11 — Client Feature Completion** (`/reports`, `/notifications`, `/settings`, `createRole` & User Edit UI)
-4. **GSD Phase 12 — QA Automation, E2E & Polish** (`BUG-025` – `BUG-036`)
+1. **Immediate Operational Check:** Run `npx prisma migrate status` & `npx prisma migrate deploy` against live PostgreSQL (`AUDIT-001`).
+2. **Phase 11 (Next):** Client Feature Completion (`/reports`, `/notifications`, `/settings`, `createRole` & User Edit UI) + quick `AUDIT-004`/`AUDIT-005`/`AUDIT-006` fixes.
+3. **Phase 12:** QA Automation (Vitest + RTL, Playwright E2E, backend Phase 9/10 tests, ESLint/CI) + `LOW` DB/UI polish (`AUDIT-002`, `AUDIT-003`, `AUDIT-015`–`AUDIT-024`).
 
 ---
 
-## 6. Complete Audit Document Index
+## 6. Audit Document Index
 1. [COMPLETE-AUDIT-REPORT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/COMPLETE-AUDIT-REPORT.md)
 2. [FRONTEND-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/FRONTEND-AUDIT.md)
 3. [BACKEND-AUDIT.md](file:///c:/Users/ASUS/Desktop/healthcare/.planning/audit/BACKEND-AUDIT.md)

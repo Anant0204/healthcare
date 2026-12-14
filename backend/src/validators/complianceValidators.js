@@ -1,26 +1,12 @@
 import { z } from 'zod';
+import {
+  dateOnlySchema,
+  optionalNullableString,
+  optionalExpectedUpdatedAt,
+  hasAnyMutableField,
+} from './common.js';
 
 const COMPLIANCE_REF_REGEX = /^[A-Z0-9-]{3,32}$/;
-
-const dateOnlySchema = (label) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be in YYYY-MM-DD format.`)
-    .refine((val) => {
-      const parsed = new Date(`${val}T00:00:00.000Z`);
-      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
-    }, `${label} must be a valid calendar date.`)
-    .transform((val) => new Date(`${val}T00:00:00.000Z`));
-
-const optionalNullableString = (maxLen) =>
-  z
-    .string()
-    .trim()
-    .max(maxLen)
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === undefined ? null : v));
 
 export const complianceIdParamSchema = z.object({
   id: z.string().uuid('Invalid compliance record ID.'),
@@ -53,16 +39,21 @@ export const createComplianceSchema = z.object({
   serviceUserId: z.string().uuid().optional().nullable().transform((v) => v || null),
 });
 
-export const updateComplianceSchema = z.object({
-  scope: z.enum(['ORGANIZATION', 'STAFF', 'SERVICE_USER']).optional(),
-  category: z.string().trim().min(2).max(80).optional(),
-  title: z.string().trim().min(3).max(150).optional(),
-  description: optionalNullableString(2000),
-  status: z.enum(['COMPLIANT', 'DUE_SOON', 'OVERDUE', 'NON_COMPLIANT', 'ARCHIVED']).optional(),
-  dueDate: dateOnlySchema('Due date').optional(),
-  ownerUserId: z.string().uuid().optional(),
-  staffId: z.string().uuid().optional().nullable(),
-  serviceUserId: z.string().uuid().optional().nullable(),
-  markChecked: z.boolean().optional(),
-});
+export const updateComplianceSchema = z
+  .object({
+    expectedUpdatedAt: optionalExpectedUpdatedAt,
+    scope: z.enum(['ORGANIZATION', 'STAFF', 'SERVICE_USER']).optional(),
+    category: z.string().trim().min(2).max(80).optional(),
+    title: z.string().trim().min(3).max(150).optional(),
+    description: optionalNullableString(2000),
+    status: z.enum(['COMPLIANT', 'DUE_SOON', 'OVERDUE', 'NON_COMPLIANT', 'ARCHIVED']).optional(),
+    dueDate: dateOnlySchema('Due date').optional(),
+    ownerUserId: z.string().uuid().optional(),
+    staffId: z.string().uuid().optional().nullable(),
+    serviceUserId: z.string().uuid().optional().nullable(),
+    markChecked: z.boolean().optional(),
+  })
+  .refine((d) => hasAnyMutableField(d, ['expectedUpdatedAt']), {
+    message: 'At least one field must be provided for update.',
+  });
 

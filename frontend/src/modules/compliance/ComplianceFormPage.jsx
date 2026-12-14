@@ -43,6 +43,7 @@ export function ComplianceFormPage() {
   const [owners, setOwners] = useState([]);
   const [staffOptions, setStaffOptions] = useState([]);
   const [serviceUserOptions, setServiceUserOptions] = useState([]);
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -82,6 +83,7 @@ export function ComplianceFormPage() {
         setServiceUserOptions(suRes?.items || []);
 
         if (existing) {
+          setExpectedUpdatedAt(existing.updatedAt || null);
           setForm({
             complianceRef: existing.complianceRef || '',
             scope: existing.scope || 'ORGANIZATION',
@@ -166,6 +168,7 @@ export function ComplianceFormPage() {
         ? await updateComplianceRecord(id, {
             ...basePayload,
             ...(form.markChecked ? { markChecked: true } : {}),
+            ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
           })
         : await createComplianceRecord({
             complianceRef: form.complianceRef.trim().toUpperCase(),

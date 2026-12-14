@@ -70,7 +70,10 @@ export function RiskAssessmentDetailPage() {
         if (!active) return;
         setAssessment(data);
         setOwners(ownerList);
-        setActionOwnerId(user?.id || ownerList[0]?.id || '');
+        const defaultOwnerId = ownerList.some((o) => o.id === user?.id)
+          ? user.id
+          : ownerList[0]?.id || '';
+        setActionOwnerId(defaultOwnerId);
       } catch (err) {
         if (active) setError(err.message || 'Unable to load risk assessment.');
       } finally {
@@ -285,7 +288,11 @@ export function RiskAssessmentDetailPage() {
                   value={actionOwnerId}
                   onChange={(e) => setActionOwnerId(e.target.value)}
                   disabled={isDemoMode || saving}
+                  required
                 >
+                  <option value="" disabled>
+                    Select owner...
+                  </option>
                   {owners.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.firstName} {o.lastName}
@@ -301,7 +308,7 @@ export function RiskAssessmentDetailPage() {
                   disabled={isDemoMode || saving}
                   aria-label="Action due date"
                 />
-                <Button type="submit" variant="secondary" disabled={isDemoMode || saving}>
+                <Button type="submit" variant="secondary" disabled={isDemoMode || saving || !actionOwnerId}>
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>

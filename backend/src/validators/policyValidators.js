@@ -1,37 +1,17 @@
 import { z } from 'zod';
+import {
+  dateOnlySchema,
+  optionalNullableDate,
+  optionalNullableString,
+  hasAnyMutableField,
+} from './common.js';
 
 const POLICY_CODE_REGEX = /^[A-Z0-9-]{3,32}$/;
-
-const dateOnlySchema = (label) =>
-  z
-    .string()
-    .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, `${label} must be in YYYY-MM-DD format.`)
-    .refine((val) => {
-      const parsed = new Date(`${val}T00:00:00.000Z`);
-      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
-    }, `${label} must be a valid calendar date.`)
-    .transform((val) => new Date(`${val}T00:00:00.000Z`));
-
-const optionalNullableDate = (label) =>
-  z
-    .union([dateOnlySchema(label), z.literal(''), z.null()])
-    .optional()
-    .transform((v) => (v === '' || v === undefined ? undefined : v));
-
-const optionalNullableString = (maxLen) =>
-  z
-    .string()
-    .trim()
-    .max(maxLen)
-    .optional()
-    .nullable()
-    .transform((v) => (v === '' || v === undefined ? null : v));
 
 const optionalHttpUrlSchema = (maxLen) =>
   optionalNullableString(maxLen).refine(
     (val) => {
-      if (val === null) return true;
+      if (val === undefined || val === null) return true;
       try {
         const parsed = new URL(val);
         return parsed.protocol === 'http:' || parsed.protocol === 'https:';
@@ -71,17 +51,21 @@ export const createPolicySchema = z.object({
   changeReason: z.string().trim().min(3).max(500).default('Initial policy creation'),
 });
 
-export const updatePolicySchema = z.object({
-  expectedVersion: z.number().int().min(1, 'Expected version is required for concurrency safety.'),
-  changeReason: z.string().trim().min(5, 'Change reason (at least 5 characters) is required.').max(500),
-  title: z.string().trim().min(3).max(150).optional(),
-  category: z.string().trim().min(2).max(80).optional(),
-  effectiveDate: optionalNullableDate('Effective date'),
-  reviewDate: dateOnlySchema('Review date').optional(),
-  ownerId: z.string().uuid().optional(),
-  contentText: z.string().trim().min(10).max(100000).optional(),
-  externalDocumentUrl: optionalHttpUrlSchema(500),
-});
+export const updatePolicySchema = z
+  .object({
+    expectedVersion: z.number().int().min(1, 'Expected version is required for concurrency safety.'),
+    changeReason: z.string().trim().min(5, 'Change reason (at least 5 characters) is required.').max(500),
+    title: z.string().trim().min(3).max(150).optional(),
+    category: z.string().trim().min(2).max(80).optional(),
+    effectiveDate: optionalNullableDate('Effective date'),
+    reviewDate: dateOnlySchema('Review date').optional(),
+    ownerId: z.string().uuid().optional(),
+    contentText: z.string().trim().min(10).max(100000).optional(),
+    externalDocumentUrl: optionalHttpUrlSchema(500),
+  })
+  .refine((d) => hasAnyMutableField(d, ['expectedVersion', 'changeReason']), {
+    message: 'At least one field must be provided for update.',
+  });
 
 export const updatePolicyStatusSchema = z.object({
   status: z.enum(['DRAFT', 'ACTIVE', 'UNDER_REVIEW', 'ARCHIVED']),
