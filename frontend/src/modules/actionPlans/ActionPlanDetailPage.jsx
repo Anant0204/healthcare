@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Edit3,
   ExternalLink,
+  Trash2,
 } from 'lucide-react';
-import { fetchActionPlanById, updateActionPlan } from '@/services/actionPlanService';
+import { deleteActionPlan, fetchActionPlanById, updateActionPlan } from '@/services/actionPlanService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,6 +22,7 @@ function formatDate(v) {
 export function ActionPlanDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('action_plans:manage');
 
@@ -108,13 +110,34 @@ export function ActionPlanDetailPage() {
                   </Link>
                 </Button>
                 {plan.status !== 'COMPLETED' && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setConfirmStatus('COMPLETED')}
-                  >
-                    Mark Completed
-                  </Button>
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setConfirmStatus('COMPLETED')}
+                    >
+                      Mark Completed
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={async () => {
+                        if (!window.confirm(`Delete action plan "${plan.title}"?`)) return;
+                        setError('');
+                        try {
+                          await deleteActionPlan(plan.id);
+                          navigate('/action-plans', {
+                            state: { successMessage: `Action plan ${plan.actionRef} deleted.` },
+                          });
+                        } catch (err) {
+                          setError(err.message || 'Unable to delete action plan.');
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>Delete</span>
+                    </Button>
+                  </>
                 )}
               </>
             )}

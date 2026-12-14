@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,9 +9,12 @@ import {
   Link2,
   Plus,
   Archive,
+  Trash2,
 } from 'lucide-react';
 import {
   createStaffDocument,
+  deleteStaffDocument,
+  deleteStaffProfile,
   fetchLinkableUsers,
   fetchStaffById,
   updateStaffDocument,
@@ -53,6 +56,7 @@ const EMPTY_DOC_FORM = {
 export function StaffDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('staff_records:manage');
 
@@ -243,6 +247,25 @@ export function StaffDetailPage() {
                 <span>Archive</span>
               </Button>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+              onClick={async () => {
+                if (!window.confirm(`Delete document "${row.title}" permanently?`)) return;
+                setError('');
+                try {
+                  await deleteStaffDocument(id, row.id);
+                  setSuccessMsg('Staff document deleted.');
+                  await loadStaff();
+                } catch (err) {
+                  setError(err.message || 'Unable to delete document.');
+                }
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete</span>
+            </Button>
           </div>
         ) : (
           <span className="text-xs text-slate-400">Read-only</span>
@@ -265,12 +288,33 @@ export function StaffDetailPage() {
               </Link>
             </Button>
             {canManage && !isDemoMode && staff && (
-              <Button size="sm" asChild>
-                <Link to={`/staff-records/${staff.id}/edit`}>
-                  <Edit3 className="h-4 w-4" />
-                  <span>Edit Profile</span>
-                </Link>
-              </Button>
+              <>
+                <Button size="sm" asChild>
+                  <Link to={`/staff-records/${staff.id}/edit`}>
+                    <Edit3 className="h-4 w-4" />
+                    <span>Edit Profile</span>
+                  </Link>
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={async () => {
+                    if (!window.confirm(`Delete staff profile "${staff.firstName} ${staff.lastName}"?`)) return;
+                    setError('');
+                    try {
+                      await deleteStaffProfile(staff.id);
+                      navigate('/staff-records', {
+                        state: { successMessage: `Staff profile ${staff.employeeCode} deleted.` },
+                      });
+                    } catch (err) {
+                      setError(err.message || 'Unable to delete staff profile.');
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete</span>
+                </Button>
+              </>
             )}
           </div>
         }

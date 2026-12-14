@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchTrainingCourses({ isActive = '', isMandatory = '', search = '' } = {}) {
   const params = new URLSearchParams();
@@ -49,5 +49,15 @@ export async function createTrainingRecord(payload) {
 export async function updateTrainingRecord(id, payload) {
   const res = await apiPatch(`/training/records/${id}`, payload);
   return res.data.record;
+}
+
+export async function deleteTrainingCourse(id) {
+  const res = await apiDelete(`/training/courses/${id}`);
+  return res.data;
+}
+
+export async function deleteTrainingRecord(id) {
+  const res = await apiDelete(`/training/records/${id}`);
+  return res.data;
 }
 

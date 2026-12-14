@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -7,10 +7,12 @@ import {
   Edit3,
   FileCheck2,
   History,
+  Trash2,
   UserCheck,
 } from 'lucide-react';
 import {
   acknowledgePolicy,
+  deletePolicy,
   fetchPolicyById,
   updatePolicyStatus,
 } from '@/services/policyService';
@@ -31,6 +33,7 @@ function formatDate(v) {
 export function PolicyDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('policies:manage');
   const canAcknowledge = hasPermission('policies:acknowledge') || canManage;
@@ -223,12 +226,35 @@ export function PolicyDetailPage() {
               </Link>
             </Button>
             {canManage && !isDemoMode && policy && policy.status !== 'ARCHIVED' && (
-              <Button size="sm" asChild>
-                <Link to={`/policies/${policy.id}/edit`}>
-                  <Edit3 className="h-4 w-4" />
-                  <span>Edit / New Version</span>
-                </Link>
-              </Button>
+              <>
+                <Button size="sm" asChild>
+                  <Link to={`/policies/${policy.id}/edit`}>
+                    <Edit3 className="h-4 w-4" />
+                    <span>Edit / New Version</span>
+                  </Link>
+                </Button>
+                {policy.status === 'DRAFT' && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={async () => {
+                      if (!window.confirm(`Delete draft policy "${policy.title}"?`)) return;
+                      setError('');
+                      try {
+                        await deletePolicy(policy.id);
+                        navigate('/policies', {
+                          state: { successMessage: `Draft policy ${policy.policyCode} deleted.` },
+                        });
+                      } catch (err) {
+                        setError(err.message || 'Unable to delete policy.');
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Delete Draft</span>
+                  </Button>
+                )}
+              </>
             )}
           </div>
         }

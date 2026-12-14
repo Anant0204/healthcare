@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   Archive,
@@ -7,8 +7,9 @@ import {
   CheckCircle2,
   Edit3,
   ListChecks,
+  Trash2,
 } from 'lucide-react';
-import { fetchComplianceById, updateComplianceRecord } from '@/services/complianceService';
+import { deleteComplianceRecord, fetchComplianceById, updateComplianceRecord } from '@/services/complianceService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -23,6 +24,7 @@ function formatDate(v) {
 export function ComplianceDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('compliance:manage');
 
@@ -147,6 +149,25 @@ export function ComplianceDetailPage() {
                     <span>Archive</span>
                   </Button>
                 )}
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={async () => {
+                    if (!window.confirm(`Delete compliance record "${record.title}"?`)) return;
+                    setError('');
+                    try {
+                      await deleteComplianceRecord(record.id);
+                      navigate('/compliance', {
+                        state: { successMessage: `Compliance record ${record.complianceRef} deleted.` },
+                      });
+                    } catch (err) {
+                      setError(err.message || 'Unable to delete compliance record.');
+                    }
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete</span>
+                </Button>
               </>
             )}
           </div>
