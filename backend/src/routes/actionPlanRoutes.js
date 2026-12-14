@@ -4,6 +4,7 @@ import {
   getActionPlans,
   patchActionPlan,
   postActionPlan,
+  removeActionPlan,
 } from '../controllers/actionPlanController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -26,6 +27,12 @@ router.patch(
   requirePermissions('action_plans:manage'),
   validateRequest({ params: actionPlanIdParamSchema, body: updateActionPlanSchema }),
   patchActionPlan
+);
+router.delete(
+  '/:id',
+  requirePermissions('action_plans:manage'),
+  validateRequest({ params: actionPlanIdParamSchema }),
+  removeActionPlan
 );
 
 export default router;

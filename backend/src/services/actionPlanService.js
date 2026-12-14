@@ -273,3 +273,27 @@ export async function updateActionPlan(id, data, actorId, prisma) {
   });
 }
 
+export async function deleteActionPlan(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.actionPlan.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+  if (!existing) {
+    throw new AppError('Action plan not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing.status === 'COMPLETED') {
+    throw new AppError(
+      'Completed action plans are preserved for governance audit history and cannot be deleted.',
+      409,
+      'CANNOT_DELETE_COMPLETED_ACTION_PLAN'
+    );
+  }
+
+  await prisma.actionPlan.delete({ where: { id } });
+  return { deletedId: id };
+}
+

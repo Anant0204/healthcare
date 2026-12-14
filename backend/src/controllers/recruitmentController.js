@@ -2,6 +2,8 @@ import { getPrismaClient } from '../config/prisma.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   createVacancy,
+  deleteApplicant,
+  deleteVacancy,
   getVacancyById,
   hireApplicant,
   listVacancies,
@@ -50,5 +52,17 @@ export const postHireApplicant = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const result = await hireApplicant(req.params.applicantId, req.body, req.user.id, prisma);
   res.status(201).json({ success: true, data: result });
+});
+
+export const removeVacancy = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteVacancy(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
+});
+
+export const removeApplicant = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteApplicant(req.params.applicantId, prisma);
+  res.status(200).json({ success: true, data });
 });
 
