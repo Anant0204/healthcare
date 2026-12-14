@@ -29,3 +29,4 @@ export function BeaumontLogo({ size = 36, variant = 'light', className = '' }) {
     </svg>
   );
 }
+
