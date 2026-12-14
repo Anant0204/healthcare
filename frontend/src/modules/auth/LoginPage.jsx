@@ -29,8 +29,7 @@ export function LoginPage() {
   const [demoSubmittingRole, setDemoSubmittingRole] = useState(null);
 
   if (isAuthenticated) {
-    const destination = location.state?.from?.pathname || '/';
-    return <Navigate to={destination} replace />;
+    return <Navigate to="/" replace />;
   }
 
   const validate = () => {
@@ -55,8 +54,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       await login({ email: email.trim(), password });
-      const destination = location.state?.from?.pathname || '/';
-      navigate(destination, { replace: true });
+      navigate('/', { replace: true });
     } catch (err) {
       setServerError(err.message || 'Unable to sign in. Please check your credentials.');
     } finally {
