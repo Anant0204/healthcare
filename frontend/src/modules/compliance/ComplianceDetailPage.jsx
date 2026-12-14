@@ -12,6 +12,7 @@ import {
 import { deleteComplianceRecord, fetchComplianceById, updateComplianceRecord } from '@/services/complianceService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -33,6 +34,7 @@ export function ComplianceDetailPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [updating, setUpdating] = useState(false);
 
   const loadRecord = async () => {
@@ -152,18 +154,7 @@ export function ComplianceDetailPage() {
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={async () => {
-                    if (!window.confirm(`Delete compliance record "${record.title}"?`)) return;
-                    setError('');
-                    try {
-                      await deleteComplianceRecord(record.id);
-                      navigate('/compliance', {
-                        state: { successMessage: `Compliance record ${record.complianceRef} deleted.` },
-                      });
-                    } catch (err) {
-                      setError(err.message || 'Unable to delete compliance record.');
-                    }
-                  }}
+                  onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>Delete</span>
@@ -291,6 +282,30 @@ export function ComplianceDetailPage() {
           </Card>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Compliance Record"
+        description={`Delete compliance record "${record?.title || ''}"? Records with linked action plans cannot be deleted.`}
+        loading={updating}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={async () => {
+          setUpdating(true);
+          setError('');
+          try {
+            await deleteComplianceRecord(record.id);
+            setConfirmDelete(false);
+            navigate('/compliance', {
+              state: { successMessage: `Compliance record ${record.complianceRef} deleted.` },
+            });
+          } catch (err) {
+            setConfirmDelete(false);
+            setError(err.message || 'Unable to delete compliance record.');
+          } finally {
+            setUpdating(false);
+          }
+        }}
+      />
     </div>
   );
 }

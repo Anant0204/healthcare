@@ -26,6 +26,7 @@ import { fetchStaffList } from '@/services/staffService';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -87,6 +88,8 @@ export function TrainingPage() {
   const [filterStatus, setFilterStatus] = useState('');
   const [filterExpiringDays, setFilterExpiringDays] = useState('');
   const [page, setPage] = useState(1);
+  const [deleteDialog, setDeleteDialog] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -381,17 +384,27 @@ export function TrainingPage() {
               variant="ghost"
               size="sm"
               className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={async () => {
-                if (!window.confirm(`Delete course "${row.title}"?`)) return;
-                setError('');
-                try {
-                  await deleteTrainingCourse(row.id);
-                  setSuccessMsg('Training course deleted.');
-                  await loadAll();
-                } catch (err) {
-                  setError(err.message || 'Unable to delete course.');
-                }
-              }}
+              onClick={() =>
+                setDeleteDialog({
+                  title: 'Delete Training Course',
+                  description: `Delete training course "${row.title}"? Courses with linked training records cannot be deleted.`,
+                  onConfirm: async () => {
+                    setDeleting(true);
+                    setError('');
+                    try {
+                      await deleteTrainingCourse(row.id);
+                      setDeleteDialog(null);
+                      setSuccessMsg('Training course deleted.');
+                      await loadAll();
+                    } catch (err) {
+                      setDeleteDialog(null);
+                      setError(err.message || 'Unable to delete course.');
+                    } finally {
+                      setDeleting(false);
+                    }
+                  },
+                })
+              }
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Delete</span>
@@ -469,17 +482,27 @@ export function TrainingPage() {
                 variant="ghost"
                 size="sm"
                 className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                onClick={async () => {
-                  if (!window.confirm('Delete this scheduled/cancelled training record?')) return;
-                  setError('');
-                  try {
-                    await deleteTrainingRecord(row.id);
-                    setSuccessMsg('Training record deleted.');
-                    await loadAll();
-                  } catch (err) {
-                    setError(err.message || 'Unable to delete training record.');
-                  }
-                }}
+                onClick={() =>
+                  setDeleteDialog({
+                    title: 'Delete Training Record',
+                    description: 'Delete this scheduled or cancelled training record?',
+                    onConfirm: async () => {
+                      setDeleting(true);
+                      setError('');
+                      try {
+                        await deleteTrainingRecord(row.id);
+                        setDeleteDialog(null);
+                        setSuccessMsg('Training record deleted.');
+                        await loadAll();
+                      } catch (err) {
+                        setDeleteDialog(null);
+                        setError(err.message || 'Unable to delete training record.');
+                      } finally {
+                        setDeleting(false);
+                      }
+                    },
+                  })
+                }
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>Delete</span>
@@ -965,6 +988,15 @@ export function TrainingPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(deleteDialog)}
+        title={deleteDialog?.title}
+        description={deleteDialog?.description}
+        loading={deleting}
+        onConfirm={() => deleteDialog?.onConfirm?.()}
+        onCancel={() => setDeleteDialog(null)}
+      />
     </div>
   );
 }

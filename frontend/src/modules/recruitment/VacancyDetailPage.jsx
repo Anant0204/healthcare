@@ -22,6 +22,7 @@ import { fetchLinkableUsers } from '@/services/staffService';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -44,6 +45,8 @@ export function VacancyDetailPage() {
   const { id } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const [deleteDialog, setDeleteDialog] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('recruitment:manage');
   const canManageStaff = hasPermission('staff_records:manage');
@@ -300,17 +303,27 @@ export function VacancyDetailPage() {
               variant="ghost"
               size="sm"
               className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={async () => {
-                if (!window.confirm(`Delete applicant "${row.firstName} ${row.lastName}"?`)) return;
-                setError('');
-                try {
-                  await deleteApplicant(row.id);
-                  setSuccessMsg('Applicant deleted.');
-                  await loadVacancy();
-                } catch (err) {
-                  setError(err.message || 'Unable to delete applicant.');
-                }
-              }}
+              onClick={() =>
+                setDeleteDialog({
+                  title: 'Delete Applicant',
+                  description: `Remove applicant "${row.firstName} ${row.lastName}" from this vacancy?`,
+                  onConfirm: async () => {
+                    setDeleting(true);
+                    setError('');
+                    try {
+                      await deleteApplicant(row.id);
+                      setDeleteDialog(null);
+                      setSuccessMsg('Applicant deleted.');
+                      await loadVacancy();
+                    } catch (err) {
+                      setDeleteDialog(null);
+                      setError(err.message || 'Unable to delete applicant.');
+                    } finally {
+                      setDeleting(false);
+                    }
+                  },
+                })
+              }
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Delete</span>
@@ -353,18 +366,28 @@ export function VacancyDetailPage() {
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={async () => {
-                    if (!window.confirm(`Delete vacancy "${vacancy.title}"?`)) return;
-                    setError('');
-                    try {
-                      await deleteVacancy(vacancy.id);
-                      navigate('/recruitment', {
-                        state: { successMessage: `Vacancy ${vacancy.vacancyCode} deleted.` },
-                      });
-                    } catch (err) {
-                      setError(err.message || 'Unable to delete vacancy.');
-                    }
-                  }}
+                  onClick={() =>
+                    setDeleteDialog({
+                      title: 'Delete Vacancy',
+                      description: `Delete vacancy "${vacancy.title}"? Vacancies with applicants cannot be deleted.`,
+                      onConfirm: async () => {
+                        setDeleting(true);
+                        setError('');
+                        try {
+                          await deleteVacancy(vacancy.id);
+                          setDeleteDialog(null);
+                          navigate('/recruitment', {
+                            state: { successMessage: `Vacancy ${vacancy.vacancyCode} deleted.` },
+                          });
+                        } catch (err) {
+                          setDeleteDialog(null);
+                          setError(err.message || 'Unable to delete vacancy.');
+                        } finally {
+                          setDeleting(false);
+                        }
+                      },
+                    })
+                  }
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>Delete</span>
@@ -707,6 +730,15 @@ export function VacancyDetailPage() {
           </Card>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(deleteDialog)}
+        title={deleteDialog?.title}
+        description={deleteDialog?.description}
+        loading={deleting}
+        onConfirm={() => deleteDialog?.onConfirm?.()}
+        onCancel={() => setDeleteDialog(null)}
+      />
     </div>
   );
 }

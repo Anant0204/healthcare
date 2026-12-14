@@ -19,6 +19,7 @@ import {
 import { fetchLinkableUsers, fetchStaffList } from '@/services/staffService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,7 @@ export function PolicyDetailPage() {
   // Status transition
   const [nextStatus, setNextStatus] = useState('');
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
   // Self-service ack confirmation
@@ -237,18 +239,7 @@ export function PolicyDetailPage() {
                   <Button
                     variant="destructive"
                     size="sm"
-                    onClick={async () => {
-                      if (!window.confirm(`Delete draft policy "${policy.title}"?`)) return;
-                      setError('');
-                      try {
-                        await deletePolicy(policy.id);
-                        navigate('/policies', {
-                          state: { successMessage: `Draft policy ${policy.policyCode} deleted.` },
-                        });
-                      } catch (err) {
-                        setError(err.message || 'Unable to delete policy.');
-                      }
-                    }}
+                    onClick={() => setConfirmDelete(true)}
                   >
                     <Trash2 className="h-4 w-4" />
                     <span>Delete Draft</span>
@@ -523,6 +514,30 @@ export function PolicyDetailPage() {
           </Card>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Draft Policy"
+        description={`Delete draft policy "${policy?.title || ''}" permanently?`}
+        loading={updatingStatus}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={async () => {
+          setUpdatingStatus(true);
+          setError('');
+          try {
+            await deletePolicy(policy.id);
+            setConfirmDelete(false);
+            navigate('/policies', {
+              state: { successMessage: `Draft policy ${policy.policyCode} deleted.` },
+            });
+          } catch (err) {
+            setConfirmDelete(false);
+            setError(err.message || 'Unable to delete policy.');
+          } finally {
+            setUpdatingStatus(false);
+          }
+        }}
+      />
     </div>
   );
 }

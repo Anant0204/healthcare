@@ -11,6 +11,7 @@ import {
 import { deleteActionPlan, fetchActionPlanById, updateActionPlan } from '@/services/actionPlanService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ export function ActionPlanDetailPage() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
   const [confirmStatus, setConfirmStatus] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [updating, setUpdating] = useState(false);
 
   const loadPlan = async () => {
@@ -121,18 +123,7 @@ export function ActionPlanDetailPage() {
                     <Button
                       variant="destructive"
                       size="sm"
-                      onClick={async () => {
-                        if (!window.confirm(`Delete action plan "${plan.title}"?`)) return;
-                        setError('');
-                        try {
-                          await deleteActionPlan(plan.id);
-                          navigate('/action-plans', {
-                            state: { successMessage: `Action plan ${plan.actionRef} deleted.` },
-                          });
-                        } catch (err) {
-                          setError(err.message || 'Unable to delete action plan.');
-                        }
-                      }}
+                      onClick={() => setConfirmDelete(true)}
                     >
                       <Trash2 className="h-4 w-4" />
                       <span>Delete</span>
@@ -293,6 +284,30 @@ export function ActionPlanDetailPage() {
           </Card>
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Action Plan"
+        description={`Delete action plan "${plan?.title || ''}" permanently?`}
+        loading={updating}
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={async () => {
+          setUpdating(true);
+          setError('');
+          try {
+            await deleteActionPlan(plan.id);
+            setConfirmDelete(false);
+            navigate('/action-plans', {
+              state: { successMessage: `Action plan ${plan.actionRef} deleted.` },
+            });
+          } catch (err) {
+            setConfirmDelete(false);
+            setError(err.message || 'Unable to delete action plan.');
+          } finally {
+            setUpdating(false);
+          }
+        }}
+      />
     </div>
   );
 }

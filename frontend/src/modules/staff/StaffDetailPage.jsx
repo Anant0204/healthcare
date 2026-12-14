@@ -23,6 +23,7 @@ import {
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -75,6 +76,8 @@ export function StaffDetailPage() {
   const [docFieldErrors, setDocFieldErrors] = useState({});
   const [docSubmitting, setDocSubmitting] = useState(false);
   const [archiveConfirmDoc, setArchiveConfirmDoc] = useState(null);
+  const [deleteDialog, setDeleteDialog] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -251,17 +254,27 @@ export function StaffDetailPage() {
               variant="ghost"
               size="sm"
               className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={async () => {
-                if (!window.confirm(`Delete document "${row.title}" permanently?`)) return;
-                setError('');
-                try {
-                  await deleteStaffDocument(id, row.id);
-                  setSuccessMsg('Staff document deleted.');
-                  await loadStaff();
-                } catch (err) {
-                  setError(err.message || 'Unable to delete document.');
-                }
-              }}
+              onClick={() =>
+                setDeleteDialog({
+                  title: 'Delete Staff Document',
+                  description: `Permanently delete "${row.title}"? This action cannot be undone.`,
+                  onConfirm: async () => {
+                    setDeleting(true);
+                    setError('');
+                    try {
+                      await deleteStaffDocument(id, row.id);
+                      setDeleteDialog(null);
+                      setSuccessMsg('Staff document deleted.');
+                      await loadStaff();
+                    } catch (err) {
+                      setDeleteDialog(null);
+                      setError(err.message || 'Unable to delete document.');
+                    } finally {
+                      setDeleting(false);
+                    }
+                  },
+                })
+              }
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>Delete</span>
@@ -298,18 +311,28 @@ export function StaffDetailPage() {
                 <Button
                   variant="destructive"
                   size="sm"
-                  onClick={async () => {
-                    if (!window.confirm(`Delete staff profile "${staff.firstName} ${staff.lastName}"?`)) return;
-                    setError('');
-                    try {
-                      await deleteStaffProfile(staff.id);
-                      navigate('/staff-records', {
-                        state: { successMessage: `Staff profile ${staff.employeeCode} deleted.` },
-                      });
-                    } catch (err) {
-                      setError(err.message || 'Unable to delete staff profile.');
-                    }
-                  }}
+                  onClick={() =>
+                    setDeleteDialog({
+                      title: 'Delete Staff Profile',
+                      description: `Delete staff profile "${staff.firstName} ${staff.lastName}"? Profiles with training, compliance, or policy history cannot be deleted.`,
+                      onConfirm: async () => {
+                        setDeleting(true);
+                        setError('');
+                        try {
+                          await deleteStaffProfile(staff.id);
+                          setDeleteDialog(null);
+                          navigate('/staff-records', {
+                            state: { successMessage: `Staff profile ${staff.employeeCode} deleted.` },
+                          });
+                        } catch (err) {
+                          setDeleteDialog(null);
+                          setError(err.message || 'Unable to delete staff profile.');
+                        } finally {
+                          setDeleting(false);
+                        }
+                      },
+                    })
+                  }
                 >
                   <Trash2 className="h-4 w-4" />
                   <span>Delete</span>
@@ -577,6 +600,15 @@ export function StaffDetailPage() {
           </Card>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(deleteDialog)}
+        title={deleteDialog?.title}
+        description={deleteDialog?.description}
+        loading={deleting}
+        onConfirm={() => deleteDialog?.onConfirm?.()}
+        onCancel={() => setDeleteDialog(null)}
+      />
     </div>
   );
 }
