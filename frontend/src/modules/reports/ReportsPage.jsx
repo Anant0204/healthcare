@@ -183,6 +183,17 @@ export function ReportsPage() {
     setPage(1);
   };
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setAppliedFilters((prev) => {
+        if (prev.search === filters.search) return prev;
+        setPage(1);
+        return { ...prev, search: filters.search };
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [filters.search]);
+
   const handleExportCsv = async () => {
     if (!selectedKey) return;
     setExporting(true);
@@ -318,9 +329,11 @@ export function ReportsPage() {
       {selectedDefinition && (
         <>
           <Card className="print:hidden">
-            <CardHeader>
-              <CardTitle className="text-base">{selectedDefinition.title}</CardTitle>
-              <CardDescription>{selectedDefinition.description}</CardDescription>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Report Filters &amp; Parameters</CardTitle>
+              <CardDescription>
+                Filter <span className="font-medium text-navy-900">{selectedDefinition.title}</span> by keyword, date range, status, or person.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleGenerate} className="space-y-4">
@@ -476,14 +489,23 @@ export function ReportsPage() {
 
           {/* Summary KPI Cards */}
           {reportData?.summaryCards?.length > 0 && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {reportData.summaryCards.map((card) => (
-                <Card key={card.label}>
-                  <CardContent className="p-4">
-                    <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div
+              className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${
+                reportData.summaryCards.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
+              }`}
+            >
+              {reportData.summaryCards.map((card, idx) => (
+                <Card
+                  key={card.label}
+                  className={`border-l-4 ${
+                    idx === 0 ? 'border-l-navy-900' : 'border-l-teal-600'
+                  }`}
+                >
+                  <CardContent className="px-5 py-5 sm:pt-5">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                       {card.label}
                     </p>
-                    <p className="mt-1 text-2xl font-bold text-navy-900">{card.value}</p>
+                    <p className="mt-1.5 text-2xl font-bold text-navy-900">{card.value}</p>
                   </CardContent>
                 </Card>
               ))}
