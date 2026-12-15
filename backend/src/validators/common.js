@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+export const passwordSchema = z
+  .string()
+  .regex(
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$/,
+    'Password must be at least 12 characters and include uppercase, lowercase, and a number.'
+  );
+
 export const dateOnlySchema = (label) =>
   z
     .string()

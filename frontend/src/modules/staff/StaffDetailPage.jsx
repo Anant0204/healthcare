@@ -108,13 +108,17 @@ export function StaffDetailPage() {
     setSuccessMsg('');
     try {
       const targetUser = linkableUsers.find((u) => u.id === selectedLinkUserId);
-      await updateStaffProfile(id, {
+      const updated = await updateStaffProfile(id, {
         userId: selectedLinkUserId,
         ...(targetUser?.email ? { email: targetUser.email } : {}),
         ...(staff?.updatedAt ? { expectedUpdatedAt: staff.updatedAt } : {}),
       });
       setSelectedLinkUserId('');
-      setSuccessMsg('Login account linked and policy acknowledgements synchronized.');
+      setSuccessMsg(
+        updated.user?.isActive === false
+          ? 'Login account linked and deactivated, because this employee is TERMINATED.'
+          : 'Login account linked and policy acknowledgements synchronized.'
+      );
       await loadData();
     } catch (err) {
       setError(err.message || 'Unable to link user account.');

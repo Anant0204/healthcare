@@ -1,5 +1,6 @@
 import { AppError } from '../utils/AppError.js';
 import { migrateUserPolicyAcknowledgementsToStaff, rethrowIfConflict, syncLinkedUserEmail } from '../utils/staffLinking.js';
+import { deactivateTerminatedLogin } from './userService.js';
 
 const STAFF_USER_SELECT = {
   id: true,
@@ -91,7 +92,7 @@ export async function getStaffProfileById(id, prisma) {
   return staff;
 }
 
-export async function createStaffProfile(data, actorId, prisma) {
+export async function createStaffProfile(data, actor, prisma) {
   requireDb(prisma);
 
   try {
@@ -110,6 +111,9 @@ export async function createStaffProfile(data, actorId, prisma) {
           throw new AppError('This user account is already linked to another staff profile.', 409, 'USER_ALREADY_LINKED');
         }
         await syncLinkedUserEmail(tx, user, resolvedEmail, data.confirmUserEmailSync);
+        if (data.employmentStatus === 'TERMINATED') {
+          await deactivateTerminatedLogin(tx, data.userId, actor);
+        }
       }
 
       const created = await tx.staffProfile.create({
@@ -126,7 +130,7 @@ export async function createStaffProfile(data, actorId, prisma) {
           employmentStatus: data.employmentStatus ?? 'ACTIVE',
           startDate: data.startDate,
           endDate: data.endDate ?? null,
-          createdById: actorId,
+          createdById: actor.id,
         },
         include: STAFF_INCLUDE,
       });
@@ -142,14 +146,21 @@ export async function createStaffProfile(data, actorId, prisma) {
   }
 }
 
-export async function updateStaffProfile(id, data, actorId, prisma) {
+export async function updateStaffProfile(id, data, actor, prisma) {
   requireDb(prisma);
 
   try {
     return await prisma.$transaction(async (tx) => {
       const existing = await tx.staffProfile.findUnique({
         where: { id },
-        select: { id: true, userId: true, email: true, startDate: true, updatedAt: true },
+        select: {
+          id: true,
+          userId: true,
+          email: true,
+          startDate: true,
+          employmentStatus: true,
+          updatedAt: true,
+        },
       });
       if (!existing) {
         throw new AppError('Staff profile not found.', 404, 'STAFF_NOT_FOUND');
@@ -201,7 +212,7 @@ export async function updateStaffProfile(id, data, actorId, prisma) {
           ...(data.employmentStatus !== undefined ? { employmentStatus: data.employmentStatus } : {}),
           ...(data.startDate !== undefined ? { startDate: data.startDate } : {}),
           ...(data.endDate !== undefined ? { endDate: data.endDate } : {}),
-          updatedById: actorId,
+          updatedById: actor.id,
         },
       });
       if (casResult.count === 0) {
@@ -210,6 +221,15 @@ export async function updateStaffProfile(id, data, actorId, prisma) {
           409,
           'VERSION_CONFLICT'
         );
+      }
+
+      // Only when the termination or the link is new, so later edits to a terminated
+      // profile don't undo an administrator's decision to reactivate the login.
+      const nextStatus = data.employmentStatus ?? existing.employmentStatus;
+      const isNewlyTerminated =
+        existing.employmentStatus !== 'TERMINATED' || targetUserId !== existing.userId;
+      if (targetUserId && nextStatus === 'TERMINATED' && isNewlyTerminated) {
+        await deactivateTerminatedLogin(tx, targetUserId, actor);
       }
 
       const updated = await tx.staffProfile.findUnique({

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, LogOut, UserCircle, Shield } from 'lucide-react';
+import { KeyRound, Menu, LogOut, UserCircle, Shield } from 'lucide-react';
 import { useLayout } from '@/hooks/useLayout';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -73,6 +73,13 @@ export function Header() {
         >
           <UserCircle className="h-5 w-5" aria-hidden="true" />
         </div>
+
+        <Button variant="ghost" size="sm" className="gap-1.5 text-navy-800" asChild>
+          <Link to="/account/password" aria-label="Change password" title="Change password">
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+            <span className="hidden xl:inline">Password</span>
+          </Link>
+        </Button>
 
         <Button
           variant="outline"

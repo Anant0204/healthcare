@@ -1,4 +1,5 @@
 import { getPrismaClient } from '../config/prisma.js';
+import { disconnectForumUser } from '../realtime/forumSocket.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   addStaffDocument,
@@ -32,13 +33,16 @@ export const getStaffDetail = asyncHandler(async (req, res) => {
 
 export const postStaff = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
-  const staff = await createStaffProfile(req.body, req.user.id, prisma);
+  const staff = await createStaffProfile(req.body, req.user, prisma);
   res.status(201).json({ success: true, data: { staff } });
 });
 
 export const patchStaff = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
-  const staff = await updateStaffProfile(req.params.id, req.body, req.user.id, prisma);
+  const staff = await updateStaffProfile(req.params.id, req.body, req.user, prisma);
+  if (staff.user?.isActive === false) {
+    disconnectForumUser(req.app.locals.io, staff.user.id);
+  }
   res.status(200).json({ success: true, data: { staff } });
 });
 

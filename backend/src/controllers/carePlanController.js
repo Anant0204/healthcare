@@ -1,5 +1,5 @@
-import { getPrismaClient } from '../config/prisma.js';
-import { asyncHandler } from '../utils/asyncHandler.js';
+import { getPrismaClient } from "../config/prisma.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   addCarePlanReview,
   createCarePlan,
@@ -8,7 +8,7 @@ import {
   listCarePlans,
   updateCarePlan,
   updateCarePlanStatus,
-} from '../services/carePlanService.js';
+} from "../services/carePlanService.js";
 
 export const getCarePlans = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
@@ -36,13 +36,23 @@ export const postCarePlan = asyncHandler(async (req, res) => {
 
 export const patchCarePlan = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
-  const carePlan = await updateCarePlan(req.params.id, req.body, req.user.id, prisma);
+  const carePlan = await updateCarePlan(
+    req.params.id,
+    req.body,
+    req.user.id,
+    prisma,
+  );
   res.status(200).json({ success: true, data: { carePlan } });
 });
 
 export const postCarePlanReview = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
-  const carePlan = await addCarePlanReview(req.params.id, req.body, req.user.id, prisma);
+  const carePlan = await addCarePlanReview(
+    req.params.id,
+    req.body,
+    req.user.id,
+    prisma,
+  );
   res.status(201).json({ success: true, data: { carePlan } });
 });
 
@@ -52,8 +62,7 @@ export const patchCarePlanStatus = asyncHandler(async (req, res) => {
     req.params.id,
     req.body.status,
     req.user.id,
-    prisma
+    prisma,
   );
   res.status(200).json({ success: true, data: { carePlan } });
 });
-

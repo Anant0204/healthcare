@@ -1,7 +1,7 @@
 import { getPrismaClient } from '../config/prisma.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { disconnectForumUser } from '../realtime/forumSocket.js';
-import { createUser, listUsers, updateUser } from '../services/userService.js';
+import { createUser, listUsers, resetUserPassword, updateUser } from '../services/userService.js';
 
 export const getUsers = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
@@ -24,3 +24,8 @@ export const patchUser = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { user } });
 });
 
+export const postResetPassword = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  await resetUserPassword(req.params.id, req.body.password, req.user.id, prisma);
+  res.status(200).json({ success: true, data: { message: 'Password reset successfully.' } });
+});

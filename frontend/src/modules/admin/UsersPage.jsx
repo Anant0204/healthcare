@@ -11,6 +11,7 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
+import { ResetPasswordDialog } from './ResetPasswordDialog';
 
 export function UsersPage() {
   const { user: currentUser, isDemoMode } = useAuth();
@@ -28,6 +29,7 @@ export function UsersPage() {
     roleId: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [resetTarget, setResetTarget] = useState(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -110,14 +112,26 @@ export function UsersPage() {
       key: 'actions',
       header: 'Actions',
       render: (row) => (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={isDemoMode || row.id === currentUser?.id}
-          onClick={() => handleToggleActive(row)}
-        >
-          {row.isActive ? 'Deactivate' : 'Activate'}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isDemoMode || row.id === currentUser?.id}
+            onClick={() => handleToggleActive(row)}
+          >
+            {row.isActive ? 'Deactivate' : 'Activate'}
+          </Button>
+          {row.id !== currentUser?.id && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isDemoMode}
+              onClick={() => setResetTarget(row)}
+            >
+              Reset Password
+            </Button>
+          )}
+        </div>
       ),
     },
   ];
@@ -223,6 +237,18 @@ export function UsersPage() {
           )}
         </CardContent>
       </Card>
+
+      {resetTarget && (
+        <ResetPasswordDialog
+          user={resetTarget}
+          onClose={() => setResetTarget(null)}
+          onDone={() => {
+            setError('');
+            setSuccess(`Password reset for ${resetTarget.email}. Share the new password with them securely.`);
+            setResetTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 }

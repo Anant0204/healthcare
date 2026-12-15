@@ -9,6 +9,7 @@ import {
 } from '@/services/staffService';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,8 @@ export function StaffFormPage() {
   const [currentlyLinkedUser, setCurrentlyLinkedUser] = useState(null);
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [savedStatus, setSavedStatus] = useState('');
+  const [confirmingTermination, setConfirmingTermination] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -67,6 +70,7 @@ export function StaffFormPage() {
 
         if (existingStaff) {
           setCurrentlyLinkedUser(existingStaff.user || null);
+          setSavedStatus(existingStaff.employmentStatus || '');
           setExpectedUpdatedAt(existingStaff.updatedAt || null);
           setForm({
             employeeCode: existingStaff.employeeCode || '',
@@ -136,12 +140,31 @@ export function StaffFormPage() {
     return Object.keys(errs).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const userOptions = [
+    ...(currentlyLinkedUser ? [currentlyLinkedUser] : []),
+    ...linkableUsers.filter((u) => u.id !== currentlyLinkedUser?.id),
+  ];
+
+  // The server deactivates the linked login when a termination or a link is new.
+  const loginToDeactivate =
+    form.employmentStatus === 'TERMINATED' &&
+    (savedStatus !== 'TERMINATED' || form.userId !== (currentlyLinkedUser?.id || ''))
+      ? userOptions.find((u) => u.id === form.userId && u.isActive)
+      : undefined;
+
+  const handleSubmit = (e) => {
     e.preventDefault();
     if (submitting || isDemoMode) return;
     setError('');
     if (!validateClient()) return;
+    if (loginToDeactivate) {
+      setConfirmingTermination(true);
+      return;
+    }
+    save();
+  };
 
+  const save = async () => {
     setSubmitting(true);
     try {
       const basePayload = {
@@ -181,13 +204,9 @@ export function StaffFormPage() {
       setError(err.message || 'Unable to save staff profile.');
     } finally {
       setSubmitting(false);
+      setConfirmingTermination(false);
     }
   };
-
-  const userOptions = [
-    ...(currentlyLinkedUser ? [currentlyLinkedUser] : []),
-    ...linkableUsers.filter((u) => u.id !== currentlyLinkedUser?.id),
-  ];
 
   return (
     <div className="space-y-6">
@@ -407,6 +426,17 @@ export function StaffFormPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={confirmingTermination}
+        title="Terminate and deactivate login?"
+        description={`Saving as TERMINATED also deactivates the login ${loginToDeactivate?.email || ''}. They will be signed out and unable to sign in again.`}
+        confirmLabel="Terminate Employee"
+        loadingLabel="Saving..."
+        loading={submitting}
+        onConfirm={save}
+        onCancel={() => setConfirmingTermination(false)}
+      />
     </div>
   );
 }

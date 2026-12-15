@@ -118,6 +118,14 @@ export async function apiRequest(path, options = {}, { skipAuthRefresh = false }
     }
   }
 
+  // The login was deactivated while in use: end the session instead of failing on every page.
+  if (response.status === 403 && data?.error?.code === 'ACCOUNT_DISABLED' && hadAccessToken) {
+    setAccessToken(null);
+    if (onUnauthorizedCallback) {
+      onUnauthorizedCallback();
+    }
+  }
+
   if (!response.ok) {
     const error = new Error(
       data?.error?.message || `Request failed with status ${response.status}`

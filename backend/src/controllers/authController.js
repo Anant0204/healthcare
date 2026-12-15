@@ -1,7 +1,13 @@
 import { getPrismaClient } from '../config/prisma.js';
 import { getRefreshCookieOptions, REFRESH_COOKIE_NAME } from '../utils/cookies.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { loginDemoUser, loginUser, logoutUser, refreshUserSession } from '../services/authService.js';
+import {
+  changeOwnPassword,
+  loginDemoUser,
+  loginUser,
+  logoutUser,
+  refreshUserSession,
+} from '../services/authService.js';
 
 export const login = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
@@ -98,6 +104,20 @@ export const logout = asyncHandler(async (req, res) => {
     success: true,
     data: { message: 'Signed out successfully.' },
   });
+});
+
+export const changePassword = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  await changeOwnPassword(
+    {
+      userId: req.user.id,
+      currentPassword: req.body.currentPassword,
+      newPassword: req.body.newPassword,
+      rawRefreshToken: req.cookies?.[REFRESH_COOKIE_NAME],
+    },
+    prisma
+  );
+  res.status(200).json({ success: true, data: { message: 'Password changed successfully.' } });
 });
 
 export const me = asyncHandler(async (req, res) => {

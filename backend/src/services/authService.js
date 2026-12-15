@@ -322,3 +322,44 @@ export async function logoutUser({ rawRefreshToken }, prisma) {
   }
 }
 
+/**
+ * Changes the signed-in user's own password. The session making the change stays signed in;
+ * every other session of that user is revoked.
+ */
+export async function changeOwnPassword(
+  { userId, currentPassword, newPassword, rawRefreshToken },
+  prisma
+) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { passwordHash: true },
+  });
+  if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    // 400, not 401: the client treats a 401 as an ended session and signs the user out.
+    throw new AppError('Current password is incorrect.', 400, 'INVALID_CURRENT_PASSWORD');
+  }
+
+  const passwordHash = await bcrypt.hash(newPassword, 12);
+  const currentSession = rawRefreshToken
+    ? await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(rawRefreshToken) },
+        select: { familyId: true },
+      })
+    : null;
+
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { passwordHash } }),
+    prisma.refreshToken.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(currentSession ? { familyId: { not: currentSession.familyId } } : {}),
+      },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
+}

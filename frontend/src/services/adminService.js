@@ -15,6 +15,10 @@ export async function updateUser(id, payload) {
   return res.data.user;
 }
 
+export async function resetUserPassword(id, password) {
+  await apiPost(`/users/${id}/reset-password`, { password });
+}
+
 export async function fetchRoles() {
   const res = await apiGet('/roles');
   return res.data.roles;

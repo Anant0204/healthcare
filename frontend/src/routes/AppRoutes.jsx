@@ -10,6 +10,10 @@ const lazyNamed = (importer, exportName) =>
 
 const LoginPage = lazyNamed(() => import('@/modules/auth/LoginPage'), 'LoginPage');
 const AccessDeniedPage = lazyNamed(() => import('@/modules/auth/AccessDeniedPage'), 'AccessDeniedPage');
+const ChangePasswordPage = lazyNamed(
+  () => import('@/modules/auth/ChangePasswordPage'),
+  'ChangePasswordPage'
+);
 const DashboardPage = lazyNamed(() => import('@/modules/dashboard/DashboardPage'), 'DashboardPage');
 const ModulePlaceholderPage = lazyNamed(
   () => import('@/modules/placeholder/ModulePlaceholderPage'),
@@ -571,6 +575,7 @@ export function AppRoutes() {
         {/* Open to every signed-in staff member */}
         <Route path="/forum" element={<ForumTopicsPage />} />
         <Route path="/forum/:id" element={<ForumTopicPage />} />
+        <Route path="/account/password" element={<ChangePasswordPage />} />
 
         {placeholderRoutes.map((mod) => (
           <Route

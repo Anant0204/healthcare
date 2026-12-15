@@ -31,3 +31,6 @@ export async function fetchCurrentUser() {
   return res.data.user;
 }
 
+export async function changePassword(payload) {
+  await apiPost('/auth/change-password', payload);
+}
