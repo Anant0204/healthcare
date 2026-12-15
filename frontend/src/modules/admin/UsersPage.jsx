@@ -11,7 +11,15 @@ import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
+import { PASSWORD_HINT } from '@/utils/password';
 import { ResetPasswordDialog } from './ResetPasswordDialog';
+
+function formatApiError(err, fallback) {
+  if (Array.isArray(err?.details) && err.details.length > 0) {
+    return err.details.map((d) => d.message).filter(Boolean).join(' ');
+  }
+  return err?.message || fallback;
+}
 
 export function UsersPage() {
   const { user: currentUser, isDemoMode } = useAuth();
@@ -69,7 +77,7 @@ export function UsersPage() {
       }));
       await loadData();
     } catch (err) {
-      setError(err.message || 'Could not create user.');
+      setError(formatApiError(err, 'Could not create user.'));
     } finally {
       setSubmitting(false);
     }
@@ -83,7 +91,7 @@ export function UsersPage() {
       setSuccess(`Updated status for ${target.email}.`);
       await loadData();
     } catch (err) {
-      setError(err.message || 'Could not update user status.');
+      setError(formatApiError(err, 'Could not update user status.'));
     }
   };
 
@@ -162,7 +170,7 @@ export function UsersPage() {
         <CardHeader>
           <CardTitle>Create User Account</CardTitle>
           <CardDescription>
-            Administrator-only user provisioning. Passwords require 12+ characters with uppercase, lowercase, and a number.
+            Administrator-only user provisioning. Passwords require 6+ characters with uppercase, lowercase, and a number.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -193,7 +201,7 @@ export function UsersPage() {
                   required
                 />
               </FormField>
-              <FormField id="user-password" label="Temporary Password" required>
+              <FormField id="user-password" label="Temporary Password" hint={PASSWORD_HINT} required>
                 <PasswordInput
                   id="user-password"
                   value={form.password}

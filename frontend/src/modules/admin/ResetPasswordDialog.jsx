@@ -30,7 +30,10 @@ export function ResetPasswordDialog({ user, onClose, onDone }) {
       await resetUserPassword(user.id, password);
       onDone();
     } catch (err) {
-      setError(err.message || 'Unable to reset password.');
+      const detailMessage = Array.isArray(err?.details) && err.details.length > 0
+        ? err.details.map((d) => d.message).filter(Boolean).join(' ')
+        : '';
+      setError(detailMessage || err.message || 'Unable to reset password.');
       setSubmitting(false);
     }
   };
