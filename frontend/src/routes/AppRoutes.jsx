@@ -136,6 +136,8 @@ const ActionPlanDetailPage = lazyNamed(
   () => import('@/modules/actionPlans/ActionPlanDetailPage'),
   'ActionPlanDetailPage'
 );
+const ForumTopicsPage = lazyNamed(() => import('@/modules/forum/ForumTopicsPage'), 'ForumTopicsPage');
+const ForumTopicPage = lazyNamed(() => import('@/modules/forum/ForumTopicPage'), 'ForumTopicPage');
 
 export function AppRoutes() {
   const implementedIds = new Set([
@@ -153,6 +155,7 @@ export function AppRoutes() {
     'daily-care-notes',
     'medication-records',
     'reports',
+    'staff-forum',
   ]);
   const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
     (mod) => !implementedIds.has(mod.id)
@@ -564,6 +567,10 @@ export function AppRoutes() {
             </PermissionRoute>
           }
         />
+
+        {/* Open to every signed-in staff member */}
+        <Route path="/forum" element={<ForumTopicsPage />} />
+        <Route path="/forum/:id" element={<ForumTopicPage />} />
 
         {placeholderRoutes.map((mod) => (
           <Route

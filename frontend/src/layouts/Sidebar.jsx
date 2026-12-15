@@ -42,14 +42,14 @@ function SidebarContent({ collapsed, onNavigate }) {
                 Beaumont Ridge
               </p>
               <p className="truncate text-[10px] tracking-[0.16em] text-sky-300 uppercase">
-                Complex Care
+                Care Group
               </p>
             </div>
           )}
         </div>
       </div>
 
-      {/* 8 Main Sidebar Menus */}
+      {/* 9 Main Sidebar Menus */}
       <nav aria-label="Primary Navigation" className="flex-1 overflow-y-auto px-2.5 py-4 space-y-1">
         {visibleMenus.map((item) => {
           const Icon = item.icon;

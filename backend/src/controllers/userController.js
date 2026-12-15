@@ -1,5 +1,6 @@
 import { getPrismaClient } from '../config/prisma.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { disconnectForumUser } from '../realtime/forumSocket.js';
 import { createUser, listUsers, updateUser } from '../services/userService.js';
 
 export const getUsers = asyncHandler(async (req, res) => {
@@ -17,6 +18,9 @@ export const postUser = asyncHandler(async (req, res) => {
 export const patchUser = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const user = await updateUser(req.params.id, req.body, req.user.id, prisma);
+  if (user.isActive === false) {
+    disconnectForumUser(req.app.locals.io, user.id);
+  }
   res.status(200).json({ success: true, data: { user } });
 });
 

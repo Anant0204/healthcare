@@ -7,6 +7,7 @@ import { rateLimit } from 'express-rate-limit';
 import { env } from './config/env.js';
 import { corsOptions } from './config/cors.js';
 import apiRoutes from './routes/index.js';
+import { isAuthenticatedForumRequest } from './middleware/forumRateLimit.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 const app = express();
@@ -18,7 +19,8 @@ const apiRateLimiter = rateLimit({
   limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: () => process.env.NODE_ENV !== 'production',
+  // Signed-in forum traffic has its own per-user limit, so staff sharing one office IP don't block each other.
+  skip: (req) => process.env.NODE_ENV !== 'production' || isAuthenticatedForumRequest(req),
   message: {
     success: false,
     error: {

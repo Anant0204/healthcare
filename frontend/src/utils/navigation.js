@@ -14,10 +14,12 @@ import {
   FileText,
   ClipboardCheck,
   ListChecks,
+  MessagesSquare,
 } from 'lucide-react';
 
 /**
- * Strictly the 8 approved main sidebar menus, grouping related scoped modules.
+ * The 9 approved main sidebar menus, grouping related scoped modules.
+ * Items marked `allStaff` are open to every signed-in user and need no permission.
  * Admin pages (/admin/users, /admin/roles) live in the authorised Admin area, not the main sidebar.
  */
 export const MAIN_SIDEBAR_MENUS = [
@@ -67,6 +69,14 @@ export const MAIN_SIDEBAR_MENUS = [
         description: 'Mandatory training matrices, certifications, and competency tracking.',
       },
     ],
+  },
+  {
+    id: 'staff-forum',
+    name: 'Staff Forum',
+    path: '/forum',
+    icon: MessagesSquare,
+    allStaff: true,
+    description: 'Shared discussion area for all staff.',
   },
   {
     id: 'service-users',
@@ -172,6 +182,7 @@ export const PLACEHOLDER_MODULE_ROUTES = MAIN_SIDEBAR_MENUS.flatMap((item) =>
 );
 
 function hasMenuAccess(item, hasPermission) {
+  if (item.allStaff) return true;
   if (Array.isArray(item.anyOf) && item.anyOf.length > 0) {
     return item.anyOf.some((perm) => hasPermission(perm));
   }
@@ -179,7 +190,7 @@ function hasMenuAccess(item, hasPermission) {
 }
 
 /**
- * Filters the 8 main sidebar menus and their submenus based on the user's permissions.
+ * Filters the 9 main sidebar menus and their submenus based on the user's permissions.
  * @param {(permissionKey: string) => boolean} hasPermission
  */
 export function getVisibleSidebarMenus(hasPermission) {

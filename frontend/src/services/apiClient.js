@@ -45,13 +45,21 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_REQUEST_T
   }
 }
 
+/**
+ * Refresh tokens are single-use and shared by all tabs through the cookie. Two tabs refreshing at
+ * the same moment would look like token reuse and end the session, so they take turns.
+ */
+function withRefreshLock(callback) {
+  return navigator.locks ? navigator.locks.request('auth-refresh', callback) : callback();
+}
+
 async function performRefresh() {
   if (!refreshPromise) {
-    refreshPromise = fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
+    refreshPromise = withRefreshLock(() => fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
       headers: { Accept: 'application/json' },
-    })
+    }))
       .then(async (res) => {
         const payload = await res.json().catch(() => null);
         if (!res.ok || !payload?.data?.accessToken) {

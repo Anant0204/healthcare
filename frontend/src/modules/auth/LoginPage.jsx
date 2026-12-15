@@ -89,7 +89,7 @@ export function LoginPage() {
             Beaumont Ridge
           </h1>
           <p className="text-xs font-medium tracking-[0.22em] text-slate-600 uppercase">
-            Complex Care
+            Care Group
           </p>
         </div>
 

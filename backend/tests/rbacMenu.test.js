@@ -59,14 +59,15 @@ function makeHasPermission(roleName) {
   return (key) => set.has(key);
 }
 
-describe('Role-Based 8-Menu Sidebar Visibility', () => {
-  it('ADMIN sees all 8 main menus and all submenus', () => {
+describe('Role-Based 9-Menu Sidebar Visibility', () => {
+  it('ADMIN sees all 9 main menus and all submenus', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('ADMIN'));
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
         'Staff & HR',
+        'Staff Forum',
         'Service Users',
         'Care Plans & Risk',
         'Daily Care Notes',
@@ -80,20 +81,21 @@ describe('Role-Based 8-Menu Sidebar Visibility', () => {
     assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 4);
   });
 
-  it('CARE_MANAGER sees all 8 main menus without Admin permissions', () => {
+  it('CARE_MANAGER sees all 9 main menus without Admin permissions', () => {
     const hasPerm = makeHasPermission('CARE_MANAGER');
     const menus = getVisibleSidebarMenus(hasPerm);
-    assert.equal(menus.length, 8);
+    assert.equal(menus.length, 9);
     assert.equal(hasPerm('users:manage'), false);
     assert.equal(hasPerm('roles:manage'), false);
   });
 
-  it('NURSE sees only the 6 assigned main menus (including Policies via policies:acknowledge)', () => {
+  it('NURSE sees only the 7 assigned main menus (including Policies via policies:acknowledge)', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('NURSE'));
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
+        'Staff Forum',
         'Service Users',
         'Care Plans & Risk',
         'Daily Care Notes',
@@ -111,12 +113,13 @@ describe('Role-Based 8-Menu Sidebar Visibility', () => {
     );
   });
 
-  it('CARE_WORKER sees only the 4 assigned main menus (including Policies via policies:acknowledge)', () => {
+  it('CARE_WORKER sees only the 5 assigned main menus (including Policies via policies:acknowledge)', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('CARE_WORKER'));
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
+        'Staff Forum',
         'Care Plans & Risk',
         'Daily Care Notes',
         'Compliance & Governance',

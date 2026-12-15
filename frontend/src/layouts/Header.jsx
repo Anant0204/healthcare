@@ -32,7 +32,7 @@ export function Header() {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="truncate text-sm sm:text-base font-semibold text-navy-900">
-              Beaumont Ridge Complex Care
+              Beaumont Ridge Care Group
             </span>
             {isDemoMode && (
               <Badge variant="warning" className="shrink-0">

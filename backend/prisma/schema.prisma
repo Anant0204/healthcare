@@ -116,6 +116,11 @@ model User {
   createdActionPlans      ActionPlan[]            @relation("ActionPlanCreatedBy")
   updatedActionPlans      ActionPlan[]            @relation("ActionPlanUpdatedBy")
 
+  // Staff Forum
+  createdForumTopics      ForumTopic[]            @relation("ForumTopicCreatedBy")
+  forumMessages           ForumMessage[]          @relation("ForumMessageAuthor")
+  deletedForumMessages    ForumMessage[]          @relation("ForumMessageDeletedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -1021,4 +1026,37 @@ model ActionPlan {
   @@index([complianceRecordId])
   @@index([riskControlActionId])
   @@map("action_plans")
+}
+
+// Staff Forum
+
+model ForumTopic {
+  id             String         @id @default(uuid())
+  title          String
+  createdById    String
+  createdBy      User           @relation("ForumTopicCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime       @default(now())
+  lastActivityAt DateTime       @default(now())
+  messages       ForumMessage[]
+
+  @@index([lastActivityAt])
+  @@index([createdById])
+  @@map("forum_topics")
+}
+
+model ForumMessage {
+  id          String     @id @default(uuid())
+  topicId     String
+  topic       ForumTopic @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  authorId    String
+  author      User       @relation("ForumMessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  body        String
+  createdAt   DateTime   @default(now())
+  deletedAt   DateTime?
+  deletedById String?
+  deletedBy   User?      @relation("ForumMessageDeletedBy", fields: [deletedById], references: [id], onDelete: SetNull)
+
+  @@index([topicId, createdAt, id])
+  @@index([authorId])
+  @@map("forum_messages")
 }
