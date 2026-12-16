@@ -386,10 +386,99 @@ export async function getFamilyDashboard(familyAccountId) {
   );
 
   const notifications = await listFamilyNotifications(familyAccountId);
+  const now = new Date();
+
+  const summaryByServiceUser = {};
+  await Promise.all(
+    activeGrantedLinks.map(async (link) => {
+      const suId = link.serviceUser.id;
+      const canView = (mod) => Boolean(link.modulePermissions?.find((m) => m.module === mod)?.canView);
+
+      const feedbackTypes = [];
+      if (canView('FEEDBACK')) feedbackTypes.push('COMPLIMENT', 'SUGGESTION');
+      if (canView('CONCERNS')) feedbackTypes.push('QUESTION', 'CONCERN');
+
+      const [
+        latestCareUpdate,
+        upcomingAppointmentsCount,
+        nextAppointment,
+        recentActivitiesCount,
+        latestActivity,
+        conversationsCount,
+        sharedDocumentsCount,
+        pendingResponsesCount,
+      ] = await Promise.all([
+        canView('CARE_UPDATES')
+          ? prisma.familyCareUpdate.findFirst({
+              where: { serviceUserId: suId, status: 'PUBLISHED' },
+              orderBy: { publishedAt: 'desc' },
+              select: { id: true, title: true, summaryText: true, category: true, wellbeingMood: true, publishedAt: true },
+            })
+          : null,
+        canView('APPOINTMENTS')
+          ? prisma.serviceUserAppointment.count({
+              where: { serviceUserId: suId, shareWithFamily: true, startsAt: { gte: now }, status: { not: 'CANCELLED' } },
+            })
+          : null,
+        canView('APPOINTMENTS')
+          ? prisma.serviceUserAppointment.findFirst({
+              where: { serviceUserId: suId, shareWithFamily: true, startsAt: { gte: now }, status: { not: 'CANCELLED' } },
+              orderBy: { startsAt: 'asc' },
+              select: { id: true, title: true, startsAt: true, location: true },
+            })
+          : null,
+        canView('ACTIVITIES')
+          ? prisma.serviceUserActivity.count({
+              where: { serviceUserId: suId, visibility: 'AUTHORISED_FAMILY' },
+            })
+          : null,
+        canView('ACTIVITIES')
+          ? prisma.serviceUserActivity.findFirst({
+              where: { serviceUserId: suId, visibility: 'AUTHORISED_FAMILY' },
+              orderBy: { occurredAt: 'desc' },
+              select: { id: true, title: true, occurredAt: true },
+            })
+          : null,
+        canView('MESSAGES')
+          ? prisma.familyConversation.count({
+              where: { linkId: link.id, serviceUserId: suId, isClosed: false },
+            })
+          : null,
+        canView('DOCUMENTS')
+          ? prisma.familySharedDocument.count({
+              where: { serviceUserId: suId, status: 'PUBLISHED' },
+            })
+          : null,
+        feedbackTypes.length > 0
+          ? prisma.familyFeedbackItem.count({
+              where: {
+                linkId: link.id,
+                serviceUserId: suId,
+                type: { in: feedbackTypes },
+                status: { in: ['OPEN', 'IN_REVIEW'] },
+              },
+            })
+          : null,
+      ]);
+
+      summaryByServiceUser[suId] = {
+        latestCareUpdate,
+        upcomingAppointmentsCount,
+        nextAppointment,
+        recentActivitiesCount,
+        latestActivity,
+        conversationsCount,
+        sharedDocumentsCount,
+        pendingResponsesCount,
+      };
+    })
+  );
+
   return {
     familyAccount: me,
     authorisedServiceUsers: activeGrantedLinks,
     unreadNotifications: notifications.filter((n) => !n.readAt).length,
+    summaryByServiceUser,
   };
 }
 

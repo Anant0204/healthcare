@@ -14,6 +14,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Send,
+  LayoutDashboard,
+  FolderOpen,
+  ClipboardList,
+  ShieldCheck,
+  ArrowRight,
+  Clock,
+  Loader2,
 } from 'lucide-react';
 import {
   createFamilyConcern,
@@ -44,23 +51,115 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 
-const TABS = [
-  { id: 'overview', label: 'Family Dashboard', icon: HeartHandshake },
+const NAV_ITEMS = [
+  { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'updates', label: 'Care Updates', icon: Sparkles, perm: 'CARE_UPDATES' },
   { id: 'appointments', label: 'Appointments', icon: CalendarClock, perm: 'APPOINTMENTS' },
-  { id: 'care-plans', label: 'Care Plans', icon: FileText, perm: 'CARE_PLANS' },
-  { id: 'activities', label: 'Activities', icon: Sparkles, perm: 'ACTIVITIES' },
-  { id: 'messages', label: 'Communication', icon: MessageSquare, perm: 'MESSAGES' },
-  { id: 'documents', label: 'Documents', icon: FileText, perm: 'DOCUMENTS' },
+  { id: 'care-plans', label: 'Care Plans', icon: ClipboardList, perm: 'CARE_PLANS' },
+  { id: 'activities', label: 'Activities', icon: HeartHandshake, perm: 'ACTIVITIES' },
+  { id: 'messages', label: 'Messages', icon: MessageSquare, perm: 'MESSAGES' },
+  { id: 'documents', label: 'Documents', icon: FolderOpen, perm: 'DOCUMENTS' },
   { id: 'feedback', label: 'Feedback', icon: ThumbsUp, perm: 'FEEDBACK' },
   { id: 'concerns', label: 'Concerns', icon: HelpCircle, perm: 'CONCERNS' },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'contact', label: 'Contact Details', icon: User },
 ];
 
+const DASHBOARD_SECTION_CARDS = [
+  {
+    id: 'updates',
+    title: 'Care Updates',
+    description: 'Read approved wellbeing and progress updates shared by the care team.',
+    icon: Sparkles,
+    perm: 'CARE_UPDATES',
+    accent: 'bg-teal-50 text-teal-700 border-teal-200',
+  },
+  {
+    id: 'appointments',
+    title: 'Appointments',
+    description: 'View upcoming health visits, clinical reviews, and important dates.',
+    icon: CalendarClock,
+    perm: 'APPOINTMENTS',
+    accent: 'bg-sky-50 text-sky-700 border-sky-200',
+  },
+  {
+    id: 'care-plans',
+    title: 'Care Plans',
+    description: 'Access approved care plan summaries, goals, and support guidance.',
+    icon: ClipboardList,
+    perm: 'CARE_PLANS',
+    accent: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  },
+  {
+    id: 'activities',
+    title: 'Activities & Social Engagement',
+    description: 'See recent social events, hobbies, and community engagement updates.',
+    icon: HeartHandshake,
+    perm: 'ACTIVITIES',
+    accent: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+  {
+    id: 'messages',
+    title: 'Communication',
+    description: 'Send and receive secure messages with authorised staff and management.',
+    icon: MessageSquare,
+    perm: 'MESSAGES',
+    accent: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+  },
+  {
+    id: 'documents',
+    title: 'Documents',
+    description: 'View approved documents, letters, and family information packs.',
+    icon: FolderOpen,
+    perm: 'DOCUMENTS',
+    accent: 'bg-amber-50 text-amber-700 border-amber-200',
+  },
+  {
+    id: 'feedback',
+    title: 'Feedback',
+    description: 'Share compliments and suggestions directly with the care service.',
+    icon: ThumbsUp,
+    perm: 'FEEDBACK',
+    accent: 'bg-violet-50 text-violet-700 border-violet-200',
+  },
+  {
+    id: 'concerns',
+    title: 'Concerns',
+    description: 'Raise questions or concerns and track responses from management.',
+    icon: HelpCircle,
+    perm: 'CONCERNS',
+    accent: 'bg-rose-50 text-rose-700 border-rose-200',
+  },
+];
+
+function formatDate(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatDateTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function getInitials(firstName = '', lastName = '') {
+  return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase() || 'SU';
+}
+
 export function FamilyPortalPage() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [tabLoading, setTabLoading] = useState(false);
   const [dashboard, setDashboard] = useState(null);
   const [selectedSuId, setSelectedSuId] = useState('');
   const [activeTab, setActiveTab] = useState('overview');
@@ -69,7 +168,13 @@ export function FamilyPortalPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  const [profileForm, setProfileForm] = useState({ phone: '', addressLine1: '', city: '', postcode: '', preferredContactMethod: 'EMAIL' });
+  const [profileForm, setProfileForm] = useState({
+    phone: '',
+    addressLine1: '',
+    city: '',
+    postcode: '',
+    preferredContactMethod: 'EMAIL',
+  });
   const [msgForm, setMsgForm] = useState({ subject: '', body: '' });
   const [activeConvId, setActiveConvId] = useState('');
   const [messages, setMessages] = useState([]);
@@ -107,8 +212,12 @@ export function FamilyPortalPage() {
       }
       const notifRes = await fetchFamilyNotifications().catch(() => ({ data: { items: [] } }));
       setNotifications(notifRes.data?.items || []);
-    } catch {
-      navigate('/family/login', { replace: true });
+    } catch (err) {
+      if (err?.status === 401 || err?.status === 403) {
+        navigate('/family/login', { replace: true });
+      } else {
+        setError(err?.message || 'Unable to load Family Portal dashboard.');
+      }
     } finally {
       setLoading(false);
     }
@@ -118,7 +227,10 @@ export function FamilyPortalPage() {
     loadDashboard();
   }, []);
 
-  const currentLink = (dashboard?.authorisedServiceUsers || []).find((l) => l.serviceUser.id === selectedSuId);
+  const links = dashboard?.authorisedServiceUsers || [];
+  const currentLink = links.find((l) => l.serviceUser.id === selectedSuId) || links[0] || null;
+  const activeSummary = currentLink ? dashboard?.summaryByServiceUser?.[currentLink.serviceUser.id] || {} : {};
+
   const hasModulePerm = (permKey) => {
     if (!permKey) return true;
     const p = currentLink?.modulePermissions?.find((m) => m.module === permKey);
@@ -127,13 +239,28 @@ export function FamilyPortalPage() {
 
   const loadTabData = async (tab = activeTab, suId = selectedSuId) => {
     setError('');
-    if (tab === 'notifications') {
-      const res = await fetchFamilyNotifications();
-      setNotifications(res.data?.items || []);
+    if (tab === 'overview' || tab === 'contact') {
+      setTabLoading(false);
       return;
     }
-    if (!suId || tab === 'overview' || tab === 'contact') return;
+    if (tab === 'notifications') {
+      setTabLoading(true);
+      try {
+        const res = await fetchFamilyNotifications();
+        setNotifications(res.data?.items || []);
+      } catch (err) {
+        setError(err.message || 'Could not load notifications.');
+      } finally {
+        setTabLoading(false);
+      }
+      return;
+    }
+    if (!suId) {
+      setTabData([]);
+      return;
+    }
 
+    setTabLoading(true);
     try {
       let res;
       if (tab === 'updates') res = await fetchFamilyCareUpdates(suId);
@@ -148,12 +275,26 @@ export function FamilyPortalPage() {
     } catch (err) {
       setTabData([]);
       setError(err.message || 'Access is not currently enabled for this section.');
+    } finally {
+      setTabLoading(false);
     }
   };
 
   useEffect(() => {
     loadTabData(activeTab, selectedSuId);
   }, [activeTab, selectedSuId]);
+
+  const handleSelectSection = (tabId) => {
+    setActiveTab(tabId);
+    setActiveConvId('');
+    setSuccess('');
+    setError('');
+    if (tabId === 'concerns') {
+      setFbForm({ type: 'CONCERN', subject: '', description: '' });
+    } else if (tabId === 'feedback') {
+      setFbForm({ type: 'COMPLIMENT', subject: '', description: '' });
+    }
+  };
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -197,7 +338,13 @@ export function FamilyPortalPage() {
     setError('');
     try {
       const payload = {
-        type: isConcern ? (fbForm.type === 'QUESTION' ? 'QUESTION' : 'CONCERN') : (fbForm.type === 'SUGGESTION' ? 'SUGGESTION' : 'COMPLIMENT'),
+        type: isConcern
+          ? fbForm.type === 'QUESTION'
+            ? 'QUESTION'
+            : 'CONCERN'
+          : fbForm.type === 'SUGGESTION'
+            ? 'SUGGESTION'
+            : 'COMPLIMENT',
         subject: fbForm.subject,
         description: fbForm.description,
       };
@@ -217,29 +364,48 @@ export function FamilyPortalPage() {
   };
 
   if (loading) {
-    return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-600">Loading Beaumont Connect Family Portal...</div>;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white text-sm text-slate-600">
+        <Loader2 className="mr-2 h-4 w-4 animate-spin text-teal-600" />
+        Loading Beaumont Connect Family Portal...
+      </div>
+    );
   }
 
   const acc = dashboard?.familyAccount;
-  const links = dashboard?.authorisedServiceUsers || [];
+  const unreadCount = dashboard?.unreadNotifications || 0;
+  const currentTabMeta = NAV_ITEMS.find((t) => t.id === activeTab);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-teal-50/50 to-slate-50">
-      <header className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+    <div className="min-h-screen bg-slate-50/70">
+      {/* Top Header */}
+      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-600 text-white">
-              <HeartHandshake className="h-5 w-5" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
+              <HeartHandshake className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-base font-bold text-navy-900">Beaumont Connect Family Portal</h1>
-              <p className="text-xs text-slate-500">Welcome, {acc?.firstName} {acc?.lastName}</p>
+              <h1 className="text-base font-bold text-navy-900 sm:text-lg">
+                Beaumont Connect Family Portal
+              </h1>
+              <p className="text-xs text-slate-600">
+                Welcome back, <span className="font-medium text-navy-900">{acc?.firstName} {acc?.lastName}</span>
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             {links.length > 0 && (
-              <Select value={selectedSuId} onChange={(e) => setSelectedSuId(e.target.value)} className="w-56">
+              <Select
+                aria-label="Select authorised relative"
+                value={selectedSuId}
+                onChange={(e) => {
+                  setSelectedSuId(e.target.value);
+                  setActiveConvId('');
+                }}
+                className="w-44 sm:w-56 text-sm"
+              >
                 {links.map((l) => (
                   <option key={l.serviceUser.id} value={l.serviceUser.id}>
                     {l.serviceUser.firstName} {l.serviceUser.lastName}
@@ -247,226 +413,778 @@ export function FamilyPortalPage() {
                 ))}
               </Select>
             )}
-            <Button variant="outline" size="sm" onClick={handleLogout}>
+
+            <button
+              type="button"
+              onClick={() => handleSelectSection('notifications')}
+              aria-label="Notifications"
+              title="Notifications"
+              className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectSection('contact')}
+              aria-label="Contact Details & Profile"
+              title="Contact Details"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors"
+            >
+              <User className="h-4 w-4" />
+            </button>
+
+            <Button variant="outline" size="sm" onClick={handleLogout} className="gap-1.5">
               <LogOut className="h-4 w-4" />
-              <span>Sign Out</span>
+              <span className="hidden sm:inline">Sign Out</span>
             </Button>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
-        <nav aria-label="Family Portal Navigation" className="flex flex-wrap gap-2">
-          {TABS.filter((t) => hasModulePerm(t.perm)).map((t) => {
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        {/* Mobile Compact Navigation */}
+        <nav
+          aria-label="Family Portal Mobile Navigation"
+          className="mb-5 flex gap-2 overflow-x-auto pb-2 lg:hidden"
+        >
+          {NAV_ITEMS.filter((t) => hasModulePerm(t.perm)).map((t) => {
             const Icon = t.icon;
+            const active = activeTab === t.id;
             return (
-              <Button
+              <button
                 key={t.id}
-                size="sm"
-                variant={activeTab === t.id ? 'default' : 'outline'}
-                onClick={() => {
-                  setActiveTab(t.id);
-                  setActiveConvId('');
-                  setSuccess('');
-                }}
+                type="button"
+                onClick={() => handleSelectSection(t.id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-navy-900 text-white shadow-xs'
+                    : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5" />
                 <span>{t.label}</span>
-                {t.id === 'notifications' && dashboard?.unreadNotifications > 0 && (
-                  <Badge variant="danger" className="ml-1">{dashboard.unreadNotifications}</Badge>
+                {t.id === 'notifications' && unreadCount > 0 && (
+                  <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    {unreadCount}
+                  </span>
                 )}
-              </Button>
+              </button>
             );
           })}
         </nav>
 
-        {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
-        {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
+        <div className="flex flex-col gap-6 lg:flex-row">
+          {/* Desktop Sidebar Navigation */}
+          <aside className="hidden lg:block lg:w-64 lg:shrink-0">
+            <div className="sticky top-20 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Family Portal Menu
+              </p>
+              <nav aria-label="Family Portal Navigation" className="space-y-1">
+                {NAV_ITEMS.filter((t) => hasModulePerm(t.perm)).map((t) => {
+                  const Icon = t.icon;
+                  const active = activeTab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleSelectSection(t.id)}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                        active
+                          ? 'bg-teal-50 text-teal-800 border border-teal-200/80'
+                          : 'text-slate-700 hover:bg-slate-50 hover:text-navy-900'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className={`h-4 w-4 ${active ? 'text-teal-700' : 'text-slate-400'}`} />
+                        <span>{t.label}</span>
+                      </span>
+                      {t.id === 'notifications' && unreadCount > 0 && (
+                        <Badge variant="danger">{unreadCount}</Badge>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+          </aside>
 
-        {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Card>
-              <CardHeader>
-                <CardTitle>Authorised Access</CardTitle>
-                <CardDescription>Only sections explicitly consented and enabled by the care team are shown.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm">
-                {links.length === 0 ? (
-                  <p className="text-slate-500">No active consented relative links yet. Please contact the care team.</p>
-                ) : (
-                  links.map((l) => (
-                    <div key={l.id} className="rounded-lg border border-slate-200 p-3">
-                      <p className="font-semibold text-navy-900">{l.serviceUser.firstName} {l.serviceUser.lastName}</p>
-                      <p className="text-xs text-slate-500">{l.relationshipType.replace(/_/g, ' ')}</p>
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader><CardTitle>Unread Notifications</CardTitle></CardHeader>
-              <CardContent><p className="text-3xl font-bold text-teal-700">{dashboard?.unreadNotifications || 0}</p></CardContent>
-            </Card>
-          </div>
-        )}
-
-        {(activeTab === 'updates' || activeTab === 'care-plans' || activeTab === 'appointments' || activeTab === 'activities' || activeTab === 'documents') && (
-          <Card>
-            <CardHeader><CardTitle>{TABS.find((t) => t.id === activeTab)?.label}</CardTitle></CardHeader>
-            <CardContent className="space-y-3">
-              {tabData.length === 0 ? (
-                <p className="text-sm text-slate-500">No shared items available yet.</p>
-              ) : (
-                tabData.map((item) => (
-                  <div key={item.id} className="rounded-lg border border-slate-200 bg-white p-4 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-semibold text-navy-900">{item.title}</p>
-                      <Badge variant="teal">{item.category || item.appointmentType || item.status || 'Shared'}</Badge>
-                    </div>
-                    <p className="text-sm text-slate-700 whitespace-pre-line">
-                      {item.summaryText || item.approvedSummary || item.description || item.familyVisibleNote || item.originalFilename}
-                    </p>
-                    {item.goalsSummary && <p className="text-xs text-slate-500">Goals: {item.goalsSummary}</p>}
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
-        )}
-
-        {activeTab === 'messages' && (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader><CardTitle>Conversations with Care Team</CardTitle></CardHeader>
-              <CardContent className="space-y-2">
-                {tabData.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={async () => {
-                      setActiveConvId(c.id);
-                      const res = await fetchFamilyMessages(selectedSuId, c.id);
-                      setMessages(res.data?.items || []);
-                    }}
-                    className={`w-full rounded-lg border p-3 text-left ${activeConvId === c.id ? 'border-teal-500 bg-teal-50/50' : 'border-slate-200'}`}
-                  >
-                    <p className="font-semibold text-sm text-navy-900">{c.subject}</p>
-                    <p className="text-xs text-slate-500 truncate">{c.messages?.[0]?.body || ''}</p>
-                  </button>
-                ))}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader><CardTitle>{activeConvId ? 'Conversation Thread' : 'Start New Message'}</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                {activeConvId && (
-                  <div className="max-h-60 space-y-2 overflow-y-auto rounded-lg border border-slate-200 p-3 bg-slate-50">
-                    {messages.map((m) => (
-                      <div key={m.id} className={`rounded-lg p-2 text-xs ${m.senderType === 'FAMILY' ? 'bg-teal-600 text-white ml-6' : 'bg-white border border-slate-200 mr-6'}`}>
-                        <p>{m.body}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <form onSubmit={handleSendMessage} className="space-y-3">
-                  {!activeConvId && (
-                    <FormField id="fm-subj" label="Subject" required>
-                      <Input id="fm-subj" value={msgForm.subject} onChange={(e) => setMsgForm({ ...msgForm, subject: e.target.value })} required />
-                    </FormField>
-                  )}
-                  <FormField id="fm-body" label="Message" required>
-                    <Textarea id="fm-body" rows={3} value={msgForm.body} onChange={(e) => setMsgForm({ ...msgForm, body: e.target.value })} required />
-                  </FormField>
-                  <Button type="submit"><Send className="h-4 w-4" /><span>Send Message</span></Button>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {(activeTab === 'feedback' || activeTab === 'concerns') && (
-          <Card>
-            <CardHeader><CardTitle>{activeTab === 'concerns' ? 'Raise a Question or Concern' : 'Submit Feedback'}</CardTitle></CardHeader>
-            <CardContent className="space-y-6">
-              <form onSubmit={(e) => handleSubmitFeedback(e, activeTab === 'concerns')} className="space-y-4">
-                <FormField id="fb-type" label="Type">
-                  <Select id="fb-type" value={fbForm.type} onChange={(e) => setFbForm({ ...fbForm, type: e.target.value })}>
-                    {activeTab === 'concerns' ? (
-                      <>
-                        <option value="CONCERN">Concern</option>
-                        <option value="QUESTION">Question</option>
-                      </>
-                    ) : (
-                      <>
-                        <option value="COMPLIMENT">Compliment</option>
-                        <option value="SUGGESTION">Suggestion</option>
-                      </>
-                    )}
-                  </Select>
-                </FormField>
-                <FormField id="fb-subj" label="Subject" required>
-                  <Input id="fb-subj" value={fbForm.subject} onChange={(e) => setFbForm({ ...fbForm, subject: e.target.value })} required />
-                </FormField>
-                <FormField id="fb-desc" label="Details" required>
-                  <Textarea id="fb-desc" rows={3} value={fbForm.description} onChange={(e) => setFbForm({ ...fbForm, description: e.target.value })} required />
-                </FormField>
-                <Button type="submit">Submit</Button>
-              </form>
-              <div className="space-y-2">
-                {tabData.map((f) => (
-                  <div key={f.id} className="rounded-lg border border-slate-200 p-3 text-sm">
-                    <div className="flex justify-between"><span className="font-semibold">{f.subject}</span><Badge variant="neutral">{f.status}</Badge></div>
-                    <p className="text-slate-600">{f.description}</p>
-                    {f.staffResponse && <p className="mt-1 text-xs text-teal-700 font-medium">Staff Response: {f.staffResponse}</p>}
-                  </div>
-                ))}
+          {/* Main Content Area */}
+          <main className="min-w-0 flex-1 space-y-6">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
-            </CardContent>
-          </Card>
-        )}
+            )}
+            {success && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-teal-200 bg-teal-50 p-3.5 text-sm text-teal-800"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{success}</span>
+              </div>
+            )}
 
-        {activeTab === 'notifications' && (
-          <Card>
-            <CardHeader><CardTitle>Notifications</CardTitle></CardHeader>
-            <CardContent className="space-y-2">
-              {notifications.length === 0 ? <p className="text-sm text-slate-500">No notifications.</p> : notifications.map((n) => (
-                <div key={n.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3">
-                  <div>
-                    <p className="font-semibold text-sm">{n.title}</p>
-                    <p className="text-xs text-slate-500">{n.message}</p>
+            {/* OVERVIEW / MAIN DASHBOARD */}
+            {activeTab === 'overview' && (
+              <div className="space-y-6">
+                {/* Authorised Relative Card */}
+                {links.length === 0 ? (
+                  <Card className="border-slate-200 bg-white shadow-xs">
+                    <CardHeader>
+                      <CardTitle className="text-navy-900">No Active Authorised Relative</CardTitle>
+                      <CardDescription>
+                        Your family account is signed in, but no active consented relative link is currently enabled.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="text-sm text-slate-600">
+                      Please contact the care team if you believe you should have access to updates for your relative.
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card className="overflow-hidden border-slate-200 bg-white shadow-xs">
+                    <div className="bg-gradient-to-r from-navy-900 to-teal-800 px-6 py-4 text-white">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-4">
+                          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-white/30 bg-white/15 text-lg font-bold text-white">
+                            {getInitials(currentLink.serviceUser.firstName, currentLink.serviceUser.lastName)}
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h2 className="text-lg font-bold">
+                                {currentLink.serviceUser.firstName} {currentLink.serviceUser.lastName}
+                              </h2>
+                              {currentLink.serviceUser.preferredName && (
+                                <span className="text-xs text-teal-100">
+                                  ({currentLink.serviceUser.preferredName})
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-teal-100 mt-0.5">
+                              Relationship: {currentLink.relationshipType.replace(/_/g, ' ')}
+                              {currentLink.isPrimaryNextOfKin ? ' • Primary Next of Kin' : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-medium text-emerald-100 border border-emerald-300/30">
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            Active &amp; Consented
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <CardContent className="p-5 sm:p-6">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-1">
+                          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            Last Approved Care Update
+                          </p>
+                          {!hasModulePerm('CARE_UPDATES') ? (
+                            <p className="text-sm text-slate-500">
+                              Care Updates sharing is not currently enabled for this link.
+                            </p>
+                          ) : activeSummary.latestCareUpdate ? (
+                            <div>
+                              <p className="font-semibold text-navy-900">
+                                {activeSummary.latestCareUpdate.title}
+                              </p>
+                              <p className="text-sm text-slate-600 line-clamp-2 mt-0.5">
+                                {activeSummary.latestCareUpdate.summaryText}
+                              </p>
+                              <p className="text-xs text-slate-400 mt-1 flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                Published {formatDate(activeSummary.latestCareUpdate.publishedAt)}
+                              </p>
+                            </div>
+                          ) : (
+                            <p className="text-sm text-slate-500">No approved updates have been published yet.</p>
+                          )}
+                        </div>
+
+                        {hasModulePerm('CARE_UPDATES') && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleSelectSection('updates')}
+                            className="shrink-0"
+                          >
+                            View Updates
+                            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Dashboard Summary Cards (Real Permission-Gated Data Only) */}
+                {links.length > 0 && (
+                  <section aria-label="Dashboard Summary">
+                    <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
+                      At a Glance
+                    </h2>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                      <Card className="border-slate-200 bg-white shadow-xs">
+                        <CardContent className="p-4 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-slate-500">Latest Care Update</p>
+                            <p className="mt-1 font-semibold text-navy-900 truncate">
+                              {!hasModulePerm('CARE_UPDATES')
+                                ? 'Not enabled'
+                                : activeSummary.latestCareUpdate?.title || 'None published yet'}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {activeSummary.latestCareUpdate?.publishedAt
+                                ? formatDate(activeSummary.latestCareUpdate.publishedAt)
+                                : 'Approved wellbeing updates'}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-teal-50 p-2.5 text-teal-700">
+                            <Sparkles className="h-5 w-5" />
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-slate-200 bg-white shadow-xs">
+                        <CardContent className="p-4 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-slate-500">Upcoming Appointments</p>
+                            <p className="mt-1 text-2xl font-bold text-navy-900">
+                              {hasModulePerm('APPOINTMENTS') ? activeSummary.upcomingAppointmentsCount ?? 0 : '—'}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500 truncate">
+                              {!hasModulePerm('APPOINTMENTS')
+                                ? 'Not enabled'
+                                : activeSummary.nextAppointment
+                                  ? `Next: ${formatDate(activeSummary.nextAppointment.startsAt)}`
+                                  : 'No upcoming dates shared'}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-sky-50 p-2.5 text-sky-700">
+                            <CalendarClock className="h-5 w-5" />
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-slate-200 bg-white shadow-xs">
+                        <CardContent className="p-4 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-slate-500">Recent Activities</p>
+                            <p className="mt-1 text-2xl font-bold text-navy-900">
+                              {hasModulePerm('ACTIVITIES') ? activeSummary.recentActivitiesCount ?? 0 : '—'}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500 truncate">
+                              {!hasModulePerm('ACTIVITIES')
+                                ? 'Not enabled'
+                                : activeSummary.latestActivity?.title || 'Social & engagement updates'}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-700">
+                            <HeartHandshake className="h-5 w-5" />
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-slate-200 bg-white shadow-xs">
+                        <CardContent className="p-4 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-slate-500">Active Conversations</p>
+                            <p className="mt-1 text-2xl font-bold text-navy-900">
+                              {hasModulePerm('MESSAGES') ? activeSummary.conversationsCount ?? 0 : '—'}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {hasModulePerm('MESSAGES')
+                                ? `${unreadCount} unread portal notification${unreadCount === 1 ? '' : 's'}`
+                                : 'Not enabled'}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-cyan-50 p-2.5 text-cyan-700">
+                            <MessageSquare className="h-5 w-5" />
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-slate-200 bg-white shadow-xs">
+                        <CardContent className="p-4 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-slate-500">Shared Documents</p>
+                            <p className="mt-1 text-2xl font-bold text-navy-900">
+                              {hasModulePerm('DOCUMENTS') ? activeSummary.sharedDocumentsCount ?? 0 : '—'}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {hasModulePerm('DOCUMENTS') ? 'Approved files available' : 'Not enabled'}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-amber-50 p-2.5 text-amber-700">
+                            <FolderOpen className="h-5 w-5" />
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      <Card className="border-slate-200 bg-white shadow-xs">
+                        <CardContent className="p-4 flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-slate-500">Pending Responses</p>
+                            <p className="mt-1 text-2xl font-bold text-navy-900">
+                              {hasModulePerm('FEEDBACK') || hasModulePerm('CONCERNS')
+                                ? activeSummary.pendingResponsesCount ?? 0
+                                : '—'}
+                            </p>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {hasModulePerm('FEEDBACK') || hasModulePerm('CONCERNS')
+                                ? 'Open feedback & concerns'
+                                : 'Not enabled'}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-rose-50 p-2.5 text-rose-700">
+                            <HelpCircle className="h-5 w-5" />
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                  </section>
+                )}
+
+                {/* 8 Main Dashboard Section Cards */}
+                <section aria-label="Family Portal Sections">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                      Your Portal Sections
+                    </h2>
+                    <span className="text-xs text-slate-400">
+                      Only consented &amp; authorised sections can be opened
+                    </span>
                   </div>
-                  {!n.readAt && (
-                    <Button size="sm" variant="outline" onClick={async () => { await markFamilyNotificationRead(n.id); await loadTabData('notifications'); }}>
-                      Mark Read
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
 
-        {activeTab === 'contact' && (
-          <Card>
-            <CardHeader><CardTitle>Your Contact Details &amp; Preferences</CardTitle></CardHeader>
-            <CardContent>
-              <form onSubmit={handleSaveProfile} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <FormField id="fp-phone" label="Phone"><Input id="fp-phone" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} /></FormField>
-                <FormField id="fp-pref" label="Preferred Contact">
-                  <Select id="fp-pref" value={profileForm.preferredContactMethod} onChange={(e) => setProfileForm({ ...profileForm, preferredContactMethod: e.target.value })}>
-                    <option value="EMAIL">Email</option>
-                    <option value="PHONE">Phone</option>
-                    <option value="PORTAL">Portal</option>
-                  </Select>
-                </FormField>
-                <FormField id="fp-addr" label="Address"><Input id="fp-addr" value={profileForm.addressLine1} onChange={(e) => setProfileForm({ ...profileForm, addressLine1: e.target.value })} /></FormField>
-                <FormField id="fp-city" label="City"><Input id="fp-city" value={profileForm.city} onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })} /></FormField>
-                <FormField id="fp-post" label="Postcode"><Input id="fp-post" value={profileForm.postcode} onChange={(e) => setProfileForm({ ...profileForm, postcode: e.target.value })} /></FormField>
-                <div className="sm:col-span-2"><Button type="submit">Save Contact Details</Button></div>
-              </form>
-            </CardContent>
-          </Card>
-        )}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {DASHBOARD_SECTION_CARDS.map((card) => {
+                      const Icon = card.icon;
+                      const allowed = links.length > 0 && hasModulePerm(card.perm);
+                      return (
+                        <button
+                          key={card.id}
+                          type="button"
+                          disabled={!allowed}
+                          onClick={() => handleSelectSection(card.id)}
+                          className={`group flex flex-col justify-between rounded-2xl border p-5 text-left transition-all ${
+                            allowed
+                              ? 'border-slate-200 bg-white shadow-xs hover:border-teal-300 hover:shadow-md cursor-pointer'
+                              : 'border-slate-200/80 bg-slate-100/70 opacity-65 cursor-not-allowed'
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${card.accent}`}>
+                                <Icon className="h-5 w-5" />
+                              </div>
+                              {!allowed && (
+                                <Badge variant="neutral">Not Enabled</Badge>
+                              )}
+                            </div>
+                            <h3 className="mt-4 font-semibold text-navy-900 group-hover:text-teal-800">
+                              {card.title}
+                            </h3>
+                            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                              {card.description}
+                            </p>
+                          </div>
+
+                          <div className="mt-4 flex items-center text-xs font-medium text-teal-700">
+                            <span>{allowed ? 'Open section' : 'Requires care team consent'}</span>
+                            {allowed && (
+                              <ArrowRight className="ml-1 h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* SHARED CONTENT SECTIONS */}
+            {(activeTab === 'updates' ||
+              activeTab === 'care-plans' ||
+              activeTab === 'appointments' ||
+              activeTab === 'activities' ||
+              activeTab === 'documents') && (
+              <Card className="border-slate-200 bg-white shadow-xs">
+                <CardHeader>
+                  <CardTitle className="text-navy-900">{currentTabMeta?.label}</CardTitle>
+                  <CardDescription>
+                    Information shared by the care team for{' '}
+                    {currentLink ? `${currentLink.serviceUser.firstName} ${currentLink.serviceUser.lastName}` : 'your relative'}.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {tabLoading ? (
+                    <div className="flex items-center gap-2 py-6 text-sm text-slate-500">
+                      <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
+                      Loading {currentTabMeta?.label?.toLowerCase()}...
+                    </div>
+                  ) : tabData.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
+                      No shared items available in this section yet.
+                    </div>
+                  ) : (
+                    tabData.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-xl border border-slate-200 bg-white p-4 space-y-1.5 shadow-2xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="font-semibold text-navy-900">
+                            {item.title || item.originalFilename}
+                          </p>
+                          <Badge variant="teal">
+                            {item.category || item.appointmentType || item.status || 'Shared'}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-slate-700 whitespace-pre-line">
+                          {item.summaryText ||
+                            item.approvedSummary ||
+                            item.description ||
+                            item.familyVisibleNote ||
+                            item.originalFilename}
+                        </p>
+                        {item.goalsSummary && (
+                          <p className="text-xs text-slate-600 bg-slate-50 rounded-lg p-2">
+                            <span className="font-medium">Goals:</span> {item.goalsSummary}
+                          </p>
+                        )}
+                        {(item.startsAt || item.occurredAt || item.publishedAt) && (
+                          <p className="text-xs text-slate-400 pt-1">
+                            {item.startsAt
+                              ? `Scheduled: ${formatDateTime(item.startsAt)}`
+                              : item.occurredAt
+                                ? `Date: ${formatDateTime(item.occurredAt)}`
+                                : `Published: ${formatDate(item.publishedAt)}`}
+                            {item.location ? ` • ${item.location}` : ''}
+                          </p>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* COMMUNICATION / MESSAGES */}
+            {activeTab === 'messages' && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <Card className="border-slate-200 bg-white shadow-xs">
+                  <CardHeader>
+                    <CardTitle className="text-navy-900">Conversations with Care Team</CardTitle>
+                    <CardDescription>Select a thread or start a new message.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {tabLoading ? (
+                      <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
+                        <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
+                        Loading conversations...
+                      </div>
+                    ) : tabData.length === 0 ? (
+                      <p className="text-sm text-slate-500">No conversations started yet.</p>
+                    ) : (
+                      tabData.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={async () => {
+                            setActiveConvId(c.id);
+                            const res = await fetchFamilyMessages(selectedSuId, c.id);
+                            setMessages(res.data?.items || []);
+                          }}
+                          className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                            activeConvId === c.id
+                              ? 'border-teal-500 bg-teal-50/60'
+                              : 'border-slate-200 hover:bg-slate-50'
+                          }`}
+                        >
+                          <p className="font-semibold text-sm text-navy-900">{c.subject}</p>
+                          <p className="text-xs text-slate-500 truncate">
+                            {c.messages?.[0]?.body || 'Open thread'}
+                          </p>
+                        </button>
+                      ))
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card className="border-slate-200 bg-white shadow-xs">
+                  <CardHeader>
+                    <CardTitle className="text-navy-900">
+                      {activeConvId ? 'Conversation Thread' : 'Start New Message'}
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {activeConvId && (
+                      <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-slate-200 p-3 bg-slate-50">
+                        {messages.map((m) => (
+                          <div
+                            key={m.id}
+                            className={`rounded-xl p-2.5 text-xs ${
+                              m.senderType === 'FAMILY'
+                                ? 'bg-teal-600 text-white ml-6'
+                                : 'bg-white border border-slate-200 text-slate-800 mr-6'
+                            }`}
+                          >
+                            <p>{m.body}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <form onSubmit={handleSendMessage} className="space-y-3">
+                      {!activeConvId && (
+                        <FormField id="fm-subj" label="Subject" required>
+                          <Input
+                            id="fm-subj"
+                            value={msgForm.subject}
+                            onChange={(e) => setMsgForm({ ...msgForm, subject: e.target.value })}
+                            required
+                          />
+                        </FormField>
+                      )}
+                      <FormField id="fm-body" label="Message" required>
+                        <Textarea
+                          id="fm-body"
+                          rows={3}
+                          value={msgForm.body}
+                          onChange={(e) => setMsgForm({ ...msgForm, body: e.target.value })}
+                          required
+                        />
+                      </FormField>
+                      <div className="flex flex-wrap gap-2">
+                        <Button type="submit">
+                          <Send className="h-4 w-4 mr-1.5" />
+                          <span>Send Message</span>
+                        </Button>
+                        {activeConvId && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                              setActiveConvId('');
+                              setMessages([]);
+                            }}
+                          >
+                            New Topic
+                          </Button>
+                        )}
+                      </div>
+                    </form>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* FEEDBACK & CONCERNS */}
+            {(activeTab === 'feedback' || activeTab === 'concerns') && (
+              <Card className="border-slate-200 bg-white shadow-xs">
+                <CardHeader>
+                  <CardTitle className="text-navy-900">
+                    {activeTab === 'concerns' ? 'Raise a Question or Concern' : 'Submit Feedback'}
+                  </CardTitle>
+                  <CardDescription>
+                    {activeTab === 'concerns'
+                      ? 'Your concerns are logged securely for management review and follow-up.'
+                      : 'Share compliments or suggestions with the Beaumont Ridge team.'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <form
+                    onSubmit={(e) => handleSubmitFeedback(e, activeTab === 'concerns')}
+                    className="space-y-4"
+                  >
+                    <FormField id="fb-type" label="Type">
+                      <Select
+                        id="fb-type"
+                        value={fbForm.type}
+                        onChange={(e) => setFbForm({ ...fbForm, type: e.target.value })}
+                      >
+                        {activeTab === 'concerns' ? (
+                          <>
+                            <option value="CONCERN">Concern</option>
+                            <option value="QUESTION">Question</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="COMPLIMENT">Compliment</option>
+                            <option value="SUGGESTION">Suggestion</option>
+                          </>
+                        )}
+                      </Select>
+                    </FormField>
+                    <FormField id="fb-subj" label="Subject" required>
+                      <Input
+                        id="fb-subj"
+                        value={fbForm.subject}
+                        onChange={(e) => setFbForm({ ...fbForm, subject: e.target.value })}
+                        required
+                      />
+                    </FormField>
+                    <FormField id="fb-desc" label="Details" required>
+                      <Textarea
+                        id="fb-desc"
+                        rows={3}
+                        value={fbForm.description}
+                        onChange={(e) => setFbForm({ ...fbForm, description: e.target.value })}
+                        required
+                      />
+                    </FormField>
+                    <Button type="submit">Submit</Button>
+                  </form>
+
+                  <div className="space-y-2">
+                    {tabLoading ? (
+                      <div className="flex items-center gap-2 text-sm text-slate-500">
+                        <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
+                        Loading submissions...
+                      </div>
+                    ) : tabData.length === 0 ? (
+                      <p className="text-sm text-slate-500">No submissions recorded yet.</p>
+                    ) : (
+                      tabData.map((f) => (
+                        <div key={f.id} className="rounded-xl border border-slate-200 p-3.5 text-sm">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-navy-900">{f.subject}</span>
+                            <Badge variant="neutral">{f.status}</Badge>
+                          </div>
+                          <p className="mt-1 text-slate-600">{f.description}</p>
+                          {f.staffResponse && (
+                            <p className="mt-2 rounded-lg bg-teal-50 p-2 text-xs text-teal-800 font-medium">
+                              Staff Response: {f.staffResponse}
+                            </p>
+                          )}
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* NOTIFICATIONS */}
+            {activeTab === 'notifications' && (
+              <Card className="border-slate-200 bg-white shadow-xs">
+                <CardHeader>
+                  <CardTitle className="text-navy-900">Notifications</CardTitle>
+                  <CardDescription>Updates and alerts for your authorised family links.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {tabLoading ? (
+                    <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
+                      <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
+                      Loading notifications...
+                    </div>
+                  ) : notifications.length === 0 ? (
+                    <p className="text-sm text-slate-500">No notifications.</p>
+                  ) : (
+                    notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
+                          n.readAt ? 'border-slate-200 bg-white' : 'border-teal-200 bg-teal-50/40'
+                        }`}
+                      >
+                        <div>
+                          <p className="font-semibold text-sm text-navy-900">{n.title}</p>
+                          <p className="text-xs text-slate-600 mt-0.5">{n.message}</p>
+                        </div>
+                        {!n.readAt && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={async () => {
+                              await markFamilyNotificationRead(n.id);
+                              await loadTabData('notifications');
+                              await loadDashboard();
+                            }}
+                          >
+                            Mark Read
+                          </Button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* CONTACT DETAILS */}
+            {activeTab === 'contact' && (
+              <Card className="border-slate-200 bg-white shadow-xs">
+                <CardHeader>
+                  <CardTitle className="text-navy-900">Your Contact Details &amp; Preferences</CardTitle>
+                  <CardDescription>Keep your phone number, address, and contact preferences up to date.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSaveProfile} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField id="fp-phone" label="Phone">
+                      <Input
+                        id="fp-phone"
+                        value={profileForm.phone}
+                        onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                      />
+                    </FormField>
+                    <FormField id="fp-pref" label="Preferred Contact">
+                      <Select
+                        id="fp-pref"
+                        value={profileForm.preferredContactMethod}
+                        onChange={(e) =>
+                          setProfileForm({ ...profileForm, preferredContactMethod: e.target.value })
+                        }
+                      >
+                        <option value="EMAIL">Email</option>
+                        <option value="PHONE">Phone</option>
+                        <option value="PORTAL">Portal</option>
+                      </Select>
+                    </FormField>
+                    <FormField id="fp-addr" label="Address">
+                      <Input
+                        id="fp-addr"
+                        value={profileForm.addressLine1}
+                        onChange={(e) => setProfileForm({ ...profileForm, addressLine1: e.target.value })}
+                      />
+                    </FormField>
+                    <FormField id="fp-city" label="City">
+                      <Input
+                        id="fp-city"
+                        value={profileForm.city}
+                        onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                      />
+                    </FormField>
+                    <FormField id="fp-post" label="Postcode">
+                      <Input
+                        id="fp-post"
+                        value={profileForm.postcode}
+                        onChange={(e) => setProfileForm({ ...profileForm, postcode: e.target.value })}
+                      />
+                    </FormField>
+                    <div className="sm:col-span-2">
+                      <Button type="submit">Save Contact Details</Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            )}
+          </main>
+        </div>
       </div>
     </div>
   );
