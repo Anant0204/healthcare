@@ -142,6 +142,18 @@ const ActionPlanDetailPage = lazyNamed(
 );
 const ForumTopicsPage = lazyNamed(() => import('@/modules/forum/ForumTopicsPage'), 'ForumTopicsPage');
 const ForumTopicPage = lazyNamed(() => import('@/modules/forum/ForumTopicPage'), 'ForumTopicPage');
+const FoodNutritionPage = lazyNamed(() => import('@/modules/care/FoodNutritionPage'), 'FoodNutritionPage');
+const ClinicalObservationsPage = lazyNamed(() => import('@/modules/care/ClinicalObservationsPage'), 'ClinicalObservationsPage');
+const PersonalCarePage = lazyNamed(() => import('@/modules/care/PersonalCarePage'), 'PersonalCarePage');
+const ActivitiesPage = lazyNamed(() => import('@/modules/care/ActivitiesPage'), 'ActivitiesPage');
+const AppointmentsPage = lazyNamed(() => import('@/modules/care/AppointmentsPage'), 'AppointmentsPage');
+const IncidentsPage = lazyNamed(() => import('@/modules/care/IncidentsPage'), 'IncidentsPage');
+const HandoverPage = lazyNamed(() => import('@/modules/care/HandoverPage'), 'HandoverPage');
+const BehaviourPage = lazyNamed(() => import('@/modules/care/BehaviourPage'), 'BehaviourPage');
+const OneToOnePage = lazyNamed(() => import('@/modules/care/OneToOnePage'), 'OneToOnePage');
+const DailyChecksPage = lazyNamed(() => import('@/modules/care/DailyChecksPage'), 'DailyChecksPage');
+const FamilyLoginPage = lazyNamed(() => import('@/modules/family/FamilyLoginPage'), 'FamilyLoginPage');
+const FamilyPortalPage = lazyNamed(() => import('@/modules/family/FamilyPortalPage'), 'FamilyPortalPage');
 
 export function AppRoutes() {
   const implementedIds = new Set([
@@ -175,6 +187,9 @@ export function AppRoutes() {
     >
       <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/family/login" element={<FamilyLoginPage />} />
+      <Route path="/family/accept-invite" element={<FamilyLoginPage />} />
+      <Route path="/family" element={<FamilyPortalPage />} />
 
       <Route
         element={
@@ -576,6 +591,41 @@ export function AppRoutes() {
         <Route path="/forum" element={<ForumTopicsPage />} />
         <Route path="/forum/:id" element={<ForumTopicPage />} />
         <Route path="/account/password" element={<ChangePasswordPage />} />
+
+        {/* Dedicated Care & Support Tile Modules */}
+        {[
+          { path: '/care/food-nutrition', el: <FoodNutritionPage /> },
+          { path: '/care/clinical-care', el: <ClinicalObservationsPage mode="clinical" /> },
+          { path: '/care/health-recordings', el: <ClinicalObservationsPage mode="recordings" /> },
+          { path: '/care/mental-health', el: <ClinicalObservationsPage mode="mental-health" /> },
+          { path: '/care/personal-care', el: <PersonalCarePage /> },
+          { path: '/care/activities', el: <ActivitiesPage /> },
+          { path: '/care/appointments', el: <AppointmentsPage /> },
+          { path: '/care/incidents', el: <IncidentsPage mode="incidents" /> },
+          { path: '/care/safeguarding', el: <IncidentsPage mode="safeguarding" /> },
+          { path: '/care/handover', el: <HandoverPage /> },
+          { path: '/care/behaviour', el: <BehaviourPage /> },
+          { path: '/care/one-to-one', el: <OneToOnePage /> },
+          { path: '/care/daily-checks', el: <DailyChecksPage /> },
+        ].map(({ path, el }) => (
+          <Route
+            key={path}
+            path={path}
+            element={
+              <PermissionRoute
+                anyOf={[
+                  'daily_care_notes:view',
+                  'care_plans:view',
+                  'risk_assessments:view',
+                  'medication_records:view',
+                  'service_users:view',
+                ]}
+              >
+                {el}
+              </PermissionRoute>
+            }
+          />
+        ))}
 
         {placeholderRoutes.map((mod) => (
           <Route

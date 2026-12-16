@@ -121,6 +121,35 @@ model User {
   forumMessages           ForumMessage[]          @relation("ForumMessageAuthor")
   deletedForumMessages    ForumMessage[]          @relation("ForumMessageDeletedBy")
 
+  // Care & Support Modules (Phases 3–5)
+  recordedFoodNutrition   FoodNutritionRecord[]   @relation("FoodNutritionRecordedBy")
+  recordedClinicalObs     ClinicalObservation[]   @relation("ClinicalObsRecordedBy")
+  recordedPersonalCare    PersonalCareRecord[]    @relation("PersonalCareRecordedBy")
+  createdActivities       ServiceUserActivity[]   @relation("ActivityCreatedBy")
+  createdAppointments     ServiceUserAppointment[] @relation("AppointmentCreatedBy")
+  reportedIncidents       IncidentReport[]        @relation("IncidentReportedBy")
+  recordedHandovers       ShiftHandover[]         @relation("HandoverRecordedBy")
+  recordedBehaviours      BehaviourRecord[]       @relation("BehaviourRecordedBy")
+  recordedOneToOne        OneToOneSupportRecord[] @relation("OneToOneRecordedBy")
+  createdDailyTasks       DailyTaskCheck[]        @relation("DailyTaskCreatedBy")
+  completedDailyTasks     DailyTaskCheck[]        @relation("DailyTaskCompletedBy")
+
+  // Family Portal Governance (Phase 6)
+  createdFamilyLinks      ServiceUserFamilyLink[]       @relation("FamilyLinkCreatedBy")
+  revokedFamilyLinks      ServiceUserFamilyLink[]       @relation("FamilyLinkRevokedBy")
+  sentFamilyInvites       FamilyInvitation[]            @relation("FamilyInviteCreatedBy")
+  recordedFamilyConsents  FamilyConsentRecord[]         @relation("FamilyConsentRecordedBy")
+  verifiedFamilyConsents  FamilyConsentRecord[]         @relation("FamilyConsentVerifiedBy")
+  withdrawnFamilyConsents FamilyConsentRecord[]         @relation("FamilyConsentWithdrawnBy")
+  updatedFamilyPermissions ServiceUserFamilyPermission[] @relation("FamilyPermissionUpdatedBy")
+  createdFamilyUpdates    FamilyCareUpdate[]            @relation("FamilyUpdateCreatedBy")
+  publishedFamilyUpdates  FamilyCareUpdate[]            @relation("FamilyUpdatePublishedBy")
+  approvedFamilyPlanShares FamilyCarePlanShare[]        @relation("FamilyPlanApprovedBy")
+  uploadedFamilyDocs      FamilySharedDocument[]        @relation("FamilyDocUploadedBy")
+  withdrawnFamilyDocs     FamilySharedDocument[]        @relation("FamilyDocWithdrawnBy")
+  sentFamilyMessages      FamilyMessage[]               @relation("StaffFamilyMessageSender")
+  respondedFamilyFeedback FamilyFeedbackItem[]          @relation("FamilyFeedbackRespondedBy")
+
   @@index([roleId])
   @@map("users")
 }
@@ -185,6 +214,24 @@ model ServiceUser {
   complianceRecords     ComplianceRecord[]
   auditRecords          AuditRecord[]
   actionPlans           ActionPlan[]
+  foodNutritionRecords  FoodNutritionRecord[]
+  clinicalObservations  ClinicalObservation[]
+  personalCareRecords   PersonalCareRecord[]
+  activities            ServiceUserActivity[]
+  appointments          ServiceUserAppointment[]
+  incidentReports       IncidentReport[]
+  shiftHandovers        ShiftHandover[]
+  behaviourRecords      BehaviourRecord[]
+  oneToOneRecords       OneToOneSupportRecord[]
+  dailyTaskChecks       DailyTaskCheck[]
+  familyLinks           ServiceUserFamilyLink[]
+  familyCareUpdates     FamilyCareUpdate[]
+  familyCarePlanShares  FamilyCarePlanShare[]
+  familySharedDocuments FamilySharedDocument[]
+  familyConversations   FamilyConversation[]
+  familyNotifications   FamilyNotification[]
+  familyFeedbackItems   FamilyFeedbackItem[]
+  familyAuditLogs       FamilyAuditLog[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -235,6 +282,8 @@ model CarePlan {
   reviews        CarePlanReview[]
   riskAssessments RiskAssessment[]
   dailyCareNotes  DailyCareNote[]
+  foodNutritionRecords FoodNutritionRecord[]
+  familyShares    FamilyCarePlanShare[]
 
   @@index([serviceUserId, status])
   @@index([nextReviewDate])
@@ -377,6 +426,7 @@ model RiskAssessment {
 
   versions           RiskAssessmentVersion[]
   actions            RiskControlAction[]
+  foodNutritionRecords FoodNutritionRecord[]
 
   @@index([serviceUserId, status])
   @@index([nextReviewDate])
@@ -1059,4 +1109,725 @@ model ForumMessage {
   @@index([topicId, createdAt, id])
   @@index([authorId])
   @@map("forum_messages")
+}
+
+
+// ============================================================================
+// CARE & SUPPORT MODULES (PHASES 3–5)
+// ============================================================================
+
+enum FoodNutritionRecordType {
+  FOOD_FLUID_CHART
+  NUTRITION_MONITORING
+  DIETARY_REQUIREMENT
+  MEAL_RECORD
+  WEIGHT_MONITORING
+}
+
+model FoodNutritionRecord {
+  id               String                  @id @default(uuid())
+  serviceUserId    String
+  serviceUser      ServiceUser             @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  carePlanId       String?
+  carePlan         CarePlan?               @relation(fields: [carePlanId], references: [id], onDelete: SetNull)
+  riskAssessmentId String?
+  riskAssessment   RiskAssessment?         @relation(fields: [riskAssessmentId], references: [id], onDelete: SetNull)
+  recordType       FoodNutritionRecordType
+  recordedAt       DateTime                @default(now())
+  mealType         String?                 // BREAKFAST | LUNCH | DINNER | SNACK | FLUID
+  foodItems        String?
+  intakeAmount     String?                 // e.g. ALL | HALF | QUARTER | NONE
+  fluidMl          Int?
+  weightKg         Float?
+  bmi              Float?
+  dietaryNotes     String?
+  concernFlag      Boolean                 @default(false)
+  notes            String?
+  recordedById     String
+  recordedBy       User                    @relation("FoodNutritionRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  @@index([serviceUserId, recordType, recordedAt])
+  @@index([recordedById])
+  @@map("food_nutrition_records")
+}
+
+enum ClinicalObservationCategory {
+  HEALTH_OBSERVATION
+  PHYSICAL_HEALTH
+  MENTAL_HEALTH
+  PRESENTATION_CHANGE
+  CLINICAL_COMMS
+  WELLBEING_MONITORING
+}
+
+model ClinicalObservation {
+  id               String                      @id @default(uuid())
+  serviceUserId    String
+  serviceUser      ServiceUser                 @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  category         ClinicalObservationCategory
+  recordedAt       DateTime                    @default(now())
+  title            String
+  temperatureC     Float?
+  pulseBpm         Int?
+  bloodPressure    String?
+  respiratoryRate  Int?
+  oxygenSatPct     Int?
+  bloodGlucose     Float?
+  moodScore        Int?
+  observationNotes String
+  followUpRequired Boolean                     @default(false)
+  followUpNotes    String?
+  recordedById     String
+  recordedBy       User                        @relation("ClinicalObsRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+
+  @@index([serviceUserId, category, recordedAt])
+  @@index([recordedById])
+  @@map("clinical_observations")
+}
+
+enum PersonalCareType {
+  PERSONAL_CARE
+  HYGIENE_SUPPORT
+  DAILY_LIVING_ACTIVITY
+  INDEPENDENCE_MONITORING
+}
+
+model PersonalCareRecord {
+  id                String           @id @default(uuid())
+  serviceUserId     String
+  serviceUser       ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  supportType       PersonalCareType
+  recordedAt        DateTime         @default(now())
+  assistanceLevel   String           // INDEPENDENT | PROMPTED | ASSISTED | FULL_SUPPORT
+  dignityChecked    Boolean          @default(true)
+  independenceNotes String?
+  notes             String
+  recordedById      String
+  recordedBy        User             @relation("PersonalCareRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([serviceUserId, supportType, recordedAt])
+  @@index([recordedById])
+  @@map("personal_care_records")
+}
+
+enum ActivityShareVisibility {
+  STAFF_ONLY
+  AUTHORISED_FAMILY
+}
+
+model ServiceUserActivity {
+  id              String                  @id @default(uuid())
+  serviceUserId   String
+  serviceUser     ServiceUser             @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  title           String
+  category        String
+  description     String?
+  engagementLevel String?                 // HIGH | MODERATE | LOW | DECLINED
+  occurredAt      DateTime                @default(now())
+  visibility      ActivityShareVisibility @default(STAFF_ONLY)
+  createdById     String
+  createdBy       User                    @relation("ActivityCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@index([serviceUserId, visibility, occurredAt])
+  @@map("service_user_activities")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+model ServiceUserAppointment {
+  id                 String            @id @default(uuid())
+  serviceUserId      String
+  serviceUser        ServiceUser       @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  title              String
+  appointmentType    String
+  clinicianOrOrg     String?
+  location           String?
+  startsAt           DateTime
+  endsAt             DateTime?
+  status             AppointmentStatus @default(SCHEDULED)
+  outcomeNotes       String?
+  cancellationReason String?
+  shareWithFamily    Boolean           @default(false)
+  familyVisibleNote  String?
+  internalNote       String?
+  createdById        String
+  createdBy          User              @relation("AppointmentCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([serviceUserId, startsAt])
+  @@index([serviceUserId, shareWithFamily, startsAt])
+  @@map("service_user_appointments")
+}
+
+enum IncidentCategory {
+  INCIDENT
+  ACCIDENT
+  SAFEGUARDING_CONCERN
+  SELF_HARM_CONCERN
+  NEAR_MISS
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum IncidentStatus {
+  OPEN
+  UNDER_REVIEW
+  FOLLOW_UP_REQUIRED
+  CLOSED
+}
+
+model IncidentReport {
+  id                      String           @id @default(uuid())
+  serviceUserId           String
+  serviceUser             ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  category                IncidentCategory
+  severity                IncidentSeverity @default(MEDIUM)
+  status                  IncidentStatus   @default(OPEN)
+  occurredAt              DateTime         @default(now())
+  location                String?
+  title                   String
+  description             String
+  immediateAction         String?
+  followUpActions         String?
+  safeguardingReferralRef String?
+  recordedById            String
+  recordedBy              User             @relation("IncidentReportedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+
+  @@index([serviceUserId, category, occurredAt])
+  @@index([status, severity])
+  @@map("incident_reports")
+}
+
+enum HandoverDirection {
+  INCOMING
+  OUTGOING
+}
+
+model ShiftHandover {
+  id               String            @id @default(uuid())
+  serviceUserId    String?
+  serviceUser      ServiceUser?      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  direction        HandoverDirection
+  shiftDate        DateTime          @db.Date
+  shiftType        ShiftType
+  summary          String
+  importantUpdates String?
+  outstandingTasks String?
+  risksAndConcerns String?
+  recordedById     String
+  recordedBy       User              @relation("HandoverRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([serviceUserId, shiftDate])
+  @@index([shiftDate, shiftType])
+  @@map("shift_handovers")
+}
+
+model BehaviourRecord {
+  id               String           @id @default(uuid())
+  serviceUserId    String
+  serviceUser      ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  occurredAt       DateTime         @default(now())
+  severity         IncidentSeverity @default(LOW)
+  antecedent       String
+  behaviour        String
+  consequence      String
+  deEscalationUsed String?
+  followUpNotes    String?
+  recordedById     String
+  recordedBy       User             @relation("BehaviourRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([serviceUserId, occurredAt])
+  @@map("behaviour_records")
+}
+
+model OneToOneSupportRecord {
+  id              String      @id @default(uuid())
+  serviceUserId   String
+  serviceUser     ServiceUser @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  sessionDate     DateTime    @default(now())
+  durationMinutes Int
+  supportFocus    String
+  sessionSummary  String
+  progressNotes   String?
+  goalsLinked     String?
+  recordedById    String
+  recordedBy      User        @relation("OneToOneRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([serviceUserId, sessionDate])
+  @@map("one_to_one_support_records")
+}
+
+enum DailyTaskStatus {
+  PENDING
+  COMPLETED
+  SKIPPED
+  OVERDUE
+}
+
+model DailyTaskCheck {
+  id            String          @id @default(uuid())
+  serviceUserId String
+  serviceUser   ServiceUser     @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  taskDate      DateTime        @db.Date
+  shiftType     ShiftType       @default(MORNING)
+  category      String
+  title         String
+  status        DailyTaskStatus @default(PENDING)
+  notes         String?
+  createdById   String
+  createdBy     User            @relation("DailyTaskCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  completedById String?
+  completedBy   User?           @relation("DailyTaskCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+  completedAt   DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([serviceUserId, taskDate, status])
+  @@map("daily_task_checks")
+}
+
+// ============================================================================
+// FAMILY PORTAL (PHASE 6)
+// ============================================================================
+
+enum FamilyAccountStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum FamilyAccountTokenType {
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+enum FamilyLinkStatus {
+  PENDING_INVITE
+  ACTIVE
+  SUSPENDED
+  REVOKED
+}
+
+enum FamilyRelationshipType {
+  SPOUSE_PARTNER
+  PARENT
+  CHILD
+  SIBLING
+  NEXT_OF_KIN
+  LEGAL_GUARDIAN
+  LPA_ATTORNEY
+  COURT_DEPUTY
+  OTHER_AUTHORISED
+}
+
+enum FamilyConsentStatus {
+  PENDING
+  GRANTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum ServiceUserCapacityStatus {
+  HAS_CAPACITY
+  LACKS_CAPACITY_BEST_INTERESTS
+  ASSESSMENT_PENDING
+}
+
+enum LegalAuthorityType {
+  NONE
+  SERVICE_USER_CONSENT
+  LPA_HEALTH_AND_WELFARE
+  COURT_APPOINTED_DEPUTY
+  BEST_INTERESTS_DECISION
+}
+
+enum FamilyPortalModule {
+  CARE_UPDATES
+  APPOINTMENTS
+  CARE_PLANS
+  ACTIVITIES
+  MESSAGES
+  DOCUMENTS
+  FEEDBACK
+  CONCERNS
+  NOTIFICATIONS
+}
+
+enum FamilyPublicationStatus {
+  DRAFT
+  PUBLISHED
+  WITHDRAWN
+}
+
+enum FamilyFeedbackType {
+  COMPLIMENT
+  SUGGESTION
+  QUESTION
+  CONCERN
+}
+
+enum FamilyFeedbackStatus {
+  OPEN
+  IN_REVIEW
+  RESPONDED
+  CLOSED
+}
+
+model FamilyAccount {
+  id                     String              @id @default(uuid())
+  email                  String              @unique
+  passwordHash           String?
+  firstName              String
+  lastName               String
+  phone                  String?
+  preferredContactMethod String?
+  addressLine1           String?
+  city                   String?
+  postcode               String?
+  status                 FamilyAccountStatus @default(INVITED)
+  emailVerifiedAt        DateTime?
+  lastLoginAt            DateTime?
+  failedLoginAttempts    Int                 @default(0)
+  lockedUntil            DateTime?
+  deactivatedAt          DateTime?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  refreshTokens          FamilyRefreshToken[]
+  accountTokens          FamilyAccountToken[]
+  serviceUserLinks       ServiceUserFamilyLink[]
+  notifications          FamilyNotification[]
+  sentMessages           FamilyMessage[]     @relation("FamilyMessageSender")
+  auditLogs              FamilyAuditLog[]
+
+  @@index([status])
+  @@map("family_accounts")
+}
+
+model FamilyRefreshToken {
+  id                  String        @id @default(uuid())
+  tokenHash           String        @unique
+  familyId            String
+  familyAccountId     String
+  familyAccount       FamilyAccount @relation(fields: [familyAccountId], references: [id], onDelete: Cascade)
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedByTokenHash String?
+  userAgent           String?
+  ipAddress           String?
+  createdAt           DateTime      @default(now())
+
+  @@index([familyAccountId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("family_refresh_tokens")
+}
+
+model FamilyAccountToken {
+  id              String                 @id @default(uuid())
+  familyAccountId String
+  familyAccount   FamilyAccount          @relation(fields: [familyAccountId], references: [id], onDelete: Cascade)
+  type            FamilyAccountTokenType
+  tokenHash       String                 @unique
+  pendingEmail    String?
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime               @default(now())
+
+  @@index([familyAccountId, type])
+  @@index([expiresAt])
+  @@map("family_account_tokens")
+}
+
+model ServiceUserFamilyLink {
+  id                 String                 @id @default(uuid())
+  serviceUserId      String
+  serviceUser        ServiceUser            @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  familyAccountId    String
+  familyAccount      FamilyAccount          @relation(fields: [familyAccountId], references: [id], onDelete: Restrict)
+  relationshipType   FamilyRelationshipType
+  isPrimaryNextOfKin Boolean                @default(false)
+  status             FamilyLinkStatus       @default(PENDING_INVITE)
+  notes              String?
+  createdById        String
+  createdBy          User                   @relation("FamilyLinkCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedById        String?
+  revokedBy          User?                  @relation("FamilyLinkRevokedBy", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedAt          DateTime?
+  revocationReason   String?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  invitations        FamilyInvitation[]
+  consentRecords     FamilyConsentRecord[]
+  modulePermissions  ServiceUserFamilyPermission[]
+  conversations      FamilyConversation[]
+  notifications      FamilyNotification[]
+  feedbackItems      FamilyFeedbackItem[]
+
+  @@unique([serviceUserId, familyAccountId])
+  @@index([familyAccountId, status])
+  @@index([serviceUserId, status])
+  @@map("service_user_family_links")
+}
+
+model FamilyInvitation {
+  id           String                @id @default(uuid())
+  linkId       String
+  link         ServiceUserFamilyLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  tokenHash    String                @unique
+  invitedEmail String
+  expiresAt    DateTime
+  acceptedAt   DateTime?
+  revokedAt    DateTime?
+  invitedById  String
+  invitedBy    User                  @relation("FamilyInviteCreatedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime              @default(now())
+
+  @@index([linkId])
+  @@index([expiresAt])
+  @@map("family_invitations")
+}
+
+model FamilyConsentRecord {
+  id                 String                    @id @default(uuid())
+  linkId             String
+  link               ServiceUserFamilyLink     @relation(fields: [linkId], references: [id], onDelete: Restrict)
+  consentStatus      FamilyConsentStatus       @default(PENDING)
+  capacityStatus     ServiceUserCapacityStatus
+  legalAuthorityType LegalAuthorityType        @default(NONE)
+  authorityReference String?
+  evidenceNotes      String?
+  verifiedById       String?
+  verifiedBy         User?                     @relation("FamilyConsentVerifiedBy", fields: [verifiedById], references: [id], onDelete: SetNull)
+  verifiedAt         DateTime?
+  effectiveFrom      DateTime                  @default(now())
+  reviewDate         DateTime?                 @db.Date
+  withdrawnAt        DateTime?
+  withdrawnById      String?
+  withdrawnBy        User?                     @relation("FamilyConsentWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+  withdrawalReason   String?
+  isCurrent          Boolean                   @default(true)
+  recordedById       String
+  recordedBy         User                      @relation("FamilyConsentRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  createdAt          DateTime                  @default(now())
+
+  @@index([linkId, isCurrent])
+  @@index([consentStatus])
+  @@index([reviewDate])
+  @@map("family_consent_records")
+}
+
+model ServiceUserFamilyPermission {
+  id          String                @id @default(uuid())
+  linkId      String
+  link        ServiceUserFamilyLink @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  module      FamilyPortalModule
+  canView     Boolean               @default(false)
+  canInteract Boolean               @default(false)
+  updatedById String
+  updatedBy   User                  @relation("FamilyPermissionUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedAt   DateTime              @updatedAt
+
+  @@unique([linkId, module])
+  @@index([linkId])
+  @@map("service_user_family_permissions")
+}
+
+model FamilyCareUpdate {
+  id            String                  @id @default(uuid())
+  serviceUserId String
+  serviceUser   ServiceUser             @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  title         String
+  summaryText   String
+  wellbeingMood String?
+  category      String?
+  status        FamilyPublicationStatus @default(DRAFT)
+  publishedAt   DateTime?
+  withdrawnAt   DateTime?
+  publishedById String?
+  publishedBy   User?                   @relation("FamilyUpdatePublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  createdById   String
+  createdBy     User                    @relation("FamilyUpdateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+
+  @@index([serviceUserId, status, publishedAt])
+  @@map("family_care_updates")
+}
+
+model FamilyCarePlanShare {
+  id              String                  @id @default(uuid())
+  serviceUserId   String
+  serviceUser     ServiceUser             @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  carePlanId      String
+  carePlan        CarePlan                @relation(fields: [carePlanId], references: [id], onDelete: Restrict)
+  sourceVersion   Int
+  title           String
+  approvedSummary String
+  goalsSummary    String?
+  status          FamilyPublicationStatus @default(DRAFT)
+  approvedById    String
+  approvedBy      User                    @relation("FamilyPlanApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  publishedAt     DateTime?
+  withdrawnAt     DateTime?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@index([serviceUserId, status])
+  @@index([carePlanId])
+  @@map("family_care_plan_shares")
+}
+
+model FamilySharedDocument {
+  id               String                  @id @default(uuid())
+  serviceUserId    String
+  serviceUser      ServiceUser             @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  title            String
+  category         String
+  description      String?
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  storageProvider  String                  @default("LOCAL_PRIVATE")
+  storageKey       String                  @unique
+  checksumSha256   String
+  status           FamilyPublicationStatus @default(DRAFT)
+  uploadedById     String
+  uploadedBy       User                    @relation("FamilyDocUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  withdrawnById    String?
+  withdrawnBy      User?                   @relation("FamilyDocWithdrawnBy", fields: [withdrawnById], references: [id], onDelete: SetNull)
+  publishedAt      DateTime?
+  withdrawnAt      DateTime?
+  createdAt        DateTime                @default(now())
+
+  @@index([serviceUserId, status])
+  @@map("family_shared_documents")
+}
+
+model FamilyConversation {
+  id            String                @id @default(uuid())
+  serviceUserId String
+  serviceUser   ServiceUser           @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  linkId        String
+  link          ServiceUserFamilyLink @relation(fields: [linkId], references: [id], onDelete: Restrict)
+  subject       String
+  isClosed      Boolean               @default(false)
+  lastMessageAt DateTime              @default(now())
+  createdAt     DateTime              @default(now())
+
+  messages      FamilyMessage[]
+
+  @@index([linkId, lastMessageAt])
+  @@index([serviceUserId, lastMessageAt])
+  @@map("family_conversations")
+}
+
+model FamilyMessage {
+  id             String             @id @default(uuid())
+  conversationId String
+  conversation   FamilyConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderType     String
+  senderFamilyId String?
+  senderFamily   FamilyAccount?     @relation("FamilyMessageSender", fields: [senderFamilyId], references: [id], onDelete: SetNull)
+  senderStaffId  String?
+  senderStaff    User?              @relation("StaffFamilyMessageSender", fields: [senderStaffId], references: [id], onDelete: SetNull)
+  body           String
+  readByFamilyAt DateTime?
+  readByStaffAt  DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("family_messages")
+}
+
+model FamilyNotification {
+  id              String                 @id @default(uuid())
+  familyAccountId String
+  familyAccount   FamilyAccount          @relation(fields: [familyAccountId], references: [id], onDelete: Cascade)
+  linkId          String?
+  link            ServiceUserFamilyLink? @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  serviceUserId   String?
+  serviceUser     ServiceUser?           @relation(fields: [serviceUserId], references: [id], onDelete: Cascade)
+  module          FamilyPortalModule
+  title           String
+  message         String
+  targetPath      String?
+  readAt          DateTime?
+  createdAt       DateTime               @default(now())
+
+  @@index([familyAccountId, readAt, createdAt])
+  @@index([linkId, createdAt])
+  @@map("family_notifications")
+}
+
+model FamilyFeedbackItem {
+  id            String                @id @default(uuid())
+  serviceUserId String
+  serviceUser   ServiceUser           @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  linkId        String
+  link          ServiceUserFamilyLink @relation(fields: [linkId], references: [id], onDelete: Restrict)
+  type          FamilyFeedbackType
+  subject       String
+  description   String
+  status        FamilyFeedbackStatus  @default(OPEN)
+  staffResponse String?
+  respondedById String?
+  respondedBy   User?                 @relation("FamilyFeedbackRespondedBy", fields: [respondedById], references: [id], onDelete: SetNull)
+  respondedAt   DateTime?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([serviceUserId, type, status])
+  @@index([linkId, createdAt])
+  @@map("family_feedback_items")
+}
+
+model FamilyAuditLog {
+  id              String         @id @default(uuid())
+  serviceUserId   String?
+  serviceUser     ServiceUser?   @relation(fields: [serviceUserId], references: [id], onDelete: SetNull)
+  familyAccountId String?
+  familyAccount   FamilyAccount? @relation(fields: [familyAccountId], references: [id], onDelete: SetNull)
+  actorType       String
+  actorUserId     String?
+  action          String
+  entityType      String
+  entityId        String?
+  metadata        Json?
+  ipAddress       String?
+  createdAt       DateTime       @default(now())
+
+  @@index([serviceUserId, createdAt])
+  @@index([familyAccountId, createdAt])
+  @@index([action, createdAt])
+  @@map("family_audit_logs")
 }

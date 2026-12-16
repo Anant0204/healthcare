@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Users,
   HeartHandshake,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { fetchDashboardSummary } from '@/services/dashboardService';
+import { getVisibleDashboardTiles } from '@/utils/dashboardTiles';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -85,7 +87,8 @@ function formatDate(value) {
 }
 
 export function DashboardPage() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const visibleTiles = getVisibleDashboardTiles(hasPermission);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -251,8 +254,8 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Management Dashboard"
-        description={`Welcome back, ${user?.firstName || 'User'}. Real-time operational overview from PostgreSQL.`}
+        title="Staff Care Dashboard"
+        description={`Welcome back, ${user?.firstName || 'User'}. Select a tile below to open a care or operational section.`}
         badge={<Badge variant="teal">{user?.role?.name || 'Authenticated'}</Badge>}
         actions={
           <Button variant="outline" size="sm" onClick={loadDashboard} disabled={loading}>
@@ -261,6 +264,32 @@ export function DashboardPage() {
           </Button>
         }
       />
+
+      {visibleTiles.length > 0 && (
+        <section aria-label="Care & Operational Tiles" className="space-y-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {visibleTiles.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <Link
+                  key={tile.id}
+                  to={tile.path}
+                  className="group flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                >
+                  <div
+                    className={`flex h-14 w-14 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${tile.circleClass} ${tile.ringClass}`}
+                  >
+                    <Icon className="h-7 w-7" aria-hidden="true" />
+                  </div>
+                  <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-snug">
+                    {tile.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {error && (
         <div

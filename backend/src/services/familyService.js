@@ -1,0 +1,900 @@
+import crypto from 'crypto';
+import bcrypt from 'bcryptjs';
+import { env } from '../config/env.js';
+import { getPrismaClient } from '../config/prisma.js';
+
+const prisma = getPrismaClient();
+import { AppError } from '../utils/AppError.js';
+import {
+  signFamilyAccessToken,
+  signFamilyRefreshToken,
+  verifyFamilyRefreshToken,
+} from '../middleware/familyAuth.js';
+
+function hashToken(raw) {
+  return crypto.createHash('sha256').update(String(raw)).digest('hex');
+}
+
+function generateRawToken() {
+  return crypto.randomBytes(32).toString('hex');
+}
+
+async function logFamilyAudit(tx, { serviceUserId, familyAccountId, actorType, actorUserId, action, entityType, entityId, metadata }) {
+  await tx.familyAuditLog.create({
+    data: {
+      serviceUserId: serviceUserId || null,
+      familyAccountId: familyAccountId || null,
+      actorType,
+      actorUserId: actorUserId || null,
+      action,
+      entityType,
+      entityId: entityId || null,
+      metadata: metadata || undefined,
+    },
+  });
+}
+
+async function notifyPermittedFamilyLinks(tx, { serviceUserId, moduleKey, title, message, targetPath }) {
+  const links = await tx.serviceUserFamilyLink.findMany({
+    where: {
+      serviceUserId,
+      status: 'ACTIVE',
+      consentRecords: { some: { isCurrent: true, consentStatus: 'GRANTED' } },
+      modulePermissions: { some: { module: moduleKey, canView: true } },
+    },
+    select: { id: true, familyAccountId: true },
+  });
+
+  if (!links.length) return;
+  await tx.familyNotification.createMany({
+    data: links.map((l) => ({
+      familyAccountId: l.familyAccountId,
+      linkId: l.id,
+      serviceUserId,
+      module: moduleKey,
+      title,
+      message,
+      targetPath,
+    })),
+  });
+}
+
+// ============================================================================
+// FAMILY AUTH & PROFILE
+// ============================================================================
+
+export async function acceptFamilyInvite({ token, password, userAgent, ipAddress }) {
+  const tokenHash = hashToken(token);
+  const invite = await prisma.familyInvitation.findUnique({
+    where: { tokenHash },
+    include: { link: { include: { familyAccount: true } } },
+  });
+
+  if (!invite || invite.revokedAt || invite.acceptedAt || invite.expiresAt < new Date()) {
+    throw new AppError('Invitation token is invalid or expired.', 400, 'INVALID_INVITE');
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const familyId = crypto.randomUUID();
+
+  const { account, rawRefreshToken } = await prisma.$transaction(async (tx) => {
+    const now = new Date();
+    await tx.familyInvitation.update({ where: { id: invite.id }, data: { acceptedAt: now } });
+    await tx.serviceUserFamilyLink.update({ where: { id: invite.linkId }, data: { status: 'ACTIVE' } });
+
+    const acc = await tx.familyAccount.update({
+      where: { id: invite.link.familyAccountId },
+      data: { passwordHash, status: 'ACTIVE', emailVerifiedAt: now, lastLoginAt: now },
+    });
+
+    const rawRefresh = signFamilyRefreshToken(acc, familyId);
+    await tx.familyRefreshToken.create({
+      data: {
+        tokenHash: hashToken(rawRefresh),
+        familyId,
+        familyAccountId: acc.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        userAgent,
+        ipAddress,
+      },
+    });
+
+    await logFamilyAudit(tx, {
+      serviceUserId: invite.link.serviceUserId,
+      familyAccountId: acc.id,
+      actorType: 'FAMILY',
+      action: 'INVITE_ACCEPTED',
+      entityType: 'FamilyInvitation',
+      entityId: invite.id,
+    });
+
+    return { account: acc, rawRefreshToken: rawRefresh };
+  });
+
+  const accessToken = signFamilyAccessToken(account);
+  const me = await getFamilyMe(account.id);
+  return { accessToken, refreshToken: rawRefreshToken, familyAccount: me };
+}
+
+export async function loginFamily({ email, password, userAgent, ipAddress }) {
+  const account = await prisma.familyAccount.findUnique({ where: { email: email.trim().toLowerCase() } });
+  if (!account || !account.passwordHash) {
+    throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+  }
+  if (account.status !== 'ACTIVE') {
+    throw new AppError('Your family portal account is not active.', 403, 'ACCOUNT_DISABLED');
+  }
+
+  const ok = await bcrypt.compare(password, account.passwordHash);
+  if (!ok) {
+    throw new AppError('Invalid email or password.', 401, 'INVALID_CREDENTIALS');
+  }
+
+  const familyId = crypto.randomUUID();
+  const rawRefresh = signFamilyRefreshToken(account, familyId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.familyAccount.update({ where: { id: account.id }, data: { lastLoginAt: new Date() } });
+    await tx.familyRefreshToken.create({
+      data: {
+        tokenHash: hashToken(rawRefresh),
+        familyId,
+        familyAccountId: account.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        userAgent,
+        ipAddress,
+      },
+    });
+  });
+
+  const accessToken = signFamilyAccessToken(account);
+  const me = await getFamilyMe(account.id);
+  return { accessToken, refreshToken: rawRefresh, familyAccount: me };
+}
+
+const DEMO_FAMILY_EMAIL = 'family.demo@beaumontridge.local';
+const ALL_FAMILY_MODULES = [
+  'CARE_UPDATES',
+  'APPOINTMENTS',
+  'CARE_PLANS',
+  'ACTIVITIES',
+  'MESSAGES',
+  'DOCUMENTS',
+  'FEEDBACK',
+  'CONCERNS',
+  'NOTIFICATIONS',
+];
+
+export async function loginFamilyDemo({ userAgent, ipAddress }) {
+  if (!env.DEMO_LOGIN_ENABLED) {
+    throw new AppError('Family demo login is not enabled on this server.', 503, 'DEMO_NOT_CONFIGURED');
+  }
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  let account = await prisma.familyAccount.findUnique({ where: { email: DEMO_FAMILY_EMAIL } });
+  if (!account) {
+    account = await prisma.familyAccount.create({
+      data: {
+        email: DEMO_FAMILY_EMAIL,
+        firstName: 'Demo',
+        lastName: 'Family Member',
+        preferredContactMethod: 'PORTAL',
+        status: 'ACTIVE',
+        emailVerifiedAt: new Date(),
+      },
+    });
+  }
+
+  if (account.status !== 'ACTIVE') {
+    throw new AppError('This demo family account is currently disabled.', 403, 'ACCOUNT_DISABLED');
+  }
+
+  const existingLinkCount = await prisma.serviceUserFamilyLink.count({
+    where: { familyAccountId: account.id },
+  });
+
+  if (existingLinkCount === 0) {
+    const [sampleServiceUser, sampleStaff] = await Promise.all([
+      prisma.serviceUser.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } }),
+      prisma.user.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'asc' }, select: { id: true } }),
+    ]);
+
+    if (sampleServiceUser && sampleStaff) {
+      await prisma.$transaction(async (tx) => {
+        const link = await tx.serviceUserFamilyLink.create({
+          data: {
+            serviceUserId: sampleServiceUser.id,
+            familyAccountId: account.id,
+            relationshipType: 'NEXT_OF_KIN',
+            isPrimaryNextOfKin: true,
+            status: 'ACTIVE',
+            notes: 'Demo Family Portal link',
+            createdById: sampleStaff.id,
+          },
+        });
+        await tx.familyConsentRecord.create({
+          data: {
+            linkId: link.id,
+            consentStatus: 'GRANTED',
+            capacityStatus: 'HAS_CAPACITY',
+            legalAuthorityType: 'SERVICE_USER_CONSENT',
+            evidenceNotes: 'Demo environment consent',
+            verifiedById: sampleStaff.id,
+            verifiedAt: new Date(),
+            recordedById: sampleStaff.id,
+            isCurrent: true,
+          },
+        });
+        await tx.serviceUserFamilyPermission.createMany({
+          data: ALL_FAMILY_MODULES.map((module) => ({
+            linkId: link.id,
+            module,
+            canView: true,
+            canInteract: true,
+            updatedById: sampleStaff.id,
+          })),
+        });
+      });
+    }
+  }
+
+  const familyId = crypto.randomUUID();
+  const rawRefresh = signFamilyRefreshToken(account, familyId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.familyAccount.update({ where: { id: account.id }, data: { lastLoginAt: new Date() } });
+    await tx.familyRefreshToken.create({
+      data: {
+        tokenHash: hashToken(rawRefresh),
+        familyId,
+        familyAccountId: account.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        userAgent,
+        ipAddress,
+      },
+    });
+  });
+
+  const accessToken = signFamilyAccessToken(account);
+  const me = await getFamilyMe(account.id);
+  return { accessToken, refreshToken: rawRefresh, familyAccount: me };
+}
+
+export async function refreshFamilySession({ rawRefreshToken, userAgent, ipAddress }) {
+  if (!rawRefreshToken) throw new AppError('Refresh token missing.', 401, 'REFRESH_TOKEN_MISSING');
+  let decoded;
+  try {
+    decoded = verifyFamilyRefreshToken(rawRefreshToken);
+  } catch {
+    throw new AppError('Invalid or expired refresh token.', 401, 'INVALID_REFRESH_TOKEN');
+  }
+
+  const incomingHash = hashToken(rawRefreshToken);
+  const existing = await prisma.familyRefreshToken.findUnique({
+    where: { tokenHash: incomingHash },
+    include: { familyAccount: true },
+  });
+
+  if (!existing || existing.revokedAt || existing.expiresAt < new Date() || existing.familyAccount.status !== 'ACTIVE') {
+    if (existing) {
+      await prisma.familyRefreshToken.updateMany({
+        where: { familyId: existing.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+    }
+    throw new AppError('Family session expired. Please sign in again.', 401, 'REFRESH_TOKEN_REUSED');
+  }
+
+  const nextRefresh = signFamilyRefreshToken(existing.familyAccount, existing.familyId);
+  const nextHash = hashToken(nextRefresh);
+
+  await prisma.$transaction(async (tx) => {
+    const res = await tx.familyRefreshToken.updateMany({
+      where: { id: existing.id, revokedAt: null },
+      data: { revokedAt: new Date(), replacedByTokenHash: nextHash },
+    });
+    if (res.count === 0) {
+      await tx.familyRefreshToken.updateMany({
+        where: { familyId: existing.familyId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      throw new AppError('Refresh token reuse detected.', 401, 'REFRESH_TOKEN_REUSED');
+    }
+    await tx.familyRefreshToken.create({
+      data: {
+        tokenHash: nextHash,
+        familyId: existing.familyId,
+        familyAccountId: existing.familyAccountId,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        userAgent,
+        ipAddress,
+      },
+    });
+  });
+
+  const accessToken = signFamilyAccessToken(existing.familyAccount);
+  const me = await getFamilyMe(existing.familyAccountId);
+  return { accessToken, refreshToken: nextRefresh, familyAccount: me };
+}
+
+export async function logoutFamily(rawRefreshToken) {
+  if (!rawRefreshToken) return;
+  await prisma.familyRefreshToken.updateMany({
+    where: { tokenHash: hashToken(rawRefreshToken), revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+}
+
+export async function getFamilyMe(familyAccountId) {
+  const account = await prisma.familyAccount.findUnique({
+    where: { id: familyAccountId },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      addressLine1: true,
+      city: true,
+      postcode: true,
+      preferredContactMethod: true,
+      status: true,
+      serviceUserLinks: {
+        where: { status: 'ACTIVE' },
+        select: {
+          id: true,
+          relationshipType: true,
+          isPrimaryNextOfKin: true,
+          serviceUser: { select: { id: true, firstName: true, lastName: true, preferredName: true, referenceCode: true } },
+          consentRecords: { where: { isCurrent: true }, take: 1, select: { consentStatus: true, capacityStatus: true, legalAuthorityType: true, verifiedAt: true } },
+          modulePermissions: { select: { module: true, canView: true, canInteract: true } },
+        },
+      },
+    },
+  });
+  return account;
+}
+
+export async function updateFamilyProfile(familyAccountId, data) {
+  return prisma.familyAccount.update({
+    where: { id: familyAccountId },
+    data,
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      addressLine1: true,
+      city: true,
+      postcode: true,
+      preferredContactMethod: true,
+    },
+  });
+}
+
+// ============================================================================
+// FAMILY PORTAL DATA (STRICT CONSENT & PERMISSION GATED)
+// ============================================================================
+
+export async function getFamilyDashboard(familyAccountId) {
+  const me = await getFamilyMe(familyAccountId);
+  const activeGrantedLinks = (me?.serviceUserLinks || []).filter(
+    (l) => l.consentRecords[0]?.consentStatus === 'GRANTED'
+  );
+
+  const notifications = await listFamilyNotifications(familyAccountId);
+  return {
+    familyAccount: me,
+    authorisedServiceUsers: activeGrantedLinks,
+    unreadNotifications: notifications.filter((n) => !n.readAt).length,
+  };
+}
+
+export async function listFamilyNotifications(familyAccountId) {
+  const items = await prisma.familyNotification.findMany({
+    where: {
+      familyAccountId,
+      OR: [
+        { linkId: null },
+        {
+          link: {
+            status: 'ACTIVE',
+            consentRecords: { some: { isCurrent: true, consentStatus: 'GRANTED' } },
+          },
+        },
+      ],
+    },
+    include: {
+      link: { select: { modulePermissions: { select: { module: true, canView: true } } } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 30,
+  });
+
+  return items.filter((n) => {
+    if (!n.linkId) return true;
+    const perm = n.link?.modulePermissions?.find((p) => p.module === n.module);
+    return Boolean(perm?.canView);
+  });
+}
+
+export async function markNotificationRead(familyAccountId, notificationId) {
+  const allowed = await listFamilyNotifications(familyAccountId);
+  if (!allowed.some((n) => n.id === notificationId)) {
+    throw new AppError('Notification not found or access revoked.', 404, 'RECORD_NOT_FOUND');
+  }
+  return prisma.familyNotification.update({
+    where: { id: notificationId },
+    data: { readAt: new Date() },
+  });
+}
+
+export async function listPublishedCareUpdates(serviceUserId) {
+  return prisma.familyCareUpdate.findMany({
+    where: { serviceUserId, status: 'PUBLISHED' },
+    select: {
+      id: true,
+      title: true,
+      summaryText: true,
+      wellbeingMood: true,
+      category: true,
+      publishedAt: true,
+      publishedBy: { select: { firstName: true, lastName: true } },
+    },
+    orderBy: { publishedAt: 'desc' },
+    take: 30,
+  });
+}
+
+export async function listApprovedCarePlanShares(serviceUserId) {
+  return prisma.familyCarePlanShare.findMany({
+    where: { serviceUserId, status: 'PUBLISHED' },
+    select: {
+      id: true,
+      title: true,
+      approvedSummary: true,
+      goalsSummary: true,
+      sourceVersion: true,
+      publishedAt: true,
+      approvedBy: { select: { firstName: true, lastName: true } },
+    },
+    orderBy: { publishedAt: 'desc' },
+    take: 20,
+  });
+}
+
+export async function listFamilyAppointments(serviceUserId) {
+  return prisma.serviceUserAppointment.findMany({
+    where: { serviceUserId, shareWithFamily: true },
+    select: {
+      id: true,
+      title: true,
+      appointmentType: true,
+      location: true,
+      startsAt: true,
+      endsAt: true,
+      status: true,
+      familyVisibleNote: true,
+    },
+    orderBy: { startsAt: 'asc' },
+    take: 30,
+  });
+}
+
+export async function listFamilyActivities(serviceUserId) {
+  return prisma.serviceUserActivity.findMany({
+    where: { serviceUserId, visibility: 'AUTHORISED_FAMILY' },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      description: true,
+      engagementLevel: true,
+      occurredAt: true,
+    },
+    orderBy: { occurredAt: 'desc' },
+    take: 30,
+  });
+}
+
+export async function listFamilyDocuments(serviceUserId) {
+  return prisma.familySharedDocument.findMany({
+    where: { serviceUserId, status: 'PUBLISHED' },
+    select: {
+      id: true,
+      title: true,
+      category: true,
+      description: true,
+      originalFilename: true,
+      mimeType: true,
+      sizeBytes: true,
+      publishedAt: true,
+    },
+    orderBy: { publishedAt: 'desc' },
+    take: 30,
+  });
+}
+
+export async function listFamilyConversations(linkId) {
+  return prisma.familyConversation.findMany({
+    where: { linkId },
+    include: {
+      messages: { orderBy: { createdAt: 'desc' }, take: 1 },
+    },
+    orderBy: { lastMessageAt: 'desc' },
+  });
+}
+
+export async function createFamilyConversation({ serviceUserId, linkId, familyAccountId, subject, body }) {
+  return prisma.$transaction(async (tx) => {
+    const conv = await tx.familyConversation.create({
+      data: { serviceUserId, linkId, subject: subject || 'Care Enquiry' },
+    });
+    const msg = await tx.familyMessage.create({
+      data: { conversationId: conv.id, senderType: 'FAMILY', senderFamilyId: familyAccountId, body },
+    });
+    return { conversation: conv, message: msg };
+  });
+}
+
+export async function listFamilyMessages({ convId, linkId, serviceUserId }) {
+  const conv = await prisma.familyConversation.findUnique({ where: { id: convId } });
+  if (!conv || conv.linkId !== linkId || conv.serviceUserId !== serviceUserId) {
+    throw new AppError('Conversation not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  await prisma.familyMessage.updateMany({
+    where: { conversationId: convId, senderType: 'STAFF', readByFamilyAt: null },
+    data: { readByFamilyAt: new Date() },
+  });
+  return prisma.familyMessage.findMany({
+    where: { conversationId: convId },
+    include: {
+      senderFamily: { select: { firstName: true, lastName: true } },
+      senderStaff: { select: { firstName: true, lastName: true } },
+    },
+    orderBy: { createdAt: 'asc' },
+  });
+}
+
+export async function sendFamilyMessage({ convId, linkId, serviceUserId, familyAccountId, body }) {
+  const conv = await prisma.familyConversation.findUnique({ where: { id: convId } });
+  if (!conv || conv.linkId !== linkId || conv.serviceUserId !== serviceUserId) {
+    throw new AppError('Conversation not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (conv.isClosed) {
+    throw new AppError('This conversation is closed.', 400, 'CONVERSATION_CLOSED');
+  }
+  return prisma.$transaction(async (tx) => {
+    const msg = await tx.familyMessage.create({
+      data: { conversationId: convId, senderType: 'FAMILY', senderFamilyId: familyAccountId, body },
+    });
+    await tx.familyConversation.update({ where: { id: convId }, data: { lastMessageAt: new Date() } });
+    return msg;
+  });
+}
+
+export async function listFamilyFeedback({ linkId, types }) {
+  return prisma.familyFeedbackItem.findMany({
+    where: { linkId, type: { in: types } },
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
+export async function createFamilyFeedback({ serviceUserId, linkId, familyAccountId, data }) {
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.familyFeedbackItem.create({
+      data: {
+        serviceUserId,
+        linkId,
+        type: data.type,
+        subject: data.subject,
+        description: data.description,
+      },
+    });
+    await logFamilyAudit(tx, {
+      serviceUserId,
+      familyAccountId,
+      actorType: 'FAMILY',
+      action: `SUBMITTED_${data.type}`,
+      entityType: 'FamilyFeedbackItem',
+      entityId: item.id,
+    });
+    return item;
+  });
+}
+
+// ============================================================================
+// STAFF-SIDE FAMILY GOVERNANCE
+// ============================================================================
+
+export async function staffListServiceUserFamilyLinks(serviceUserId) {
+  return prisma.serviceUserFamilyLink.findMany({
+    where: { serviceUserId },
+    include: {
+      familyAccount: { select: { id: true, email: true, firstName: true, lastName: true, phone: true, status: true } },
+      consentRecords: { where: { isCurrent: true }, take: 1 },
+      modulePermissions: true,
+      invitations: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, expiresAt: true, acceptedAt: true, createdAt: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
+export async function staffCreateFamilyLink(serviceUserId, data, actor) {
+  const su = await prisma.serviceUser.findUnique({ where: { id: serviceUserId }, select: { id: true } });
+  if (!su) throw new AppError('Service user not found.', 404, 'SERVICE_USER_NOT_FOUND');
+
+  const rawInviteToken = generateRawToken();
+  const inviteHash = hashToken(rawInviteToken);
+
+  const result = await prisma.$transaction(async (tx) => {
+    let account = await tx.familyAccount.findUnique({ where: { email: data.email } });
+    if (!account) {
+      account = await tx.familyAccount.create({
+        data: {
+          email: data.email,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          phone: data.phone,
+          status: 'INVITED',
+        },
+      });
+    }
+
+    const link = await tx.serviceUserFamilyLink.create({
+      data: {
+        serviceUserId,
+        familyAccountId: account.id,
+        relationshipType: data.relationshipType,
+        isPrimaryNextOfKin: data.isPrimaryNextOfKin,
+        status: account.status === 'ACTIVE' ? 'ACTIVE' : 'PENDING_INVITE',
+        notes: data.notes,
+        createdById: actor.id,
+      },
+    });
+
+    await tx.familyConsentRecord.create({
+      data: {
+        linkId: link.id,
+        consentStatus: 'PENDING',
+        capacityStatus: 'ASSESSMENT_PENDING',
+        legalAuthorityType: 'NONE',
+        isCurrent: true,
+        recordedById: actor.id,
+      },
+    });
+
+    if (account.status !== 'ACTIVE') {
+      await tx.familyInvitation.create({
+        data: {
+          linkId: link.id,
+          tokenHash: inviteHash,
+          invitedEmail: account.email,
+          expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+          invitedById: actor.id,
+        },
+      });
+    }
+
+    await logFamilyAudit(tx, {
+      serviceUserId,
+      familyAccountId: account.id,
+      actorType: 'STAFF',
+      actorUserId: actor.id,
+      action: 'FAMILY_LINK_CREATED',
+      entityType: 'ServiceUserFamilyLink',
+      entityId: link.id,
+    });
+
+    return { link, account };
+  });
+
+  return {
+    ...result,
+    inviteToken: result.account.status === 'ACTIVE' ? null : rawInviteToken,
+  };
+}
+
+export async function staffRecordConsent(linkId, data, actor) {
+  const link = await prisma.serviceUserFamilyLink.findUnique({ where: { id: linkId } });
+  if (!link) throw new AppError('Family link not found.', 404, 'RECORD_NOT_FOUND');
+
+  return prisma.$transaction(async (tx) => {
+    await tx.familyConsentRecord.updateMany({
+      where: { linkId, isCurrent: true },
+      data: { isCurrent: false },
+    });
+
+    const now = new Date();
+    const record = await tx.familyConsentRecord.create({
+      data: {
+        linkId,
+        consentStatus: data.consentStatus,
+        capacityStatus: data.capacityStatus,
+        legalAuthorityType: data.legalAuthorityType,
+        authorityReference: data.authorityReference,
+        evidenceNotes: data.evidenceNotes,
+        reviewDate: data.reviewDate,
+        verifiedById: data.verifyNow ? actor.id : null,
+        verifiedAt: data.verifyNow ? now : null,
+        withdrawnAt: data.consentStatus === 'WITHDRAWN' ? now : null,
+        withdrawnById: data.consentStatus === 'WITHDRAWN' ? actor.id : null,
+        withdrawalReason: data.withdrawalReason,
+        isCurrent: true,
+        recordedById: actor.id,
+      },
+    });
+
+    await logFamilyAudit(tx, {
+      serviceUserId: link.serviceUserId,
+      familyAccountId: link.familyAccountId,
+      actorType: 'STAFF',
+      actorUserId: actor.id,
+      action: `CONSENT_${data.consentStatus}`,
+      entityType: 'FamilyConsentRecord',
+      entityId: record.id,
+    });
+
+    return record;
+  });
+}
+
+export async function staffUpdatePermissions(linkId, permissions, actor) {
+  const link = await prisma.serviceUserFamilyLink.findUnique({
+    where: { id: linkId },
+    include: { consentRecords: { where: { isCurrent: true }, take: 1 } },
+  });
+  if (!link) throw new AppError('Family link not found.', 404, 'RECORD_NOT_FOUND');
+
+  const consent = link.consentRecords[0];
+  const enablingAny = permissions.some((p) => p.canView);
+  if (enablingAny && (!consent || consent.consentStatus !== 'GRANTED')) {
+    throw new AppError(
+      'Cannot enable sharing permissions before consent is GRANTED.',
+      400,
+      'CONSENT_REQUIRED'
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    for (const p of permissions) {
+      await tx.serviceUserFamilyPermission.upsert({
+        where: { linkId_module: { linkId, module: p.module } },
+        update: { canView: p.canView, canInteract: p.canInteract, updatedById: actor.id },
+        create: { linkId, module: p.module, canView: p.canView, canInteract: p.canInteract, updatedById: actor.id },
+      });
+    }
+    await logFamilyAudit(tx, {
+      serviceUserId: link.serviceUserId,
+      familyAccountId: link.familyAccountId,
+      actorType: 'STAFF',
+      actorUserId: actor.id,
+      action: 'PERMISSIONS_UPDATED',
+      entityType: 'ServiceUserFamilyLink',
+      entityId: linkId,
+    });
+    return tx.serviceUserFamilyPermission.findMany({ where: { linkId } });
+  });
+}
+
+export async function staffCreateCareUpdate(serviceUserId, data, actor) {
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const update = await tx.familyCareUpdate.create({
+      data: {
+        serviceUserId,
+        title: data.title,
+        summaryText: data.summaryText,
+        wellbeingMood: data.wellbeingMood,
+        category: data.category,
+        status: data.publishNow ? 'PUBLISHED' : 'DRAFT',
+        publishedAt: data.publishNow ? now : null,
+        publishedById: data.publishNow ? actor.id : null,
+        createdById: actor.id,
+      },
+    });
+    if (data.publishNow) {
+      await notifyPermittedFamilyLinks(tx, {
+        serviceUserId,
+        moduleKey: 'CARE_UPDATES',
+        title: 'New Care Update Available',
+        message: 'A new authorised care update has been published.',
+        targetPath: '/family/updates',
+      });
+    }
+    return update;
+  });
+}
+
+export async function staffCreateCarePlanShare(serviceUserId, data, actor) {
+  const cp = await prisma.carePlan.findUnique({ where: { id: data.carePlanId } });
+  if (!cp || cp.serviceUserId !== serviceUserId) {
+    throw new AppError('Care plan does not belong to this service user.', 400, 'INVALID_CARE_PLAN');
+  }
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+    const share = await tx.familyCarePlanShare.create({
+      data: {
+        serviceUserId,
+        carePlanId: cp.id,
+        sourceVersion: cp.currentVersion,
+        title: data.title,
+        approvedSummary: data.approvedSummary,
+        goalsSummary: data.goalsSummary,
+        status: data.publishNow ? 'PUBLISHED' : 'DRAFT',
+        approvedById: actor.id,
+        publishedAt: data.publishNow ? now : null,
+      },
+    });
+    if (data.publishNow) {
+      await notifyPermittedFamilyLinks(tx, {
+        serviceUserId,
+        moduleKey: 'CARE_PLANS',
+        title: 'Care Plan Summary Shared',
+        message: 'An approved care plan summary is available to view.',
+        targetPath: '/family/care-plans',
+      });
+    }
+    return share;
+  });
+}
+
+export async function staffListInbox() {
+  return prisma.familyConversation.findMany({
+    include: {
+      serviceUser: { select: { id: true, firstName: true, lastName: true, referenceCode: true } },
+      link: {
+        include: { familyAccount: { select: { id: true, firstName: true, lastName: true, email: true } } },
+      },
+      messages: { orderBy: { createdAt: 'desc' }, take: 1 },
+    },
+    orderBy: { lastMessageAt: 'desc' },
+    take: 50,
+  });
+}
+
+export async function staffReplyConversation(convId, body, actor) {
+  const conv = await prisma.familyConversation.findUnique({ where: { id: convId } });
+  if (!conv) throw new AppError('Conversation not found.', 404, 'RECORD_NOT_FOUND');
+
+  return prisma.$transaction(async (tx) => {
+    const msg = await tx.familyMessage.create({
+      data: { conversationId: convId, senderType: 'STAFF', senderStaffId: actor.id, body },
+    });
+    await tx.familyConversation.update({ where: { id: convId }, data: { lastMessageAt: new Date() } });
+    await notifyPermittedFamilyLinks(tx, {
+      serviceUserId: conv.serviceUserId,
+      moduleKey: 'MESSAGES',
+      title: 'New Message from Care Team',
+      message: 'You have a new message from the care team.',
+      targetPath: '/family/messages',
+    });
+    return msg;
+  });
+}
+
+export async function staffListFeedback() {
+  return prisma.familyFeedbackItem.findMany({
+    include: {
+      serviceUser: { select: { id: true, firstName: true, lastName: true } },
+      link: { include: { familyAccount: { select: { firstName: true, lastName: true, email: true } } } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+}
+
+export async function staffRespondFeedback(id, data, actor) {
+  return prisma.familyFeedbackItem.update({
+    where: { id },
+    data: {
+      status: data.status,
+      staffResponse: data.staffResponse,
+      respondedById: actor.id,
+      respondedAt: new Date(),
+    },
+  });
+}

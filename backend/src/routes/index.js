@@ -19,6 +19,9 @@ import auditRoutes from './auditRoutes.js';
 import actionPlanRoutes from './actionPlanRoutes.js';
 import reportRoutes from './reportRoutes.js';
 import forumRoutes from './forumRoutes.js';
+import careRoutes from './careRoutes.js';
+import familyRoutes from './familyRoutes.js';
+import staffFamilyRoutes from './staffFamilyRoutes.js';
 
 const router = Router();
 
@@ -42,5 +45,8 @@ router.use('/audits', auditRoutes);
 router.use('/action-plans', actionPlanRoutes);
 router.use('/reports', reportRoutes);
 router.use('/forum', forumRoutes);
+router.use('/care', careRoutes);
+router.use('/family', familyRoutes);
+router.use('/staff/family', staffFamilyRoutes);
 
 export default router;

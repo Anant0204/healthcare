@@ -1,0 +1,641 @@
+import { AppError } from '../utils/AppError.js';
+import {
+  assertAssignedServiceUserAccess,
+  getAssignedServiceUserFilter,
+} from '../utils/assignmentAccess.js';
+
+const USER_NAME_SELECT = { id: true, firstName: true, lastName: true };
+const SERVICE_USER_SELECT = {
+  id: true,
+  referenceCode: true,
+  firstName: true,
+  lastName: true,
+  preferredName: true,
+  status: true,
+};
+
+function requireDb(prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+}
+
+async function buildServiceUserScopeWhere(serviceUserId, actor, prisma) {
+  if (serviceUserId) {
+    await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+    return { serviceUserId };
+  }
+  const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+  if (assignedIds !== null) {
+    return { serviceUserId: { in: assignedIds } };
+  }
+  return {};
+}
+
+async function assertServiceUserExists(serviceUserId, prisma) {
+  const su = await prisma.serviceUser.findUnique({
+    where: { id: serviceUserId },
+    select: { id: true, status: true },
+  });
+  if (!su) {
+    throw new AppError('Service user not found.', 404, 'SERVICE_USER_NOT_FOUND');
+  }
+  if (su.status === 'ARCHIVED') {
+    throw new AppError('Cannot record new entries for an archived service user.', 400, 'SERVICE_USER_ARCHIVED');
+  }
+  return su;
+}
+
+export async function listAuthorisedServiceUsers(actor, prisma) {
+  requireDb(prisma);
+  const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+  const where = {
+    status: { not: 'ARCHIVED' },
+    ...(assignedIds !== null ? { id: { in: assignedIds } } : {}),
+  };
+
+  return prisma.serviceUser.findMany({
+    where,
+    select: SERVICE_USER_SELECT,
+    orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+  });
+}
+
+export async function getServiceUserCareContext(serviceUserId, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+
+  const serviceUser = await prisma.serviceUser.findUnique({
+    where: { id: serviceUserId },
+    select: {
+      ...SERVICE_USER_SELECT,
+      dateOfBirth: true,
+      emergencyContactName: true,
+      emergencyContactPhone: true,
+      emergencyContactRel: true,
+    },
+  });
+  if (!serviceUser) {
+    throw new AppError('Service user not found.', 404, 'SERVICE_USER_NOT_FOUND');
+  }
+
+  const [carePlans, riskAssessments, recentNotes] = await Promise.all([
+    prisma.carePlan.findMany({
+      where: { serviceUserId, status: { in: ['ACTIVE', 'UNDER_REVIEW'] } },
+      select: {
+        id: true,
+        planReference: true,
+        title: true,
+        domain: true,
+        summary: true,
+        goals: true,
+        supportNeeds: true,
+        preferences: true,
+        status: true,
+        nextReviewDate: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 10,
+    }),
+    prisma.riskAssessment.findMany({
+      where: { serviceUserId, status: { in: ['ACTIVE', 'UNDER_REVIEW'] } },
+      select: {
+        id: true,
+        assessmentReference: true,
+        title: true,
+        category: true,
+        riskLevel: true,
+        summary: true,
+        mitigationPlan: true,
+        status: true,
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 10,
+    }),
+    prisma.dailyCareNote.findMany({
+      where: { serviceUserId },
+      select: {
+        id: true,
+        activityAt: true,
+        shiftType: true,
+        category: true,
+        noteText: true,
+        hasConcern: true,
+        escalationRequired: true,
+      },
+      orderBy: { activityAt: 'desc' },
+      take: 5,
+    }),
+  ]);
+
+  return { serviceUser, carePlans, riskAssessments, recentNotes };
+}
+
+async function paginate(delegate, where, orderBy, { page = 1, limit = 20 }, include) {
+  const skip = (page - 1) * limit;
+  const [items, total] = await Promise.all([
+    delegate.findMany({ where, include, orderBy, skip, take: limit }),
+    delegate.count({ where }),
+  ]);
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+}
+
+// 1. Food & Nutrition
+export async function listFoodNutrition(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  const where = {
+    ...scopeWhere,
+    ...(query.recordType ? { recordType: query.recordType } : {}),
+  };
+  return paginate(
+    prisma.foodNutritionRecord,
+    where,
+    { recordedAt: 'desc' },
+    query,
+    {
+      serviceUser: { select: SERVICE_USER_SELECT },
+      recordedBy: { select: USER_NAME_SELECT },
+      carePlan: { select: { id: true, planReference: true, title: true } },
+      riskAssessment: { select: { id: true, assessmentReference: true, title: true, riskLevel: true } },
+    }
+  );
+}
+
+export async function createFoodNutrition(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  if (data.carePlanId) {
+    const cp = await prisma.carePlan.findUnique({ where: { id: data.carePlanId }, select: { serviceUserId: true } });
+    if (!cp || cp.serviceUserId !== data.serviceUserId) {
+      throw new AppError('Linked care plan does not belong to this service user.', 400, 'INVALID_CARE_PLAN');
+    }
+  }
+  if (data.riskAssessmentId) {
+    const ra = await prisma.riskAssessment.findUnique({ where: { id: data.riskAssessmentId }, select: { serviceUserId: true } });
+    if (!ra || ra.serviceUserId !== data.serviceUserId) {
+      throw new AppError('Linked risk assessment does not belong to this service user.', 400, 'INVALID_RISK_ASSESSMENT');
+    }
+  }
+
+  return prisma.foodNutritionRecord.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      carePlanId: data.carePlanId || null,
+      riskAssessmentId: data.riskAssessmentId || null,
+      recordType: data.recordType,
+      recordedAt: data.recordedAt || new Date(),
+      mealType: data.mealType,
+      foodItems: data.foodItems,
+      intakeAmount: data.intakeAmount,
+      fluidMl: data.fluidMl ?? null,
+      weightKg: data.weightKg ?? null,
+      bmi: data.bmi ?? null,
+      dietaryNotes: data.dietaryNotes,
+      concernFlag: data.concernFlag,
+      notes: data.notes,
+      recordedById: actor.id,
+    },
+    include: {
+      serviceUser: { select: SERVICE_USER_SELECT },
+      recordedBy: { select: USER_NAME_SELECT },
+    },
+  });
+}
+
+// 2. Clinical Observations (Clinical Care, Health Recordings, Mental Health & Wellbeing)
+export async function listClinicalObservations(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  const cats = query.categories
+    ? query.categories.split(',').map((s) => s.trim()).filter(Boolean)
+    : query.category
+      ? [query.category]
+      : null;
+
+  const where = {
+    ...scopeWhere,
+    ...(cats?.length ? { category: { in: cats } } : {}),
+  };
+
+  return paginate(
+    prisma.clinicalObservation,
+    where,
+    { recordedAt: 'desc' },
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createClinicalObservation(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.clinicalObservation.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      category: data.category,
+      recordedAt: data.recordedAt || new Date(),
+      title: data.title,
+      temperatureC: data.temperatureC ?? null,
+      pulseBpm: data.pulseBpm ?? null,
+      bloodPressure: data.bloodPressure,
+      respiratoryRate: data.respiratoryRate ?? null,
+      oxygenSatPct: data.oxygenSatPct ?? null,
+      bloodGlucose: data.bloodGlucose ?? null,
+      moodScore: data.moodScore ?? null,
+      observationNotes: data.observationNotes,
+      followUpRequired: data.followUpRequired,
+      followUpNotes: data.followUpNotes,
+      recordedById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 3. Personal Care
+export async function listPersonalCare(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  const where = {
+    ...scopeWhere,
+    ...(query.supportType ? { supportType: query.supportType } : {}),
+  };
+  return paginate(
+    prisma.personalCareRecord,
+    where,
+    { recordedAt: 'desc' },
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createPersonalCare(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.personalCareRecord.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      supportType: data.supportType,
+      recordedAt: data.recordedAt || new Date(),
+      assistanceLevel: data.assistanceLevel,
+      dignityChecked: data.dignityChecked,
+      independenceNotes: data.independenceNotes,
+      notes: data.notes,
+      recordedById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 4. Activities & Social Engagement (shared with Family Portal)
+export async function listActivities(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  return paginate(
+    prisma.serviceUserActivity,
+    scopeWhere,
+    { occurredAt: 'desc' },
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, createdBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createActivity(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.serviceUserActivity.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      title: data.title,
+      category: data.category,
+      description: data.description,
+      engagementLevel: data.engagementLevel,
+      occurredAt: data.occurredAt || new Date(),
+      visibility: data.visibility,
+      createdById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, createdBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+export async function updateActivityVisibility(id, visibility, actor, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.serviceUserActivity.findUnique({ where: { id }, select: { serviceUserId: true } });
+  if (!existing) throw new AppError('Activity not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
+  return prisma.serviceUserActivity.update({
+    where: { id },
+    data: { visibility },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, createdBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 5. Health Visits & Appointments (shared with Family Portal)
+export async function listAppointments(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  const where = {
+    ...scopeWhere,
+    ...(query.status ? { status: query.status } : {}),
+  };
+  return paginate(
+    prisma.serviceUserAppointment,
+    where,
+    { startsAt: 'asc' },
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, createdBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createAppointment(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.serviceUserAppointment.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      title: data.title,
+      appointmentType: data.appointmentType,
+      clinicianOrOrg: data.clinicianOrOrg,
+      location: data.location,
+      startsAt: data.startsAt,
+      endsAt: data.endsAt || null,
+      outcomeNotes: data.outcomeNotes,
+      shareWithFamily: data.shareWithFamily,
+      familyVisibleNote: data.familyVisibleNote,
+      internalNote: data.internalNote,
+      createdById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, createdBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+export async function updateAppointment(id, data, actor, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.serviceUserAppointment.findUnique({ where: { id }, select: { serviceUserId: true } });
+  if (!existing) throw new AppError('Appointment not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
+  return prisma.serviceUserAppointment.update({
+    where: { id },
+    data,
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, createdBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 6. Incidents & Safeguarding
+export async function listIncidents(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  const cats = query.categories
+    ? query.categories.split(',').map((s) => s.trim()).filter(Boolean)
+    : query.category
+      ? [query.category]
+      : null;
+
+  const where = {
+    ...scopeWhere,
+    ...(cats?.length ? { category: { in: cats } } : {}),
+    ...(query.status ? { status: query.status } : {}),
+  };
+
+  return paginate(
+    prisma.incidentReport,
+    where,
+    { occurredAt: 'desc' },
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createIncident(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.incidentReport.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      category: data.category,
+      severity: data.severity,
+      occurredAt: data.occurredAt || new Date(),
+      location: data.location,
+      title: data.title,
+      description: data.description,
+      immediateAction: data.immediateAction,
+      followUpActions: data.followUpActions,
+      safeguardingReferralRef: data.safeguardingReferralRef,
+      recordedById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+export async function updateIncident(id, data, actor, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.incidentReport.findUnique({ where: { id }, select: { serviceUserId: true } });
+  if (!existing) throw new AppError('Incident report not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
+  return prisma.incidentReport.update({
+    where: { id },
+    data,
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 7. Daily Handover
+export async function listHandovers(query, actor, prisma) {
+  requireDb(prisma);
+  const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+  const where = {
+    ...(query.direction ? { direction: query.direction } : {}),
+    ...(query.serviceUserId
+      ? await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma)
+      : assignedIds !== null
+        ? { OR: [{ serviceUserId: { in: assignedIds } }, { serviceUserId: null }] }
+        : {}),
+  };
+
+  return paginate(
+    prisma.shiftHandover,
+    where,
+    [{ shiftDate: 'desc' }, { createdAt: 'desc' }],
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createHandover(data, actor, prisma) {
+  requireDb(prisma);
+  if (data.serviceUserId) {
+    await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+    await assertServiceUserExists(data.serviceUserId, prisma);
+  }
+
+  return prisma.shiftHandover.create({
+    data: {
+      serviceUserId: data.serviceUserId || null,
+      direction: data.direction,
+      shiftDate: data.shiftDate || new Date(),
+      shiftType: data.shiftType,
+      summary: data.summary,
+      importantUpdates: data.importantUpdates,
+      outstandingTasks: data.outstandingTasks,
+      risksAndConcerns: data.risksAndConcerns,
+      recordedById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 8. Behaviour Monitoring (ABC Charts)
+export async function listBehaviours(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  return paginate(
+    prisma.behaviourRecord,
+    scopeWhere,
+    { occurredAt: 'desc' },
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createBehaviour(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.behaviourRecord.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      occurredAt: data.occurredAt || new Date(),
+      severity: data.severity,
+      antecedent: data.antecedent,
+      behaviour: data.behaviour,
+      consequence: data.consequence,
+      deEscalationUsed: data.deEscalationUsed,
+      followUpNotes: data.followUpNotes,
+      recordedById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 9. One-to-One Support
+export async function listOneToOne(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  return paginate(
+    prisma.oneToOneSupportRecord,
+    scopeWhere,
+    { sessionDate: 'desc' },
+    query,
+    { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
+  );
+}
+
+export async function createOneToOne(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.oneToOneSupportRecord.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      sessionDate: data.sessionDate || new Date(),
+      durationMinutes: data.durationMinutes,
+      supportFocus: data.supportFocus,
+      sessionSummary: data.sessionSummary,
+      progressNotes: data.progressNotes,
+      goalsLinked: data.goalsLinked,
+      recordedById: actor.id,
+    },
+    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+  });
+}
+
+// 10. Tasks & Daily Checks
+export async function listDailyChecks(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
+  const where = {
+    ...scopeWhere,
+    ...(query.status ? { status: query.status } : {}),
+  };
+  return paginate(
+    prisma.dailyTaskCheck,
+    where,
+    [{ taskDate: 'desc' }, { createdAt: 'desc' }],
+    query,
+    {
+      serviceUser: { select: SERVICE_USER_SELECT },
+      createdBy: { select: USER_NAME_SELECT },
+      completedBy: { select: USER_NAME_SELECT },
+    }
+  );
+}
+
+export async function createDailyCheck(data, actor, prisma) {
+  requireDb(prisma);
+  await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
+  await assertServiceUserExists(data.serviceUserId, prisma);
+
+  return prisma.dailyTaskCheck.create({
+    data: {
+      serviceUserId: data.serviceUserId,
+      taskDate: data.taskDate || new Date(),
+      shiftType: data.shiftType,
+      category: data.category,
+      title: data.title,
+      notes: data.notes,
+      createdById: actor.id,
+    },
+    include: {
+      serviceUser: { select: SERVICE_USER_SELECT },
+      createdBy: { select: USER_NAME_SELECT },
+      completedBy: { select: USER_NAME_SELECT },
+    },
+  });
+}
+
+export async function updateDailyCheck(id, data, actor, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.dailyTaskCheck.findUnique({ where: { id }, select: { serviceUserId: true } });
+  if (!existing) throw new AppError('Daily check task not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
+  return prisma.dailyTaskCheck.update({
+    where: { id },
+    data: {
+      status: data.status,
+      ...(data.notes !== undefined ? { notes: data.notes } : {}),
+      completedAt: data.status === 'COMPLETED' ? new Date() : null,
+      completedById: data.status === 'COMPLETED' ? actor.id : null,
+    },
+    include: {
+      serviceUser: { select: SERVICE_USER_SELECT },
+      createdBy: { select: USER_NAME_SELECT },
+      completedBy: { select: USER_NAME_SELECT },
+    },
+  });
+}

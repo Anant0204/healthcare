@@ -1,0 +1,116 @@
+import { apiGet, apiPatch, apiPost, apiPut } from './apiClient';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+let familyAccessToken = null;
+
+export function setFamilyAccessToken(token) {
+  familyAccessToken = token || null;
+}
+
+export async function familyRequest(path, options = {}) {
+  const headers = {
+    Accept: 'application/json',
+    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.headers || {}),
+  };
+  if (familyAccessToken) {
+    headers.Authorization = `Bearer ${familyAccessToken}`;
+  }
+
+  let response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+    credentials: 'include',
+  });
+  let data = await response.json().catch(() => null);
+
+  if (response.status === 401 && data?.error?.code === 'TOKEN_EXPIRED') {
+    const refreshRes = await fetch(`${API_BASE_URL}/family/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+    const refreshData = await refreshRes.json().catch(() => null);
+    if (refreshRes.ok && refreshData?.data?.accessToken) {
+      setFamilyAccessToken(refreshData.data.accessToken);
+      headers.Authorization = `Bearer ${refreshData.data.accessToken}`;
+      response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, credentials: 'include' });
+      data = await response.json().catch(() => null);
+    }
+  }
+
+  if (!response.ok) {
+    const err = new Error(data?.error?.message || `Request failed (${response.status})`);
+    err.status = response.status;
+    err.code = data?.error?.code;
+    throw err;
+  }
+  return data;
+}
+
+export async function familyLogin(body) {
+  const res = await familyRequest('/family/auth/login', { method: 'POST', body: JSON.stringify(body) });
+  setFamilyAccessToken(res.data.accessToken);
+  return res.data;
+}
+
+export async function familyDemoLogin() {
+  const res = await familyRequest('/family/auth/demo-login', { method: 'POST' });
+  setFamilyAccessToken(res.data.accessToken);
+  return res.data;
+}
+
+export async function familyAcceptInvite(body) {
+  const res = await familyRequest('/family/auth/accept-invite', { method: 'POST', body: JSON.stringify(body) });
+  setFamilyAccessToken(res.data.accessToken);
+  return res.data;
+}
+
+export async function familyRefresh() {
+  const res = await familyRequest('/family/auth/refresh', { method: 'POST' });
+  setFamilyAccessToken(res.data.accessToken);
+  return res.data;
+}
+
+export async function familyLogout() {
+  try {
+    await familyRequest('/family/auth/logout', { method: 'POST' });
+  } finally {
+    setFamilyAccessToken(null);
+  }
+}
+
+export const fetchFamilyDashboard = () => familyRequest('/family/dashboard');
+export const updateFamilyProfile = (body) => familyRequest('/family/profile', { method: 'PATCH', body: JSON.stringify(body) });
+export const fetchFamilyNotifications = () => familyRequest('/family/notifications');
+export const markFamilyNotificationRead = (id) => familyRequest(`/family/notifications/${id}/read`, { method: 'PATCH' });
+export const fetchFamilyCareUpdates = (suId) => familyRequest(`/family/service-users/${suId}/care-updates`);
+export const fetchFamilyCarePlans = (suId) => familyRequest(`/family/service-users/${suId}/care-plans`);
+export const fetchFamilyAppointments = (suId) => familyRequest(`/family/service-users/${suId}/appointments`);
+export const fetchFamilyActivities = (suId) => familyRequest(`/family/service-users/${suId}/activities`);
+export const fetchFamilyDocuments = (suId) => familyRequest(`/family/service-users/${suId}/documents`);
+export const fetchFamilyConversations = (suId) => familyRequest(`/family/service-users/${suId}/conversations`);
+export const createFamilyConversation = (suId, body) =>
+  familyRequest(`/family/service-users/${suId}/conversations`, { method: 'POST', body: JSON.stringify(body) });
+export const fetchFamilyMessages = (suId, convId) =>
+  familyRequest(`/family/service-users/${suId}/conversations/${convId}/messages`);
+export const sendFamilyMessage = (suId, convId, body) =>
+  familyRequest(`/family/service-users/${suId}/conversations/${convId}/messages`, { method: 'POST', body: JSON.stringify(body) });
+export const fetchFamilyFeedback = (suId) => familyRequest(`/family/service-users/${suId}/feedback`);
+export const createFamilyFeedback = (suId, body) =>
+  familyRequest(`/family/service-users/${suId}/feedback`, { method: 'POST', body: JSON.stringify(body) });
+export const fetchFamilyConcerns = (suId) => familyRequest(`/family/service-users/${suId}/concerns`);
+export const createFamilyConcern = (suId, body) =>
+  familyRequest(`/family/service-users/${suId}/concerns`, { method: 'POST', body: JSON.stringify(body) });
+
+// Staff-side Family Governance APIs (uses Staff apiClient)
+export const staffFetchFamilyLinks = (suId) => apiGet(`/staff/family/service-users/${suId}/links`);
+export const staffCreateFamilyLink = (suId, body) => apiPost(`/staff/family/service-users/${suId}/links`, body);
+export const staffRecordConsent = (linkId, body) => apiPost(`/staff/family/links/${linkId}/consent`, body);
+export const staffUpdatePermissions = (linkId, permissions) => apiPut(`/staff/family/links/${linkId}/permissions`, { permissions });
+export const staffCreateCareUpdate = (suId, body) => apiPost(`/staff/family/service-users/${suId}/care-updates`, body);
+export const staffCreateCarePlanShare = (suId, body) => apiPost(`/staff/family/service-users/${suId}/care-plan-shares`, body);
+export const staffFetchFamilyInbox = () => apiGet('/staff/family/conversations');
+export const staffReplyConversation = (convId, body) => apiPost(`/staff/family/conversations/${convId}/messages`, body);
+export const staffFetchFamilyFeedback = () => apiGet('/staff/family/feedback');
+export const staffRespondFamilyFeedback = (id, body) => apiPatch(`/staff/family/feedback/${id}`, body);

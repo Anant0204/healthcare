@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ServiceUserAssignmentsCard } from './ServiceUserAssignmentsCard';
+import { ServiceUserFamilySection } from './ServiceUserFamilySection';
 
 function getStatusVariant(status) {
   if (status === 'ACTIVE') return 'teal';
@@ -252,6 +253,8 @@ export function ServiceUserDetailPage() {
           serviceUserStatus={serviceUser.status}
         />
       )}
+
+      <ServiceUserFamilySection serviceUserId={serviceUser.id} />
     </div>
   );
 }

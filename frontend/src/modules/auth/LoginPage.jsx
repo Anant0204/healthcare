@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Lock, Mail, Loader2, Eye } from 'lucide-react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, Lock, Mail, Loader2, Eye, HeartHandshake } from 'lucide-react';
 import { BeaumontLogo } from '@/components/common/BeaumontLogo';
 import { useAuth } from '@/hooks/useAuth';
+import { familyDemoLogin } from '@/services/familyPortalService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -72,6 +73,22 @@ export function LoginPage() {
     } catch (err) {
       setServerError(
         err.message || 'Demo account is not configured on this server.'
+      );
+    } finally {
+      setDemoSubmittingRole(null);
+    }
+  };
+
+  const handleFamilyDemoLogin = async () => {
+    setServerError('');
+    setFieldErrors({});
+    setDemoSubmittingRole('FAMILY');
+    try {
+      await familyDemoLogin();
+      navigate('/family', { replace: true });
+    } catch (err) {
+      setServerError(
+        err.message || 'Family demo account is not configured on this server.'
       );
     } finally {
       setDemoSubmittingRole(null);
@@ -198,13 +215,37 @@ export function LoginPage() {
                     );
                   })}
                 </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full justify-center border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100"
+                  onClick={handleFamilyDemoLogin}
+                  disabled={isBusy}
+                >
+                  {demoSubmittingRole === 'FAMILY' ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Signing in to Family Portal...</span>
+                    </>
+                  ) : (
+                    <>
+                      <HeartHandshake className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Explore Family Portal Demo</span>
+                    </>
+                  )}
+                </Button>
               </div>
             </form>
           </CardContent>
         </Card>
 
         <p className="text-center text-xs text-slate-500">
-          Account access is managed by your system administrator.
+          Account access is managed by your system administrator.{' '}
+          <Link to="/family/login" className="font-medium text-teal-700 hover:underline">
+            Family Portal Sign In
+          </Link>
         </p>
       </div>
     </div>

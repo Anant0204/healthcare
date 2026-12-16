@@ -1,0 +1,314 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Utensils, Plus, AlertCircle, CheckCircle2 } from 'lucide-react';
+import {
+  createFoodNutrition,
+  fetchAuthorisedServiceUsers,
+  fetchFoodNutrition,
+  fetchServiceUserContext,
+} from '@/services/careService';
+import { useAuth } from '@/hooks/useAuth';
+import { PageHeader } from '@/components/common/PageHeader';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { FormField } from '@/components/forms/FormField';
+import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
+import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { toLocalDateTimeInput } from '@/utils/dateTime';
+
+const RECORD_TYPES = [
+  { value: 'FOOD_FLUID_CHART', label: 'Food & Fluid Chart' },
+  { value: 'MEAL_RECORD', label: 'Meal Record' },
+  { value: 'NUTRITION_MONITORING', label: 'Nutrition Monitoring' },
+  { value: 'DIETARY_REQUIREMENT', label: 'Dietary Requirement' },
+  { value: 'WEIGHT_MONITORING', label: 'Weight Monitoring' },
+];
+
+export function FoodNutritionPage() {
+  const { isDemoMode } = useAuth();
+  const [serviceUsers, setServiceUsers] = useState([]);
+  const [selectedSuId, setSelectedSuId] = useState('');
+  const [context, setContext] = useState(null);
+  const [loadingContext, setLoadingContext] = useState(false);
+
+  const [records, setRecords] = useState([]);
+  const [typeFilter, setTypeFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  const [form, setForm] = useState({
+    recordType: 'FOOD_FLUID_CHART',
+    recordedAt: toLocalDateTimeInput(),
+    mealType: 'LUNCH',
+    foodItems: '',
+    intakeAmount: 'ALL',
+    fluidMl: '',
+    weightKg: '',
+    bmi: '',
+    dietaryNotes: '',
+    carePlanId: '',
+    riskAssessmentId: '',
+    concernFlag: false,
+    notes: '',
+  });
+
+  useEffect(() => {
+    fetchAuthorisedServiceUsers()
+      .then((list) => {
+        setServiceUsers(list || []);
+        if (list?.length > 0) setSelectedSuId(list[0].id);
+      })
+      .catch((err) => setError(err.message || 'Unable to load service users.'));
+  }, []);
+
+  const loadRecords = async (suId = selectedSuId, rType = typeFilter) => {
+    setLoading(true);
+    try {
+      const res = await fetchFoodNutrition({ serviceUserId: suId, recordType: rType, limit: 20 });
+      setRecords(res.data || []);
+    } catch (err) {
+      setError(err.message || 'Unable to load food & nutrition records.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedSuId) {
+      loadRecords('', typeFilter);
+      setContext(null);
+      return;
+    }
+    setLoadingContext(true);
+    fetchServiceUserContext(selectedSuId)
+      .then(setContext)
+      .catch(() => setContext(null))
+      .finally(() => setLoadingContext(false));
+    loadRecords(selectedSuId, typeFilter);
+  }, [selectedSuId, typeFilter]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!selectedSuId || isDemoMode || submitting) return;
+    setSubmitting(true);
+    setError('');
+    setSuccess('');
+    try {
+      await createFoodNutrition({
+        serviceUserId: selectedSuId,
+        recordType: form.recordType,
+        recordedAt: form.recordedAt ? new Date(form.recordedAt).toISOString() : undefined,
+        mealType: form.mealType || null,
+        foodItems: form.foodItems || null,
+        intakeAmount: form.intakeAmount || null,
+        fluidMl: form.fluidMl !== '' ? Number(form.fluidMl) : null,
+        weightKg: form.weightKg !== '' ? Number(form.weightKg) : null,
+        bmi: form.bmi !== '' ? Number(form.bmi) : null,
+        dietaryNotes: form.dietaryNotes || null,
+        carePlanId: form.carePlanId || null,
+        riskAssessmentId: form.riskAssessmentId || null,
+        concernFlag: form.concernFlag,
+        notes: form.notes || null,
+      });
+      setSuccess('Food & nutrition record saved.');
+      setForm((p) => ({ ...p, foodItems: '', fluidMl: '', weightKg: '', bmi: '', notes: '', concernFlag: false }));
+      await loadRecords(selectedSuId, typeFilter);
+    } catch (err) {
+      setError(err.message || 'Could not save food & nutrition record.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const columns = [
+    { key: 'recordedAt', header: 'Date / Time', render: (r) => new Date(r.recordedAt).toLocaleString() },
+    {
+      key: 'recordType',
+      header: 'Type',
+      render: (r) => <Badge variant="teal">{r.recordType.replace(/_/g, ' ')}</Badge>,
+    },
+    {
+      key: 'details',
+      header: 'Details',
+      render: (r) => (
+        <div className="text-xs space-y-0.5">
+          {r.mealType && <span className="font-medium">{r.mealType}: </span>}
+          {r.foodItems && <span>{r.foodItems} </span>}
+          {r.fluidMl != null && <span className="text-sky-700 font-medium">({r.fluidMl} ml) </span>}
+          {r.weightKg != null && <span className="text-emerald-700 font-medium">Weight: {r.weightKg} kg </span>}
+          {r.dietaryNotes && <p className="text-slate-500">{r.dietaryNotes}</p>}
+        </div>
+      ),
+    },
+    {
+      key: 'concernFlag',
+      header: 'Flag',
+      render: (r) => (r.concernFlag ? <Badge variant="danger">Concern</Badge> : <Badge variant="neutral">Normal</Badge>),
+    },
+    { key: 'recordedBy', header: 'Recorded By', render: (r) => `${r.recordedBy?.firstName || ''} ${r.recordedBy?.lastName || ''}` },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Food & Nutrition"
+        description="Food & fluid charts, meal records, nutrition monitoring, dietary requirements, and weight tracking."
+        badge={<Badge variant="teal">Care Module</Badge>}
+        actions={
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/">
+              <ArrowLeft className="h-4 w-4" />
+              <span>Dashboard</span>
+            </Link>
+          </Button>
+        }
+      />
+
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+      {success && (
+        <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+          <span>{success}</span>
+        </div>
+      )}
+
+      <ServiceUserContextPanel
+        serviceUsers={serviceUsers}
+        selectedId={selectedSuId}
+        onSelect={setSelectedSuId}
+        context={context}
+        loadingContext={loadingContext}
+      />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Utensils className="h-4 w-4 text-emerald-600" />
+            <span>Record Food, Fluid, Dietary or Weight Entry</span>
+          </CardTitle>
+          <CardDescription>Links directly to the selected Service User and optional Care Plan / Risk Assessment.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <FormField id="fn-type" label="Record Type" required>
+                <Select id="fn-type" value={form.recordType} onChange={(e) => setForm({ ...form, recordType: e.target.value })}>
+                  {RECORD_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField id="fn-time" label="Recorded At" required>
+                <Input id="fn-time" type="datetime-local" value={form.recordedAt} onChange={(e) => setForm({ ...form, recordedAt: e.target.value })} required />
+              </FormField>
+              <FormField id="fn-meal" label="Meal / Slot">
+                <Select id="fn-meal" value={form.mealType} onChange={(e) => setForm({ ...form, mealType: e.target.value })}>
+                  <option value="BREAKFAST">Breakfast</option>
+                  <option value="LUNCH">Lunch</option>
+                  <option value="DINNER">Dinner</option>
+                  <option value="SNACK">Snack</option>
+                  <option value="FLUID">Fluid Only</option>
+                </Select>
+              </FormField>
+              <FormField id="fn-intake" label="Intake Amount">
+                <Select id="fn-intake" value={form.intakeAmount} onChange={(e) => setForm({ ...form, intakeAmount: e.target.value })}>
+                  <option value="ALL">All (100%)</option>
+                  <option value="MOST">Most (75%)</option>
+                  <option value="HALF">Half (50%)</option>
+                  <option value="QUARTER">Quarter (25%)</option>
+                  <option value="NONE">None / Refused</option>
+                </Select>
+              </FormField>
+              <FormField id="fn-food" label="Food / Drink Items">
+                <Input id="fn-food" value={form.foodItems} onChange={(e) => setForm({ ...form, foodItems: e.target.value })} placeholder="e.g. Porridge, Tea" />
+              </FormField>
+              <FormField id="fn-fluid" label="Fluid (ml)">
+                <Input id="fn-fluid" type="number" min="0" value={form.fluidMl} onChange={(e) => setForm({ ...form, fluidMl: e.target.value })} placeholder="e.g. 250" />
+              </FormField>
+              <FormField id="fn-weight" label="Weight (kg)">
+                <Input id="fn-weight" type="number" step="0.1" value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} placeholder="e.g. 68.5" />
+              </FormField>
+              <FormField id="fn-bmi" label="BMI">
+                <Input id="fn-bmi" type="number" step="0.1" value={form.bmi} onChange={(e) => setForm({ ...form, bmi: e.target.value })} placeholder="e.g. 22.4" />
+              </FormField>
+              {context?.carePlans?.length > 0 && (
+                <FormField id="fn-cp" label="Linked Care Plan">
+                  <Select id="fn-cp" value={form.carePlanId} onChange={(e) => setForm({ ...form, carePlanId: e.target.value })}>
+                    <option value="">None</option>
+                    {context.carePlans.map((cp) => (
+                      <option key={cp.id} value={cp.id}>{cp.planReference} — {cp.title}</option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
+              {context?.riskAssessments?.length > 0 && (
+                <FormField id="fn-ra" label="Linked Risk Assessment">
+                  <Select id="fn-ra" value={form.riskAssessmentId} onChange={(e) => setForm({ ...form, riskAssessmentId: e.target.value })}>
+                    <option value="">None</option>
+                    {context.riskAssessments.map((ra) => (
+                      <option key={ra.id} value={ra.id}>{ra.assessmentReference} — {ra.title}</option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField id="fn-diet" label="Dietary Requirements / Texture / Allergies">
+                <Textarea id="fn-diet" rows={2} value={form.dietaryNotes} onChange={(e) => setForm({ ...form, dietaryNotes: e.target.value })} />
+              </FormField>
+              <FormField id="fn-notes" label="Additional Notes">
+                <Textarea id="fn-notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+              </FormField>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" checked={form.concernFlag} onChange={(e) => setForm({ ...form, concernFlag: e.target.checked })} className="rounded border-slate-300" />
+              <span>Flag nutritional / hydration concern for manager review</span>
+            </label>
+
+            <div>
+              <Button type="submit" disabled={!selectedSuId || isDemoMode || submitting}>
+                <Plus className="h-4 w-4" />
+                <span>{isDemoMode ? 'Read-Only in Demo Mode' : submitting ? 'Saving...' : 'Save Entry'}</span>
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Food, Fluid & Weight History</CardTitle>
+            <CardDescription>Filtered to the selected Service User.</CardDescription>
+          </div>
+          <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="sm:w-56">
+            <option value="">All Types</option>
+            {RECORD_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </Select>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="text-sm text-slate-500">Loading history...</p>
+          ) : (
+            <ResponsiveTable columns={columns} data={records} emptyMessage="No food & nutrition records yet." />
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
