@@ -107,11 +107,7 @@ export async function listOtherCareRecordsForDailyNotes(query, actor, prisma) {
       summary: [
         r.mealType,
         r.foodItems,
-<<<<<<< HEAD
-        r.intakeAmount,
-=======
         r.intakeAmount ? `Ate: ${r.intakeAmount}` : null,
->>>>>>> cf7735f (add)
         r.fluidMl !== null && r.fluidMl !== undefined ? `${r.fluidMl} ml fluid` : null,
         r.weightKg !== null && r.weightKg !== undefined ? `${r.weightKg} kg` : null,
         r.notes,
@@ -226,16 +222,6 @@ export async function getServiceUserCareContext(serviceUserId, actor, prisma) {
     }),
   ]);
 
-<<<<<<< HEAD
-  const mappedRisks = riskAssessments.map((ra) => ({
-    ...ra,
-    assessmentReference: ra.assessmentRef,
-    summary: ra.hazardDescription,
-    mitigationPlan: ra.existingControls,
-  }));
-
-  return { serviceUser, carePlans, riskAssessments: mappedRisks, recentNotes };
-=======
   return {
     serviceUser,
     carePlans,
@@ -247,7 +233,6 @@ export async function getServiceUserCareContext(serviceUserId, actor, prisma) {
     })),
     recentNotes,
   };
->>>>>>> cf7735f (add)
 }
 
 async function paginate(delegate, where, orderBy, { page = 1, limit = 20 }, include) {
