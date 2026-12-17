@@ -140,6 +140,22 @@ const DASHBOARD_SECTION_CARDS = [
     circleClass: 'bg-rose-500 text-white',
     ringClass: 'group-hover:ring-rose-100',
   },
+  {
+    id: 'notifications',
+    title: 'Notifications',
+    description: 'Portal updates & reminders',
+    icon: Bell,
+    circleClass: 'bg-sky-500 text-white',
+    ringClass: 'group-hover:ring-sky-100',
+  },
+  {
+    id: 'contact',
+    title: 'Contact Details',
+    description: 'Your phone, address & preferences',
+    icon: User,
+    circleClass: 'bg-slate-700 text-white',
+    ringClass: 'group-hover:ring-slate-200',
+  },
 ];
 
 function formatDate(value) {
@@ -724,7 +740,7 @@ export function FamilyPortalPage() {
                 </section>
               )}
 
-              {/* 8 Main Dashboard Section Cards */}
+              {/* 10 Main Dashboard Section Tiles */}
               <section aria-label="Family Portal Sections">
                 <div className="mb-3 flex items-center justify-between">
                   <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
@@ -738,18 +754,23 @@ export function FamilyPortalPage() {
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {DASHBOARD_SECTION_CARDS.map((card) => {
                     const Icon = card.icon;
-                    const allowed = links.length > 0 && hasModulePerm(card.perm);
+                    const allowed = !card.perm || (links.length > 0 && hasModulePerm(card.perm));
                     return (
                       <button
                         key={card.id}
                         type="button"
                         disabled={!allowed}
                         onClick={() => handleSelectSection(card.id)}
-                        className={`group flex flex-col items-center justify-center gap-3 rounded-2xl border p-5 text-center transition-all ${allowed
+                        className={`relative group flex flex-col items-center justify-center gap-3 rounded-2xl border p-5 text-center transition-all ${allowed
                           ? 'border-slate-200 bg-white shadow-xs hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600'
                           : 'border-slate-200/80 bg-slate-100/70 opacity-60 cursor-not-allowed'
                           }`}
                       >
+                        {card.id === 'notifications' && unreadCount > 0 && (
+                          <span className="absolute right-3 top-3 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                            {unreadCount}
+                          </span>
+                        )}
                         <div
                           className={`flex h-14 w-14 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${card.circleClass} ${card.ringClass}`}
                         >
@@ -805,9 +826,17 @@ export function FamilyPortalPage() {
                           <p className="font-semibold text-navy-900">
                             {item.title || item.originalFilename}
                           </p>
-                          <Badge variant="teal">
-                            {item.category || item.appointmentType || item.status || 'Shared'}
-                          </Badge>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {item.wellbeingMood && (
+                              <Badge variant="neutral">Mood: {item.wellbeingMood}</Badge>
+                            )}
+                            {item.engagementLevel && (
+                              <Badge variant="neutral">Engagement: {item.engagementLevel}</Badge>
+                            )}
+                            <Badge variant="teal">
+                              {item.category || item.appointmentType || item.status || 'Shared'}
+                            </Badge>
+                          </div>
                         </div>
                         <p className="text-sm text-slate-700 whitespace-pre-line">
                           {item.summaryText ||
@@ -824,11 +853,12 @@ export function FamilyPortalPage() {
                         {(item.startsAt || item.occurredAt || item.publishedAt) && (
                           <p className="text-xs text-slate-400 pt-1">
                             {item.startsAt
-                              ? `Scheduled: ${formatDateTime(item.startsAt)}`
+                              ? `${new Date(item.startsAt) >= new Date() ? 'Upcoming' : 'Previous'}: ${formatDateTime(item.startsAt)}`
                               : item.occurredAt
                                 ? `Date: ${formatDateTime(item.occurredAt)}`
                                 : `Published: ${formatDate(item.publishedAt)}`}
                             {item.location ? ` • ${item.location}` : ''}
+                            {item.clinicianOrOrg ? ` • ${item.clinicianOrOrg}` : ''}
                           </p>
                         )}
                       </div>
@@ -896,6 +926,12 @@ export function FamilyPortalPage() {
                             : 'bg-white border border-slate-200 text-slate-800 mr-6'
                             }`}
                         >
+                          <div className="mb-1 flex items-center justify-between gap-2 opacity-80 text-[10px]">
+                            <span className="font-semibold">
+                              {m.senderType === 'FAMILY' ? 'You' : 'Care Team'}
+                            </span>
+                            {m.createdAt && <span>{formatDateTime(m.createdAt)}</span>}
+                          </div>
                           <p>{m.body}</p>
                         </div>
                       ))}
