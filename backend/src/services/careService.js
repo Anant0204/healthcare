@@ -264,21 +264,43 @@ export async function createClinicalObservation(data, actor, prisma) {
   });
 }
 
-// 3. Personal Care
+// 3. Personal Care (stored in DailyCareNote with category = 'Personal Care')
+function mapPersonalCareNote(note) {
+  const details = note.structuredDetails && typeof note.structuredDetails === 'object' ? note.structuredDetails : {};
+  return {
+    id: note.id,
+    serviceUserId: note.serviceUserId,
+    supportType: details.supportType || 'PERSONAL_CARE',
+    recordedAt: note.activityAt,
+    assistanceLevel: details.assistanceLevel || 'ASSISTED',
+    dignityChecked: details.dignityChecked ?? true,
+    independenceNotes: details.independenceNotes ?? null,
+    notes: note.noteText,
+    recordedById: note.recordedById,
+    createdAt: note.createdAt,
+    serviceUser: note.serviceUser,
+    recordedBy: note.recordedBy,
+  };
+}
+
 export async function listPersonalCare(query, actor, prisma) {
   requireDb(prisma);
   const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
   const where = {
     ...scopeWhere,
-    ...(query.supportType ? { supportType: query.supportType } : {}),
+    category: 'Personal Care',
+    ...(query.supportType
+      ? { structuredDetails: { path: ['supportType'], equals: query.supportType } }
+      : {}),
   };
-  return paginate(
-    prisma.personalCareRecord,
+  const result = await paginate(
+    prisma.dailyCareNote,
     where,
-    { recordedAt: 'desc' },
+    { activityAt: 'desc' },
     query,
     { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
   );
+  return { ...result, items: result.items.map(mapPersonalCareNote) };
 }
 
 export async function createPersonalCare(data, actor, prisma) {
@@ -286,19 +308,24 @@ export async function createPersonalCare(data, actor, prisma) {
   await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
   await assertServiceUserExists(data.serviceUserId, prisma);
 
-  return prisma.personalCareRecord.create({
+  const created = await prisma.dailyCareNote.create({
     data: {
       serviceUserId: data.serviceUserId,
-      supportType: data.supportType,
-      recordedAt: data.recordedAt || new Date(),
-      assistanceLevel: data.assistanceLevel,
-      dignityChecked: data.dignityChecked,
-      independenceNotes: data.independenceNotes,
-      notes: data.notes,
+      category: 'Personal Care',
+      activityAt: data.recordedAt || new Date(),
+      noteText: data.notes,
+      structuredDetails: {
+        recordType: 'PERSONAL_CARE',
+        supportType: data.supportType,
+        assistanceLevel: data.assistanceLevel,
+        dignityChecked: data.dignityChecked,
+        independenceNotes: data.independenceNotes ?? null,
+      },
       recordedById: actor.id,
     },
     include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
   });
+  return mapPersonalCareNote(created);
 }
 
 // 4. Activities & Social Engagement (shared with Family Portal)
@@ -507,17 +534,38 @@ export async function createHandover(data, actor, prisma) {
   });
 }
 
-// 8. Behaviour Monitoring (ABC Charts)
+// 8. Behaviour Monitoring (ABC Charts — stored in DailyCareNote with category = 'Behaviour Monitoring')
+function mapBehaviourNote(note) {
+  const details = note.structuredDetails && typeof note.structuredDetails === 'object' ? note.structuredDetails : {};
+  return {
+    id: note.id,
+    serviceUserId: note.serviceUserId,
+    occurredAt: note.activityAt,
+    severity: details.severity || 'LOW',
+    antecedent: details.antecedent || '',
+    behaviour: details.behaviour || '',
+    consequence: details.consequence || '',
+    deEscalationUsed: details.deEscalationUsed ?? null,
+    followUpNotes: details.followUpNotes ?? null,
+    recordedById: note.recordedById,
+    createdAt: note.createdAt,
+    serviceUser: note.serviceUser,
+    recordedBy: note.recordedBy,
+  };
+}
+
 export async function listBehaviours(query, actor, prisma) {
   requireDb(prisma);
   const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
-  return paginate(
-    prisma.behaviourRecord,
-    scopeWhere,
-    { occurredAt: 'desc' },
+  const where = { ...scopeWhere, category: 'Behaviour Monitoring' };
+  const result = await paginate(
+    prisma.dailyCareNote,
+    where,
+    { activityAt: 'desc' },
     query,
     { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
   );
+  return { ...result, items: result.items.map(mapBehaviourNote) };
 }
 
 export async function createBehaviour(data, actor, prisma) {
@@ -525,33 +573,62 @@ export async function createBehaviour(data, actor, prisma) {
   await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
   await assertServiceUserExists(data.serviceUserId, prisma);
 
-  return prisma.behaviourRecord.create({
+  const severity = data.severity || 'LOW';
+  const created = await prisma.dailyCareNote.create({
     data: {
       serviceUserId: data.serviceUserId,
-      occurredAt: data.occurredAt || new Date(),
-      severity: data.severity,
-      antecedent: data.antecedent,
-      behaviour: data.behaviour,
-      consequence: data.consequence,
-      deEscalationUsed: data.deEscalationUsed,
-      followUpNotes: data.followUpNotes,
+      category: 'Behaviour Monitoring',
+      activityAt: data.occurredAt || new Date(),
+      noteText: `A: ${data.antecedent} | B: ${data.behaviour} | C: ${data.consequence}`,
+      hasConcern: severity === 'HIGH' || severity === 'CRITICAL',
+      escalationRequired: severity === 'CRITICAL',
+      structuredDetails: {
+        recordType: 'BEHAVIOUR_ABC',
+        severity,
+        antecedent: data.antecedent,
+        behaviour: data.behaviour,
+        consequence: data.consequence,
+        deEscalationUsed: data.deEscalationUsed ?? null,
+        followUpNotes: data.followUpNotes ?? null,
+      },
       recordedById: actor.id,
     },
     include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
   });
+  return mapBehaviourNote(created);
 }
 
-// 9. One-to-One Support
+// 9. One-to-One Support (stored in DailyCareNote with category = 'One-to-One Support')
+function mapOneToOneNote(note) {
+  const details = note.structuredDetails && typeof note.structuredDetails === 'object' ? note.structuredDetails : {};
+  return {
+    id: note.id,
+    serviceUserId: note.serviceUserId,
+    sessionDate: note.activityAt,
+    durationMinutes: details.durationMinutes ?? 60,
+    supportFocus: details.supportFocus || '',
+    sessionSummary: details.sessionSummary || note.noteText,
+    progressNotes: details.progressNotes ?? null,
+    goalsLinked: details.goalsLinked ?? null,
+    recordedById: note.recordedById,
+    createdAt: note.createdAt,
+    serviceUser: note.serviceUser,
+    recordedBy: note.recordedBy,
+  };
+}
+
 export async function listOneToOne(query, actor, prisma) {
   requireDb(prisma);
   const scopeWhere = await buildServiceUserScopeWhere(query.serviceUserId, actor, prisma);
-  return paginate(
-    prisma.oneToOneSupportRecord,
-    scopeWhere,
-    { sessionDate: 'desc' },
+  const where = { ...scopeWhere, category: 'One-to-One Support' };
+  const result = await paginate(
+    prisma.dailyCareNote,
+    where,
+    { activityAt: 'desc' },
     query,
     { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
   );
+  return { ...result, items: result.items.map(mapOneToOneNote) };
 }
 
 export async function createOneToOne(data, actor, prisma) {
@@ -559,19 +636,25 @@ export async function createOneToOne(data, actor, prisma) {
   await assertAssignedServiceUserAccess(data.serviceUserId, actor, prisma);
   await assertServiceUserExists(data.serviceUserId, prisma);
 
-  return prisma.oneToOneSupportRecord.create({
+  const created = await prisma.dailyCareNote.create({
     data: {
       serviceUserId: data.serviceUserId,
-      sessionDate: data.sessionDate || new Date(),
-      durationMinutes: data.durationMinutes,
-      supportFocus: data.supportFocus,
-      sessionSummary: data.sessionSummary,
-      progressNotes: data.progressNotes,
-      goalsLinked: data.goalsLinked,
+      category: 'One-to-One Support',
+      activityAt: data.sessionDate || new Date(),
+      noteText: `${data.supportFocus}: ${data.sessionSummary}`,
+      structuredDetails: {
+        recordType: 'ONE_TO_ONE',
+        durationMinutes: data.durationMinutes,
+        supportFocus: data.supportFocus,
+        sessionSummary: data.sessionSummary,
+        progressNotes: data.progressNotes ?? null,
+        goalsLinked: data.goalsLinked ?? null,
+      },
       recordedById: actor.id,
     },
     include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
   });
+  return mapOneToOneNote(created);
 }
 
 // 10. Tasks & Daily Checks

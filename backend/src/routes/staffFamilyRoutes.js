@@ -32,6 +32,12 @@ router.post(
   familyController.postStaffFamilyLink
 );
 router.post(
+  '/links/:linkId/resend-invite',
+  requirePermissions('service_users:edit'),
+  validateRequest({ params: linkIdParamSchema }),
+  familyController.postStaffResendInvite
+);
+router.post(
   '/links/:linkId/consent',
   requirePermissions('service_users:edit'),
   validateRequest({ params: linkIdParamSchema, body: recordConsentSchema }),
@@ -56,6 +62,12 @@ router.post(
   familyController.postStaffCarePlanShare
 );
 router.get('/conversations', requirePermissions('service_users:view'), familyController.getStaffFamilyInbox);
+router.get(
+  '/conversations/:id',
+  requirePermissions('service_users:view'),
+  validateRequest({ params: itemIdParamSchema }),
+  familyController.getStaffFamilyConversation
+);
 router.post(
   '/conversations/:id/messages',
   requirePermissions('service_users:edit'),

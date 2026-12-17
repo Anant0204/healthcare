@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { fetchDashboardSummary } from '@/services/dashboardService';
-import { getVisibleDashboardTiles } from '@/utils/dashboardTiles';
+import { getVisibleDashboardTiles, getVisibleManagerTiles } from '@/utils/dashboardTiles';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -88,8 +88,8 @@ function formatDate(value) {
 
 export function DashboardPage() {
   const { user, hasPermission } = useAuth();
-  const isAdmin = user?.role?.name === 'ADMIN';
-  const visibleTiles = isAdmin ? [] : getVisibleDashboardTiles(hasPermission);
+  const visibleTiles = getVisibleDashboardTiles(hasPermission);
+  const visibleManagerTiles = getVisibleManagerTiles(hasPermission);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -285,6 +285,35 @@ export function DashboardPage() {
                     className={`flex h-14 w-14 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${tile.circleClass} ${tile.ringClass}`}
                   >
                     <Icon className="h-7 w-7" aria-hidden="true" />
+                  </div>
+                  <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-snug">
+                    {tile.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {visibleManagerTiles.length > 0 && (
+        <section aria-label="Management & Governance Tiles" className="space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Management &amp; Governance
+          </h2>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+            {visibleManagerTiles.map((tile) => {
+              const Icon = tile.icon;
+              return (
+                <Link
+                  key={tile.id}
+                  to={tile.path}
+                  className="group flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                >
+                  <div
+                    className={`flex h-12 w-12 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${tile.circleClass} ${tile.ringClass}`}
+                  >
+                    <Icon className="h-6 w-6" aria-hidden="true" />
                   </div>
                   <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-snug">
                     {tile.label}

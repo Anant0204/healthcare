@@ -91,6 +91,37 @@ export const recordConsentSchema = z.object({
   reviewDate: optionalNullableDate('Consent review date'),
   withdrawalReason: optionalNullableString(500),
   verifyNow: z.boolean().default(true),
+}).superRefine((data, ctx) => {
+  if (data.consentStatus === 'GRANTED') {
+    if (data.capacityStatus === 'ASSESSMENT_PENDING') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['capacityStatus'],
+        message: 'Cannot grant consent while mental capacity assessment is pending.',
+      });
+    }
+    if (data.legalAuthorityType === 'NONE') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['legalAuthorityType'],
+        message: 'A valid legal authority or consent basis is required when granting consent.',
+      });
+    }
+    if (data.capacityStatus === 'HAS_CAPACITY' && data.legalAuthorityType === 'BEST_INTERESTS_DECISION') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['legalAuthorityType'],
+        message: 'Best-interests decision applies only when the service user lacks capacity.',
+      });
+    }
+    if (data.capacityStatus === 'LACKS_CAPACITY_BEST_INTERESTS' && data.legalAuthorityType === 'SERVICE_USER_CONSENT') {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['legalAuthorityType'],
+        message: 'Service user consent cannot be selected when the service user lacks capacity.',
+      });
+    }
+  }
 });
 
 export const updateFamilyPermissionsSchema = z.object({
