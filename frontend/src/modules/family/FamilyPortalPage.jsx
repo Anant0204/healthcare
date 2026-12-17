@@ -447,11 +447,14 @@ export function FamilyPortalPage() {
             </div>
           </div>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
+          <div className="flex w-full items-center gap-2.5 sm:w-auto sm:gap-3">
             {links.length === 1 && (
-              <p className="text-sm font-medium text-navy-900">
-                Relative: <span className="text-teal-700">{links[0].serviceUser.firstName} {links[0].serviceUser.lastName}</span>
-              </p>
+              <div className="inline-flex min-h-[44px] items-center rounded-lg border border-teal-200 bg-teal-50/70 px-3.5 py-2 text-sm font-medium text-navy-900">
+                <span className="text-slate-500 mr-1.5">Relative:</span>
+                <span className="text-teal-800 font-semibold">
+                  {links[0].serviceUser.firstName} {links[0].serviceUser.lastName}
+                </span>
+              </div>
             )}
             {links.length > 1 && (
               <Select

@@ -66,8 +66,8 @@ export function FamilyOverviewTab({
         </Card>
       ) : (
         <Card className="overflow-hidden border-slate-200 bg-white shadow-xs">
-          <div className="bg-gradient-to-r from-navy-900 to-teal-800 px-5 py-4 text-white sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-gradient-to-r from-navy-900 to-teal-800 px-6 py-5 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 border-white/30 bg-white/15 text-lg font-bold text-white">
                   {getInitials(currentLink.serviceUser.firstName, currentLink.serviceUser.lastName)}
@@ -75,11 +75,14 @@ export function FamilyOverviewTab({
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-lg font-bold">{relativeName}</h2>
-                    {currentLink.serviceUser.preferredName && (
-                      <span className="text-xs text-teal-100">
-                        ({currentLink.serviceUser.preferredName})
-                      </span>
-                    )}
+                    {currentLink.serviceUser.preferredName &&
+                      !currentLink.serviceUser.firstName
+                        .toLowerCase()
+                        .includes(currentLink.serviceUser.preferredName.toLowerCase()) && (
+                        <span className="text-xs text-teal-100">
+                          ({currentLink.serviceUser.preferredName})
+                        </span>
+                      )}
                   </div>
                   <p className="text-sm text-teal-100 mt-0.5">
                     {formatRelationship(currentLink.relationshipType)}
@@ -88,14 +91,14 @@ export function FamilyOverviewTab({
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-medium text-emerald-100 border border-emerald-300/30">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-3.5 py-1.5 text-xs font-medium text-emerald-100 border border-emerald-300/30">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Connected
               </span>
             </div>
           </div>
 
-          <CardContent className="p-5 sm:p-6">
+          <CardContent className="px-6 py-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -146,10 +149,10 @@ export function FamilyOverviewTab({
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
             At a Glance
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {hasModulePerm('CARE_UPDATES') && (
               <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="p-3.5 flex items-start justify-between gap-2">
+                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Care News</p>
                     <p className="mt-1 text-sm font-semibold text-navy-900 truncate">
@@ -170,7 +173,7 @@ export function FamilyOverviewTab({
 
             {hasModulePerm('APPOINTMENTS') && (
               <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="p-3.5 flex items-start justify-between gap-2">
+                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Appointments</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
@@ -191,7 +194,7 @@ export function FamilyOverviewTab({
 
             {hasModulePerm('ACTIVITIES') && (
               <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="p-3.5 flex items-start justify-between gap-2">
+                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Activities</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
@@ -210,7 +213,7 @@ export function FamilyOverviewTab({
 
             {hasModulePerm('MESSAGES') && (
               <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="p-3.5 flex items-start justify-between gap-2">
+                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Messages</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
@@ -229,7 +232,7 @@ export function FamilyOverviewTab({
 
             {(hasModulePerm('FEEDBACK') || hasModulePerm('CONCERNS')) && (
               <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="p-3.5 flex items-start justify-between gap-2">
+                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Open Replies</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
@@ -256,7 +259,7 @@ export function FamilyOverviewTab({
           </h2>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
           {visibleCards.map((card) => {
             const Icon = card.icon;
             return (
@@ -264,7 +267,7 @@ export function FamilyOverviewTab({
                 key={card.id}
                 type="button"
                 onClick={() => onSelectSection(card.id)}
-                className="relative group flex min-h-[120px] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+                className="relative group flex min-h-[132px] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-6 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
               >
                 {card.id === 'notifications' && unreadCount > 0 && (
                   <span className="absolute right-3 top-3 rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-bold text-white">
