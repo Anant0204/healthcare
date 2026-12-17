@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { FamilyContactDetails } from '@/modules/family/FamilyContactDetails';
 
 const FAMILY_MODULES = [
   'CARE_UPDATES',
@@ -235,6 +236,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                         {l.familyAccount.firstName} {l.familyAccount.lastName} ({l.familyAccount.email})
                       </p>
                       <p className="text-xs text-slate-500">{formatFamilyRelationship(l.relationshipType)} · Link: {l.status}</p>
+                      <FamilyContactDetails account={l.familyAccount} />
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={consent?.consentStatus === 'GRANTED' ? 'teal' : 'danger'}>

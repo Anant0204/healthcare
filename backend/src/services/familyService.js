@@ -428,20 +428,35 @@ export async function getFamilyMe(familyAccountId) {
 }
 
 export async function updateFamilyProfile(familyAccountId, data) {
-  return prisma.familyAccount.update({
-    where: { id: familyAccountId },
-    data,
-    select: {
-      id: true,
-      email: true,
-      firstName: true,
-      lastName: true,
-      phone: true,
-      addressLine1: true,
-      city: true,
-      postcode: true,
-      preferredContactMethod: true,
-    },
+  const changedFields = Object.keys(data || {});
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.familyAccount.update({
+      where: { id: familyAccountId },
+      data,
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        phone: true,
+        addressLine1: true,
+        city: true,
+        postcode: true,
+        preferredContactMethod: true,
+      },
+    });
+    if (changedFields.length > 0) {
+      // Lets staff see in Family Hub that the family member changed their own contact details.
+      await logFamilyAudit(tx, {
+        familyAccountId,
+        actorType: 'FAMILY',
+        action: 'FAMILY_CONTACT_UPDATED',
+        entityType: 'FamilyAccount',
+        entityId: familyAccountId,
+        metadata: { fields: changedFields },
+      });
+    }
+    return updated;
   });
 }
 
@@ -808,7 +823,7 @@ export async function staffListAllFamilyLinks(query, actor) {
       where,
       include: {
         serviceUser: { select: { id: true, firstName: true, lastName: true, referenceCode: true } },
-        familyAccount: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true } },
+        familyAccount: { select: FAMILY_CONTACT_SELECT },
         consentRecords: {
           where: { isCurrent: true },
           take: 1,
@@ -829,7 +844,7 @@ export async function staffListAllFamilyLinks(query, actor) {
   ]);
 
   return {
-    items,
+    items: await attachContactUpdatedAt(items),
     pagination: {
       page,
       limit,
@@ -839,14 +854,47 @@ export async function staffListAllFamilyLinks(query, actor) {
   };
 }
 
+const FAMILY_CONTACT_SELECT = {
+  id: true,
+  email: true,
+  firstName: true,
+  lastName: true,
+  phone: true,
+  addressLine1: true,
+  city: true,
+  postcode: true,
+  preferredContactMethod: true,
+  status: true,
+};
+
+// Adds familyAccount.contactUpdatedAt (last time the family member changed their own contact details).
+async function attachContactUpdatedAt(links) {
+  const accountIds = [...new Set(links.map((l) => l.familyAccount?.id).filter(Boolean))];
+  if (accountIds.length === 0) return links;
+  const logs = await prisma.familyAuditLog.findMany({
+    where: { familyAccountId: { in: accountIds }, action: 'FAMILY_CONTACT_UPDATED' },
+    orderBy: { createdAt: 'desc' },
+    select: { familyAccountId: true, createdAt: true },
+  });
+  const latest = new Map();
+  for (const log of logs) {
+    if (!latest.has(log.familyAccountId)) latest.set(log.familyAccountId, log.createdAt);
+  }
+  return links.map((l) =>
+    l.familyAccount
+      ? { ...l, familyAccount: { ...l.familyAccount, contactUpdatedAt: latest.get(l.familyAccount.id) || null } }
+      : l
+  );
+}
+
 export async function staffListServiceUserFamilyLinks(serviceUserId, actor) {
   if (actor) {
     await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
   }
-  return prisma.serviceUserFamilyLink.findMany({
+  const links = await prisma.serviceUserFamilyLink.findMany({
     where: { serviceUserId },
     include: {
-      familyAccount: { select: { id: true, email: true, firstName: true, lastName: true, phone: true, status: true } },
+      familyAccount: { select: FAMILY_CONTACT_SELECT },
       consentRecords: {
         where: { isCurrent: true },
         take: 1,
@@ -860,6 +908,7 @@ export async function staffListServiceUserFamilyLinks(serviceUserId, actor) {
     },
     orderBy: { createdAt: 'desc' },
   });
+  return attachContactUpdatedAt(links);
 }
 
 export async function staffCreateFamilyLink(serviceUserId, data, actor) {

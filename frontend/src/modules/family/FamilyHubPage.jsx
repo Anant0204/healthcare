@@ -41,6 +41,7 @@ import {
   FamilyActionLinkBanner,
   formatFamilyRelationship,
 } from './FamilyActionLinkBanner';
+import { FamilyContactDetails } from './FamilyContactDetails';
 
 const LINK_STATUS_BADGE = {
   PENDING_INVITE: { label: 'Invited', variant: 'warning' },
@@ -704,6 +705,7 @@ export function FamilyHubPage() {
                             <Badge variant={consentCfg.variant}>Consent: {consentCfg.label}</Badge>
                           </div>
                           <p className="text-xs text-slate-600 break-all">{l.familyAccount?.email}</p>
+                          <FamilyContactDetails account={l.familyAccount} />
                           <p className="text-xs text-slate-500">
                             Service User:{' '}
                             <span className="font-medium text-navy-900">
