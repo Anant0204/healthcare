@@ -1,10 +1,5 @@
-<<<<<<< HEAD
-import React, { useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-=======
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
->>>>>>> 225c66c (add)
 import { AlertCircle, Lock, Mail, Loader2, Eye, HeartHandshake } from 'lucide-react';
 import { BeaumontLogo } from '@/components/common/BeaumontLogo';
 import { useAuth } from '@/hooks/useAuth';
