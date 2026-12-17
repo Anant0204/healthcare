@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 const MODE_CONFIG = {
@@ -65,6 +66,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
   const [form, setForm] = useState({
     category: cfg.categories[0].value,
@@ -146,6 +148,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         followUpNotes: form.followUpNotes || null,
       });
       setSuccess('Observation recorded.');
+      setFormOpen(false);
       setForm((p) => ({
         ...p,
         title: '',
@@ -197,8 +200,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         title={cfg.title}
         description={cfg.description}
         badge={<Badge variant="teal">Clinical Module</Badge>}
-        actions={
-          <div className="flex items-center gap-2">
+        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Observation"><div className="flex items-center gap-2">
             {mode === 'clinical' && (
               <Button variant="outline" size="sm" asChild>
                 <Link to="/care/appointments">Clinical Appointments</Link>
@@ -210,8 +212,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
                 <span>Dashboard</span>
               </Link>
             </Button>
-          </div>
-        }
+          </div></CareHeaderActions>}
       />
 
       {error && (
@@ -275,6 +276,22 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         </div>
       </div>
 
+
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{cfg.title} History</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="text-sm text-slate-500">Loading history...</p>
+          ) : (
+            <ResponsiveTable columns={columns} data={records} emptyMessage="No observations recorded yet." />
+          )}
+        </CardContent>
+      </Card>
+
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Observation">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -340,7 +357,6 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
           </form>
         </CardContent>
       </Card>
-
       <ServiceUserContextPanel
         serviceUsers={serviceUsers}
         selectedId={selectedSuId}
@@ -349,19 +365,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         loadingContext={loadingContext}
         hideSelector
       />
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{cfg.title} History</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <p className="text-sm text-slate-500">Loading history...</p>
-          ) : (
-            <ResponsiveTable columns={columns} data={records} emptyMessage="No observations recorded yet." />
-          )}
-        </CardContent>
-      </Card>
+      </CareEntrySheet>
     </div>
   );
 }

@@ -72,7 +72,7 @@ describe('Role-Based Sidebar Visibility', () => {
         'Family Hub',
         'Care Plans & Risk',
         'Daily Care Notes',
-        'Care Records',
+        'Care',
         'Medication (MAR)',
         'Compliance & Governance',
         'Reports',
@@ -80,7 +80,7 @@ describe('Role-Based Sidebar Visibility', () => {
     );
     assert.equal(menus.find((m) => m.id === 'staff-hr').children.length, 4);
     assert.equal(menus.find((m) => m.id === 'care-plans-risk').children.length, 2);
-    assert.equal(menus.find((m) => m.id === 'care-records').children.length, 13);
+    assert.equal(menus.find((m) => m.id === 'care').path, '/care');
     assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 4);
   });
 
@@ -92,7 +92,7 @@ describe('Role-Based Sidebar Visibility', () => {
     assert.equal(hasPerm('roles:manage'), false);
   });
 
-  it('NURSE sees the 9 assigned main menus (including Family Hub, Care Records, and Policies via policies:acknowledge)', () => {
+  it('NURSE sees the 9 assigned main menus (including Family Hub, Care, and Policies via policies:acknowledge)', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('NURSE'));
     assert.deepEqual(
       menus.map((m) => m.name),
@@ -103,7 +103,7 @@ describe('Role-Based Sidebar Visibility', () => {
         'Family Hub',
         'Care Plans & Risk',
         'Daily Care Notes',
-        'Care Records',
+        'Care',
         'Medication (MAR)',
         'Compliance & Governance',
       ]
@@ -118,7 +118,7 @@ describe('Role-Based Sidebar Visibility', () => {
     );
   });
 
-  it('CARE_WORKER sees the 6 assigned main menus (including Care Records and Policies via policies:acknowledge)', () => {
+  it('CARE_WORKER sees the 6 assigned main menus (including Care and Policies via policies:acknowledge)', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission('CARE_WORKER'));
     assert.deepEqual(
       menus.map((m) => m.name),
@@ -127,7 +127,7 @@ describe('Role-Based Sidebar Visibility', () => {
         'Staff Forum',
         'Care Plans & Risk',
         'Daily Care Notes',
-        'Care Records',
+        'Care',
         'Compliance & Governance',
       ]
     );

@@ -152,6 +152,7 @@ const HandoverPage = lazyNamed(() => import('@/modules/care/HandoverPage'), 'Han
 const BehaviourPage = lazyNamed(() => import('@/modules/care/BehaviourPage'), 'BehaviourPage');
 const OneToOnePage = lazyNamed(() => import('@/modules/care/OneToOnePage'), 'OneToOnePage');
 const DailyChecksPage = lazyNamed(() => import('@/modules/care/DailyChecksPage'), 'DailyChecksPage');
+const CareHubPage = lazyNamed(() => import('@/modules/care/CareHubPage'), 'CareHubPage');
 const FamilyLoginPage = lazyNamed(() => import('@/modules/family/FamilyLoginPage'), 'FamilyLoginPage');
 const FamilyResetPasswordPage = lazyNamed(() => import('@/modules/family/FamilyResetPasswordPage'), 'FamilyResetPasswordPage');
 const FamilyPortalPage = lazyNamed(() => import('@/modules/family/FamilyPortalPage'), 'FamilyPortalPage');
@@ -174,6 +175,8 @@ export function AppRoutes() {
     'medication-records',
     'reports',
     'staff-forum',
+    'family-hub',
+    'care',
   ]);
   const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
     (mod) => !implementedIds.has(mod.id)
@@ -606,6 +609,7 @@ export function AppRoutes() {
 
         {/* Dedicated Care & Support Tile Modules */}
         {[
+          { path: '/care', el: <CareHubPage /> },
           { path: '/care/food-nutrition', el: <FoodNutritionPage /> },
           { path: '/care/clinical-care', el: <ClinicalObservationsPage mode="clinical" /> },
           { path: '/care/health-recordings', el: <ClinicalObservationsPage mode="recordings" /> },

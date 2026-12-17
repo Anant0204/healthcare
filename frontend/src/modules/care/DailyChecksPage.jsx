@@ -18,6 +18,7 @@ import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
 
 export function DailyChecksPage() {
   const { isDemoMode } = useAuth();
@@ -31,6 +32,7 @@ export function DailyChecksPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
   const [form, setForm] = useState({
     taskDate: new Date().toISOString().slice(0, 10),
@@ -76,6 +78,7 @@ export function DailyChecksPage() {
         notes: form.notes || null,
       });
       setSuccess('Daily check task added.');
+      setFormOpen(false);
       setForm((p) => ({ ...p, title: '', notes: '' }));
       await loadRecords(selectedSuId);
     } catch (err) {
@@ -122,13 +125,22 @@ export function DailyChecksPage() {
         title="Tasks & Daily Checks"
         description="Daily tasks, routine safety & care checks, and outstanding task completion."
         badge={<Badge variant="teal">Daily Checks</Badge>}
-        actions={<Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button>}
+        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Task"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
 
-      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} />
+      <CareServiceUserBar serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} />
 
+
+      <Card>
+        <CardHeader><CardTitle>Daily Tasks & Checks</CardTitle></CardHeader>
+        <CardContent>
+          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No daily checks recorded." />}
+        </CardContent>
+      </Card>
+
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Daily Check Task">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><CheckSquare className="h-4 w-4 text-sky-500" /><span>Add Daily Task / Check</span></CardTitle></CardHeader>
         <CardContent>
@@ -162,13 +174,8 @@ export function DailyChecksPage() {
           </form>
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader><CardTitle>Daily Tasks & Checks</CardTitle></CardHeader>
-        <CardContent>
-          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No daily checks recorded." />}
-        </CardContent>
-      </Card>
+      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext}  hideSelector />
+      </CareEntrySheet>
     </div>
   );
 }

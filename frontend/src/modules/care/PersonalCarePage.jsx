@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 const SUPPORT_TYPES = [
@@ -40,6 +41,7 @@ export function PersonalCarePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
   const [form, setForm] = useState({
     supportType: 'PERSONAL_CARE',
@@ -96,6 +98,7 @@ export function PersonalCarePage() {
         independenceNotes: form.independenceNotes || null,
       });
       setSuccess('Personal care record saved.');
+      setFormOpen(false);
       setForm((p) => ({ ...p, independenceNotes: '', notes: '' }));
       await loadRecords(selectedSuId);
     } catch (err) {
@@ -119,11 +122,9 @@ export function PersonalCarePage() {
         title="Personal Care"
         description="Personal care records, hygiene support, daily living activities, and independence monitoring."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={
-          <Button variant="outline" size="sm" asChild>
+        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Record"><Button variant="outline" size="sm" asChild>
             <Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link>
-          </Button>
-        }
+          </Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -171,6 +172,16 @@ export function PersonalCarePage() {
         </div>
       </div>
 
+
+
+      <Card>
+        <CardHeader><CardTitle>Personal Care History</CardTitle></CardHeader>
+        <CardContent>
+          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No personal care records yet." />}
+        </CardContent>
+      </Card>
+
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Personal Care Record">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Bath className="h-4 w-4 text-cyan-600" /><span>Record Personal Care Support</span></CardTitle>
@@ -216,15 +227,8 @@ export function PersonalCarePage() {
           </form>
         </CardContent>
       </Card>
-
       <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} hideSelector />
-
-      <Card>
-        <CardHeader><CardTitle>Personal Care History</CardTitle></CardHeader>
-        <CardContent>
-          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No personal care records yet." />}
-        </CardContent>
-      </Card>
+      </CareEntrySheet>
     </div>
   );
 }
