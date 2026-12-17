@@ -232,7 +232,7 @@ export function FamilyPortalPage() {
       setNotifications(notifRes.data?.items || []);
     } catch (err) {
       if (err?.status === 401 || err?.status === 403) {
-        navigate('/family/login', { replace: true });
+        navigate('/login', { replace: true });
       } else {
         setError(err?.message || 'Unable to load Family Portal dashboard.');
       }
@@ -379,7 +379,7 @@ export function FamilyPortalPage() {
 
   const handleLogout = async () => {
     await familyLogout();
-    navigate('/family/login', { replace: true });
+    navigate('/login', { replace: true });
   };
 
   if (loading) {

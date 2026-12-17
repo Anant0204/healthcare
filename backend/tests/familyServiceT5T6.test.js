@@ -22,6 +22,25 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
   let realServiceUser = null;
   let createdSuId = null;
   let createdAccountEmail = null;
+  const createdEmails = [];
+
+  async function removeFamilyAccount(email) {
+    const acc = await prisma.familyAccount.findUnique({ where: { email } });
+    if (!acc) return;
+    const links = (await prisma.serviceUserFamilyLink.findMany({ where: { familyAccountId: acc.id }, select: { id: true } })).map((l) => l.id);
+    const convs = (await prisma.familyConversation.findMany({ where: { linkId: { in: links } }, select: { id: true } })).map((c) => c.id);
+    await prisma.familyMessage.deleteMany({ where: { conversationId: { in: convs } } });
+    await prisma.familyConversation.deleteMany({ where: { id: { in: convs } } });
+    await prisma.familyNotification.deleteMany({ where: { familyAccountId: acc.id } });
+    await prisma.familyAuditLog.deleteMany({ where: { familyAccountId: acc.id } });
+    await prisma.serviceUserFamilyPermission.deleteMany({ where: { linkId: { in: links } } });
+    await prisma.familyConsentRecord.deleteMany({ where: { linkId: { in: links } } });
+    await prisma.familyInvitation.deleteMany({ where: { linkId: { in: links } } });
+    await prisma.familyRefreshToken.deleteMany({ where: { familyAccountId: acc.id } });
+    await prisma.familyAccountToken.deleteMany({ where: { familyAccountId: acc.id } });
+    await prisma.serviceUserFamilyLink.deleteMany({ where: { id: { in: links } } });
+    await prisma.familyAccount.delete({ where: { id: acc.id } });
+  }
   let dbReady = false;
 
   before(async () => {
@@ -64,13 +83,8 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
 
   after(async () => {
     if (!prisma || !dbReady) return;
-    if (createdAccountEmail) {
-      const acc = await prisma.familyAccount.findUnique({ where: { email: createdAccountEmail } });
-      if (acc) {
-        await prisma.familyAuditLog.deleteMany({ where: { familyAccountId: acc.id } });
-        await prisma.serviceUserFamilyLink.deleteMany({ where: { familyAccountId: acc.id } });
-        await prisma.familyAccount.delete({ where: { id: acc.id } });
-      }
+    for (const email of createdEmails) {
+      await removeFamilyAccount(email).catch(() => {});
     }
     if (createdSuId) {
       await prisma.serviceUser.delete({ where: { id: createdSuId } }).catch(() => {});
@@ -148,6 +162,7 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
     }
 
     createdAccountEmail = `family.resend.${crypto.randomUUID().slice(0, 8)}@example.test`;
+    createdEmails.push(createdAccountEmail);
     const actor = { id: adminUser.id, role: { name: 'ADMIN' }, permissions: ['service_users:view', 'service_users:edit'] };
 
     const created = await staffCreateFamilyLink(
@@ -220,7 +235,8 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
     }
 
     const email = `family.unread.${crypto.randomUUID().slice(0, 8)}@example.test`;
-    const actor = { id: adminUser.id, role: { name: 'ADMIN' } };
+    createdEmails.push(email);
+    const actor = { id: adminUser.id, role: { name: 'ADMIN' }, permissions: ['service_users:view', 'service_users:edit'] };
     const created = await staffCreateFamilyLink(
       realServiceUser.id,
       { firstName: 'Unread', lastName: 'Check', email, relationshipType: 'NEXT_OF_KIN' },
@@ -252,10 +268,6 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
     const itemAfter = inboxAfter.find((c) => c.id === convRes.conversation.id);
     assert.ok(itemAfter.messages[0].readByStaffAt !== null);
 
-    await prisma.familyAuditLog.deleteMany({ where: { familyAccountId: created.account.id } });
-    await prisma.familyConversation.deleteMany({ where: { id: convRes.conversation.id } });
-    await prisma.serviceUserFamilyLink.deleteMany({ where: { id: created.link.id } });
-    await prisma.familyAccount.delete({ where: { id: created.account.id } });
   });
 
   it('F2: staffListAllFamilyLinks enforces assignment scoping and search filtering', async (t) => {
@@ -265,6 +277,7 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
     }
 
     const email = `family.search.${crypto.randomUUID().slice(0, 8)}@example.test`;
+    createdEmails.push(email);
     const adminActor = { id: adminUser.id, role: { name: 'ADMIN' }, permissions: ['service_users:view'] };
     const created = await staffCreateFamilyLink(
       realServiceUser.id,
@@ -283,8 +296,5 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
     const workerRes = await staffListAllFamilyLinks({ search: email }, workerActor);
     assert.equal(workerRes.items.length, 0);
 
-    await prisma.familyAuditLog.deleteMany({ where: { familyAccountId: created.account.id } });
-    await prisma.serviceUserFamilyLink.deleteMany({ where: { id: created.link.id } });
-    await prisma.familyAccount.delete({ where: { id: created.account.id } });
   });
 });

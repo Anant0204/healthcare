@@ -79,7 +79,7 @@ export function FamilyResetPasswordPage() {
                   <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>{success}</span>
                 </div>
-                <Link to="/family/login" className="block">
+                <Link to="/login" className="block">
                   <Button className="w-full min-h-[44px]">Go to Family Portal Sign In</Button>
                 </Link>
               </div>
@@ -123,7 +123,7 @@ export function FamilyResetPasswordPage() {
 
         <p className="text-center text-xs text-slate-500">
           Remembered your password?{' '}
-          <Link to="/family/login" className="font-medium text-teal-700 hover:underline">
+          <Link to="/login" className="font-medium text-teal-700 hover:underline">
             Back to Family Sign In
           </Link>
         </p>
