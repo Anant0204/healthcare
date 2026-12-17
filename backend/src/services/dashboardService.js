@@ -37,107 +37,120 @@ export async function getDashboardSummary(actor, prisma) {
   const thirtyDaysOut = new Date(now);
   thirtyDaysOut.setUTCDate(thirtyDaysOut.getUTCDate() + 30);
 
-  const safeCount = (delegate, args) => (delegate?.count ? delegate.count(args) : Promise.resolve(0));
-  const safeFindMany = (delegate, args) => (delegate?.findMany ? delegate.findMany(args) : Promise.resolve([]));
-  const safeGroupBy = (delegate, args) => (delegate?.groupBy ? delegate.groupBy(args) : Promise.resolve([]));
+  const safeCount = (delegate, args) =>
+    delegate?.count
+      ? delegate.count(args).catch((err) => {
+          console.warn('[dashboard] count fallback:', err?.message || err);
+          return 0;
+        })
+      : Promise.resolve(0);
+  const safeFindMany = (delegate, args) =>
+    delegate?.findMany
+      ? delegate.findMany(args).catch((err) => {
+          console.warn('[dashboard] findMany fallback:', err?.message || err);
+          return [];
+        })
+      : Promise.resolve([]);
+  const safeGroupBy = (delegate, args) =>
+    delegate?.groupBy
+      ? delegate.groupBy(args).catch((err) => {
+          console.warn('[dashboard] groupBy fallback:', err?.message || err);
+          return [];
+        })
+      : Promise.resolve([]);
 
-  const [
-    totalUsers,
-    activeUsers,
-    totalRoles,
-    activeServiceUsers,
-    activeStaffCount,
-    openActionPlans,
-    openRiskActions,
-    complianceGrouped,
-    upcomingTrainingRows,
-    expiringDocumentRows,
-    expiringDocumentsCount,
-    recentLogins,
-    auditGrouped,
-    openFindingsCount,
-    medicationAlertRows,
-    openVacanciesCount,
-    activePoliciesCount,
-  ] = await Promise.all([
-    canViewAdmin ? safeCount(prisma.user) : Promise.resolve(null),
-    canViewAdmin ? safeCount(prisma.user, { where: { isActive: true } }) : Promise.resolve(null),
-    canViewAdmin ? safeCount(prisma.role) : Promise.resolve(null),
-    safeCount(prisma.serviceUser, { where: { status: 'ACTIVE', ...serviceUserScope } }),
-    canViewStaff ? safeCount(prisma.staffProfile, { where: { employmentStatus: 'ACTIVE' } }) : Promise.resolve(null),
-    canViewActionPlans
-      ? safeCount(prisma.actionPlan, { where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } })
-      : Promise.resolve(0),
-    canViewRisk
-      ? safeCount(prisma.riskControlAction, {
-          where: { status: { in: ['OPEN', 'IN_PROGRESS'] }, ...riskActionScope },
-        })
-      : Promise.resolve(0),
-    canViewCompliance
-      ? safeGroupBy(prisma.complianceRecord, { by: ['status'], _count: { _all: true } })
-      : Promise.resolve([]),
-    canViewTraining
-      ? safeFindMany(prisma.trainingRecord, {
-          where: {
-            OR: [
-              { status: 'SCHEDULED' },
-              { status: 'COMPLETED', expiryDate: { lte: thirtyDaysOut } },
-              { status: 'EXPIRED' },
-            ],
-          },
-          include: {
-            staff: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
-            course: { select: { id: true, code: true, title: true } },
-          },
-          orderBy: [{ expiryDate: 'asc' }, { scheduledDate: 'asc' }],
-          take: 5,
-        })
-      : Promise.resolve([]),
-    canViewStaff
-      ? safeFindMany(prisma.staffDocument, {
-          where: {
-            status: { not: 'ARCHIVED' },
-            OR: [
-              { status: { in: ['EXPIRING_SOON', 'EXPIRED'] } },
-              { expiryDate: { lte: thirtyDaysOut } },
-            ],
-          },
-          include: {
-            staff: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
-          },
-          orderBy: [{ expiryDate: 'asc' }],
-          take: 5,
-        })
-      : Promise.resolve([]),
-    canViewStaff
-      ? safeCount(prisma.staffDocument, {
-          where: {
-            status: { not: 'ARCHIVED' },
-            OR: [
-              { status: { in: ['EXPIRING_SOON', 'EXPIRED'] } },
-              { expiryDate: { lte: thirtyDaysOut } },
-            ],
-          },
-        })
-      : Promise.resolve(0),
-    canViewAdmin
-      ? safeFindMany(prisma.user, {
-          where: { lastLoginAt: { not: null } },
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            lastLoginAt: true,
-            role: { select: { name: true } },
-          },
-          orderBy: { lastLoginAt: 'desc' },
-          take: 5,
-        })
-      : Promise.resolve([]),
-    canViewAudits
-      ? safeGroupBy(prisma.auditRecord, { by: ['status'], _count: { _all: true } })
-      : Promise.resolve([]),
-    canViewAudits ? safeCount(prisma.auditFinding, { where: { status: 'OPEN' } }) : Promise.resolve(0),
+  // Run queries in small batches so remote DB connection pools are not saturated at once.
+  const [totalUsers, activeUsers, totalRoles, activeServiceUsers, activeStaffCount] =
+    await Promise.all([
+      canViewAdmin ? safeCount(prisma.user) : Promise.resolve(null),
+      canViewAdmin ? safeCount(prisma.user, { where: { isActive: true } }) : Promise.resolve(null),
+      canViewAdmin ? safeCount(prisma.role) : Promise.resolve(null),
+      safeCount(prisma.serviceUser, { where: { status: 'ACTIVE', ...serviceUserScope } }),
+      canViewStaff ? safeCount(prisma.staffProfile, { where: { employmentStatus: 'ACTIVE' } }) : Promise.resolve(null),
+    ]);
+
+  const [openActionPlans, openRiskActions, complianceGrouped, auditGrouped, openFindingsCount] =
+    await Promise.all([
+      canViewActionPlans
+        ? safeCount(prisma.actionPlan, { where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } })
+        : Promise.resolve(0),
+      canViewRisk
+        ? safeCount(prisma.riskControlAction, {
+            where: { status: { in: ['OPEN', 'IN_PROGRESS'] }, ...riskActionScope },
+          })
+        : Promise.resolve(0),
+      canViewCompliance
+        ? safeGroupBy(prisma.complianceRecord, { by: ['status'], _count: { _all: true } })
+        : Promise.resolve([]),
+      canViewAudits
+        ? safeGroupBy(prisma.auditRecord, { by: ['status'], _count: { _all: true } })
+        : Promise.resolve([]),
+      canViewAudits ? safeCount(prisma.auditFinding, { where: { status: 'OPEN' } }) : Promise.resolve(0),
+    ]);
+
+  const [upcomingTrainingRows, expiringDocumentRows, expiringDocumentsCount, recentLogins] =
+    await Promise.all([
+      canViewTraining
+        ? safeFindMany(prisma.trainingRecord, {
+            where: {
+              OR: [
+                { status: 'SCHEDULED' },
+                { status: 'COMPLETED', expiryDate: { lte: thirtyDaysOut } },
+                { status: 'EXPIRED' },
+              ],
+            },
+            include: {
+              staff: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
+              course: { select: { id: true, code: true, title: true } },
+            },
+            orderBy: [{ expiryDate: 'asc' }, { scheduledDate: 'asc' }],
+            take: 5,
+          })
+        : Promise.resolve([]),
+      canViewStaff
+        ? safeFindMany(prisma.staffDocument, {
+            where: {
+              status: { not: 'ARCHIVED' },
+              OR: [
+                { status: { in: ['EXPIRING_SOON', 'EXPIRED'] } },
+                { expiryDate: { lte: thirtyDaysOut } },
+              ],
+            },
+            include: {
+              staff: { select: { id: true, employeeCode: true, firstName: true, lastName: true } },
+            },
+            orderBy: [{ expiryDate: 'asc' }],
+            take: 5,
+          })
+        : Promise.resolve([]),
+      canViewStaff
+        ? safeCount(prisma.staffDocument, {
+            where: {
+              status: { not: 'ARCHIVED' },
+              OR: [
+                { status: { in: ['EXPIRING_SOON', 'EXPIRED'] } },
+                { expiryDate: { lte: thirtyDaysOut } },
+              ],
+            },
+          })
+        : Promise.resolve(0),
+      canViewAdmin
+        ? safeFindMany(prisma.user, {
+            where: { lastLoginAt: { not: null } },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              lastLoginAt: true,
+              role: { select: { name: true } },
+            },
+            orderBy: { lastLoginAt: 'desc' },
+            take: 5,
+          })
+        : Promise.resolve([]),
+    ]);
+
+  const [medicationAlertRows, openVacanciesCount, activePoliciesCount] = await Promise.all([
     canViewMeds
       ? safeFindMany(prisma.medicationAdministration, {
           where: {

@@ -88,7 +88,8 @@ function formatDate(value) {
 
 export function DashboardPage() {
   const { user, hasPermission } = useAuth();
-  const visibleTiles = getVisibleDashboardTiles(hasPermission);
+  const isAdmin = user?.role?.name === 'ADMIN';
+  const visibleTiles = isAdmin ? [] : getVisibleDashboardTiles(hasPermission);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -254,8 +255,12 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Staff Care Dashboard"
-        description={`Welcome back, ${user?.firstName || 'User'}. Select a tile below to open a care or operational section.`}
+        title={isAdmin ? 'Admin Dashboard' : 'Staff Care Dashboard'}
+        description={
+          isAdmin
+            ? `Welcome back, ${user?.firstName || 'User'}. Operational overview, workforce governance, and system administration.`
+            : `Welcome back, ${user?.firstName || 'User'}. Select a tile below to open a care or operational section.`
+        }
         badge={<Badge variant="teal">{user?.role?.name || 'Authenticated'}</Badge>}
         actions={
           <Button variant="outline" size="sm" onClick={loadDashboard} disabled={loading}>

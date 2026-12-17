@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { AlertCircle, Lock, Mail, Loader2, Eye, HeartHandshake } from 'lucide-react';
 import { BeaumontLogo } from '@/components/common/BeaumontLogo';
 import { useAuth } from '@/hooks/useAuth';
@@ -242,10 +242,7 @@ export function LoginPage() {
         </Card>
 
         <p className="text-center text-xs text-slate-500">
-          Account access is managed by your system administrator.{' '}
-          <Link to="/family/login" className="font-medium text-teal-700 hover:underline">
-            Family Portal Sign In
-          </Link>
+          Account access is managed by your system administrator.
         </p>
       </div>
     </div>
