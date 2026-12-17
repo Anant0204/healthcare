@@ -769,6 +769,76 @@ export async function createFamilyFeedback({ serviceUserId, linkId, familyAccoun
 // STAFF-SIDE FAMILY GOVERNANCE
 // ============================================================================
 
+export async function staffListAllFamilyLinks(query, actor) {
+  const page = Number(query?.page || 1);
+  const limit = Number(query?.limit || 20);
+  const skip = (page - 1) * limit;
+
+  let serviceUserScope = {};
+  if (query?.serviceUserId) {
+    await assertAssignedServiceUserAccess(query.serviceUserId, actor, prisma);
+    serviceUserScope = { serviceUserId: query.serviceUserId };
+  } else {
+    const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+    if (assignedIds !== null) {
+      serviceUserScope = { serviceUserId: { in: assignedIds } };
+    }
+  }
+
+  const search = query?.search?.trim();
+  const where = {
+    ...serviceUserScope,
+    ...(query?.status ? { status: query.status } : {}),
+    ...(search
+      ? {
+          OR: [
+            { serviceUser: { firstName: { contains: search, mode: 'insensitive' } } },
+            { serviceUser: { lastName: { contains: search, mode: 'insensitive' } } },
+            { serviceUser: { referenceCode: { contains: search, mode: 'insensitive' } } },
+            { familyAccount: { firstName: { contains: search, mode: 'insensitive' } } },
+            { familyAccount: { lastName: { contains: search, mode: 'insensitive' } } },
+            { familyAccount: { email: { contains: search, mode: 'insensitive' } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.serviceUserFamilyLink.findMany({
+      where,
+      include: {
+        serviceUser: { select: { id: true, firstName: true, lastName: true, referenceCode: true } },
+        familyAccount: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true } },
+        consentRecords: {
+          where: { isCurrent: true },
+          take: 1,
+          select: { consentStatus: true, capacityStatus: true, legalAuthorityType: true, verifiedAt: true },
+        },
+        modulePermissions: { select: { module: true, canView: true, canInteract: true } },
+        invitations: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { expiresAt: true, acceptedAt: true },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: limit,
+    }),
+    prisma.serviceUserFamilyLink.count({ where }),
+  ]);
+
+  return {
+    items,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+}
+
 export async function staffListServiceUserFamilyLinks(serviceUserId, actor) {
   if (actor) {
     await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
@@ -1189,6 +1259,18 @@ export async function staffListInbox(actor) {
 export async function staffGetConversation(convId, actor) {
   const conv = await prisma.familyConversation.findUnique({
     where: { id: convId },
+    select: { id: true, serviceUserId: true },
+  });
+  if (!conv) throw new AppError('Conversation not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(conv.serviceUserId, actor, prisma);
+
+  await prisma.familyMessage.updateMany({
+    where: { conversationId: convId, senderType: 'FAMILY', readByStaffAt: null },
+    data: { readByStaffAt: new Date() },
+  });
+
+  return prisma.familyConversation.findUnique({
+    where: { id: convId },
     include: {
       serviceUser: { select: { id: true, firstName: true, lastName: true, referenceCode: true } },
       link: {
@@ -1197,9 +1279,6 @@ export async function staffGetConversation(convId, actor) {
       messages: { orderBy: { createdAt: 'asc' } },
     },
   });
-  if (!conv) throw new AppError('Conversation not found.', 404, 'RECORD_NOT_FOUND');
-  await assertAssignedServiceUserAccess(conv.serviceUserId, actor, prisma);
-  return conv;
 }
 
 export async function staffReplyConversation(convId, body, actor) {

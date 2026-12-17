@@ -108,6 +108,14 @@ export const createFamilyConcern = (suId, body) =>
   familyRequest(`/family/service-users/${suId}/concerns`, { method: 'POST', body: JSON.stringify(body) });
 
 // Staff-side Family Governance APIs (uses Staff apiClient)
+export const staffFetchAllFamilyLinks = (params = {}) => {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && String(v).trim() !== '') sp.set(k, String(v).trim());
+  });
+  const qs = sp.toString();
+  return apiGet(`/staff/family/links${qs ? `?${qs}` : ''}`);
+};
 export const staffFetchFamilyLinks = (suId) => apiGet(`/staff/family/service-users/${suId}/links`);
 export const staffCreateFamilyLink = (suId, body) => apiPost(`/staff/family/service-users/${suId}/links`, body);
 export const staffResendFamilyInvite = (linkId) => apiPost(`/staff/family/links/${linkId}/resend-invite`);

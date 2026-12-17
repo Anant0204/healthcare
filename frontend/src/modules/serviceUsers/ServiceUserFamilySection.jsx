@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2, Copy, Check, RefreshCw, KeyRound } from 'lucide-react';
+import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2, RefreshCw, KeyRound } from 'lucide-react';
 import {
   staffCreateCareUpdate,
   staffCreateFamilyLink,
@@ -9,6 +9,11 @@ import {
   staffResendFamilyInvite,
   staffUpdatePermissions,
 } from '@/services/familyPortalService';
+import {
+  FAMILY_RELATIONSHIP_OPTIONS,
+  FamilyActionLinkBanner,
+  formatFamilyRelationship,
+} from '@/modules/family/FamilyActionLinkBanner';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -38,7 +43,6 @@ export function ServiceUserFamilySection({ serviceUserId }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [inviteInfo, setInviteInfo] = useState(null);
-  const [copiedLink, setCopiedLink] = useState(false);
   const [consentOpenFor, setConsentOpenFor] = useState(null);
   const [consentForm, setConsentForm] = useState({
     consentStatus: 'GRANTED',
@@ -75,7 +79,6 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     setError('');
     setSuccess('');
     setInviteInfo(null);
-    setCopiedLink(false);
     try {
       const res = await staffCreateFamilyLink(serviceUserId, inviteForm);
       setSuccess('Family link created.');
@@ -96,7 +99,6 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     if (!canEdit || isDemoMode) return;
     setError('');
     setSuccess('');
-    setCopiedLink(false);
     try {
       const res = await staffResendFamilyInvite(linkId);
       setInviteInfo({
@@ -115,7 +117,6 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     if (!canEdit || isDemoMode) return;
     setError('');
     setSuccess('');
-    setCopiedLink(false);
     try {
       const res = await staffCreateFamilyResetLink(linkId);
       setInviteInfo({
@@ -126,17 +127,6 @@ export function ServiceUserFamilySection({ serviceUserId }) {
       setSuccess('Password reset link generated (valid for 72 hours).');
     } catch (err) {
       setError(err.message || 'Could not generate password reset link.');
-    }
-  };
-
-  const handleCopyInvite = async () => {
-    if (!inviteInfo?.url) return;
-    try {
-      await navigator.clipboard.writeText(inviteInfo.url);
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
-    } catch {
-      setError('Could not copy automatically. Please select and copy the link.');
     }
   };
 
@@ -213,18 +203,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
       <CardContent className="space-y-6">
         {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
         {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
-        {inviteInfo && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong>{inviteInfo.label || 'Invitation Link'} (expires in 72 hours{inviteInfo.expiresAt ? ` · ${new Date(inviteInfo.expiresAt).toLocaleString()}` : ''}):</strong>
-              <Button type="button" size="sm" variant="outline" onClick={handleCopyInvite} className="min-h-[36px]">
-                {copiedLink ? <Check className="h-3.5 w-3.5 text-teal-700" /> : <Copy className="h-3.5 w-3.5" />}
-                <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
-              </Button>
-            </div>
-            <p className="break-all font-mono text-[11px] bg-white/80 rounded border border-amber-200 p-2">{inviteInfo.url}</p>
-          </div>
-        )}
+        <FamilyActionLinkBanner linkInfo={inviteInfo} onDismiss={() => setInviteInfo(null)} />
 
         {canEdit && (
           <form onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-5 items-end border-b border-slate-200 pb-4">
@@ -233,12 +212,9 @@ export function ServiceUserFamilySection({ serviceUserId }) {
             <FormField id="fl-em" label="Email" required><Input id="fl-em" type="email" value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} required /></FormField>
             <FormField id="fl-rel" label="Relationship">
               <Select id="fl-rel" value={inviteForm.relationshipType} onChange={(e) => setInviteForm({ ...inviteForm, relationshipType: e.target.value })}>
-                <option value="NEXT_OF_KIN">Next of Kin</option>
-                <option value="SPOUSE_PARTNER">Spouse / Partner</option>
-                <option value="PARENT">Parent</option>
-                <option value="CHILD">Child</option>
-                <option value="LEGAL_GUARDIAN">Legal Guardian</option>
-                <option value="LPA_ATTORNEY">LPA Attorney</option>
+                {FAMILY_RELATIONSHIP_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
               </Select>
             </FormField>
             <Button type="submit" disabled={isDemoMode}><Plus className="h-4 w-4" /><span>Invite Family</span></Button>
@@ -258,7 +234,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                       <p className="font-semibold text-navy-900">
                         {l.familyAccount.firstName} {l.familyAccount.lastName} ({l.familyAccount.email})
                       </p>
-                      <p className="text-xs text-slate-500">{l.relationshipType.replace(/_/g, ' ')} · Link: {l.status}</p>
+                      <p className="text-xs text-slate-500">{formatFamilyRelationship(l.relationshipType)} · Link: {l.status}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={consent?.consentStatus === 'GRANTED' ? 'teal' : 'danger'}>

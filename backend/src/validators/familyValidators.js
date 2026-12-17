@@ -13,6 +13,14 @@ export const itemIdParamSchema = z.object({
   id: z.string().uuid('Invalid record ID.'),
 });
 
+export const staffListFamilyLinksQuerySchema = z.object({
+  serviceUserId: z.string().uuid().optional(),
+  status: z.enum(['PENDING_INVITE', 'ACTIVE', 'SUSPENDED', 'REVOKED']).optional(),
+  search: z.string().trim().max(120).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
 export const convParamsSchema = z.object({
   serviceUserId: z.string().uuid(),
   convId: z.string().uuid(),

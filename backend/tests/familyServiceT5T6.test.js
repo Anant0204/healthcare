@@ -4,10 +4,14 @@ import crypto from 'crypto';
 import { getPrismaClient } from '../src/config/prisma.js';
 import {
   acceptFamilyInvite,
+  createFamilyConversation,
   loginFamilyDemo,
   resetFamilyPassword,
   staffCreateFamilyLink,
   staffCreateFamilyPasswordResetLink,
+  staffGetConversation,
+  staffListAllFamilyLinks,
+  staffListInbox,
   staffResendFamilyInvite,
 } from '../src/services/familyService.js';
 
@@ -207,5 +211,80 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
       where: { familyAccountId: accepted.familyAccount.id, revokedAt: null },
     });
     assert.equal(activeRefreshTokens, 0);
+  });
+
+  it('F1: staffGetConversation marks FAMILY messages readByStaffAt and clears inbox unread state', async (t) => {
+    if (!dbReady) {
+      t.skip('Local PostgreSQL not available for integration check');
+      return;
+    }
+
+    const email = `family.unread.${crypto.randomUUID().slice(0, 8)}@example.test`;
+    const actor = { id: adminUser.id, role: { name: 'ADMIN' } };
+    const created = await staffCreateFamilyLink(
+      realServiceUser.id,
+      { firstName: 'Unread', lastName: 'Check', email, relationshipType: 'NEXT_OF_KIN' },
+      actor
+    );
+    await acceptFamilyInvite({
+      token: created.inviteToken,
+      password: 'ValidPassword123!',
+      userAgent: 'node-test',
+      ipAddress: '127.0.0.1',
+    });
+
+    const convRes = await createFamilyConversation({
+      serviceUserId: realServiceUser.id,
+      linkId: created.link.id,
+      familyAccountId: created.account.id,
+      subject: 'Unread Test Thread',
+      body: 'Hello care team, checking unread state.',
+    });
+
+    const inboxBefore = await staffListInbox(actor);
+    const itemBefore = inboxBefore.find((c) => c.id === convRes.conversation.id);
+    assert.equal(itemBefore.messages[0].readByStaffAt, null);
+
+    const opened = await staffGetConversation(convRes.conversation.id, actor);
+    assert.ok(opened.messages.every((m) => m.readByStaffAt !== null));
+
+    const inboxAfter = await staffListInbox(actor);
+    const itemAfter = inboxAfter.find((c) => c.id === convRes.conversation.id);
+    assert.ok(itemAfter.messages[0].readByStaffAt !== null);
+
+    await prisma.familyAuditLog.deleteMany({ where: { familyAccountId: created.account.id } });
+    await prisma.familyConversation.deleteMany({ where: { id: convRes.conversation.id } });
+    await prisma.serviceUserFamilyLink.deleteMany({ where: { id: created.link.id } });
+    await prisma.familyAccount.delete({ where: { id: created.account.id } });
+  });
+
+  it('F2: staffListAllFamilyLinks enforces assignment scoping and search filtering', async (t) => {
+    if (!dbReady) {
+      t.skip('Local PostgreSQL not available for integration check');
+      return;
+    }
+
+    const email = `family.search.${crypto.randomUUID().slice(0, 8)}@example.test`;
+    const adminActor = { id: adminUser.id, role: { name: 'ADMIN' }, permissions: ['service_users:view'] };
+    const created = await staffCreateFamilyLink(
+      realServiceUser.id,
+      { firstName: 'Searchable', lastName: 'Relative', email, relationshipType: 'PARENT' },
+      adminActor
+    );
+
+    const adminRes = await staffListAllFamilyLinks({ search: email }, adminActor);
+    assert.equal(adminRes.items.some((l) => l.id === created.link.id), true);
+
+    const workerActor = {
+      id: `worker-unassigned-${crypto.randomUUID()}`,
+      role: { name: 'CARE_WORKER' },
+      permissions: ['daily_care_notes:view'],
+    };
+    const workerRes = await staffListAllFamilyLinks({ search: email }, workerActor);
+    assert.equal(workerRes.items.length, 0);
+
+    await prisma.familyAuditLog.deleteMany({ where: { familyAccountId: created.account.id } });
+    await prisma.serviceUserFamilyLink.deleteMany({ where: { id: created.link.id } });
+    await prisma.familyAccount.delete({ where: { id: created.account.id } });
   });
 });

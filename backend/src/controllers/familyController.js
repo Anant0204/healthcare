@@ -178,6 +178,11 @@ export const getFamilyConcerns = asyncHandler(async (req, res) => {
 });
 
 // Staff Governance Controllers
+export const getStaffAllFamilyLinks = asyncHandler(async (req, res) => {
+  const result = await familyService.staffListAllFamilyLinks(req.query, req.user);
+  res.json({ success: true, data: result.items, meta: result.pagination });
+});
+
 export const getStaffFamilyLinks = asyncHandler(async (req, res) => {
   const items = await familyService.staffListServiceUserFamilyLinks(req.params.serviceUserId, req.user);
   res.json({ success: true, data: { items } });

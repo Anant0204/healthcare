@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Lock, Mail, Loader2, Eye, HeartHandshake } from 'lucide-react';
+import { AlertCircle, Lock, Mail, Loader2, Eye } from 'lucide-react';
 import { BeaumontLogo } from '@/components/common/BeaumontLogo';
 import { useAuth } from '@/hooks/useAuth';
-import { familyDemoLogin, fetchFamilyDemoStatus } from '@/services/familyPortalService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,21 +27,6 @@ export function LoginPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [demoSubmittingRole, setDemoSubmittingRole] = useState(null);
-  const [familyDemoEnabled, setFamilyDemoEnabled] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    fetchFamilyDemoStatus()
-      .then((res) => {
-        if (active) setFamilyDemoEnabled(Boolean(res?.data?.demoLoginEnabled));
-      })
-      .catch(() => {
-        if (active) setFamilyDemoEnabled(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -88,22 +72,6 @@ export function LoginPage() {
     } catch (err) {
       setServerError(
         err.message || 'Demo account is not configured on this server.'
-      );
-    } finally {
-      setDemoSubmittingRole(null);
-    }
-  };
-
-  const handleFamilyDemoLogin = async () => {
-    setServerError('');
-    setFieldErrors({});
-    setDemoSubmittingRole('FAMILY');
-    try {
-      await familyDemoLogin();
-      navigate('/family', { replace: true });
-    } catch (err) {
-      setServerError(
-        err.message || 'Family demo account is not configured on this server.'
       );
     } finally {
       setDemoSubmittingRole(null);
@@ -230,29 +198,6 @@ export function LoginPage() {
                     );
                   })}
                 </div>
-
-                {familyDemoEnabled && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-center border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100"
-                    onClick={handleFamilyDemoLogin}
-                    disabled={isBusy}
-                  >
-                    {demoSubmittingRole === 'FAMILY' ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>Signing in to Family Portal...</span>
-                      </>
-                    ) : (
-                      <>
-                        <HeartHandshake className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>Explore Family Portal Demo</span>
-                      </>
-                    )}
-                  </Button>
-                )}
               </div>
             </form>
           </CardContent>

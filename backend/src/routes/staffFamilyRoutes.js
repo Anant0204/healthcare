@@ -12,6 +12,7 @@ import {
   recordConsentSchema,
   respondFamilyFeedbackSchema,
   serviceUserIdParamSchema,
+  staffListFamilyLinksQuerySchema,
   updateFamilyPermissionsSchema,
 } from '../validators/familyValidators.js';
 
@@ -19,6 +20,12 @@ const router = Router();
 
 router.use(authenticate, rejectDemoWrites);
 
+router.get(
+  '/links',
+  requirePermissions('service_users:view'),
+  validateRequest({ query: staffListFamilyLinksQuerySchema }),
+  familyController.getStaffAllFamilyLinks
+);
 router.get(
   '/service-users/:serviceUserId/links',
   requirePermissions('service_users:view'),
