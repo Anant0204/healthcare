@@ -117,7 +117,7 @@ export function FamilyLoginPage() {
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
                   <span>Please use the invitation link sent to you by the care team.</span>
                 </div>
-                <Link to="/family/login" className="block">
+                <Link to="/login" className="block">
                   <Button variant="outline" className="w-full min-h-[44px]">
                     Go to Family Sign In
                   </Button>

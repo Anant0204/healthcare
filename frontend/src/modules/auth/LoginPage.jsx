@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Lock, Mail, Loader2, Eye } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { AlertCircle, Lock, Mail, Loader2, Eye, HeartHandshake } from 'lucide-react';
+import { familyDemoLogin, familyLogin, fetchFamilyDemoStatus } from '@/services/familyPortalService';
 import { BeaumontLogo } from '@/components/common/BeaumontLogo';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -27,6 +28,21 @@ export function LoginPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [demoSubmittingRole, setDemoSubmittingRole] = useState(null);
+  const [familyDemoEnabled, setFamilyDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchFamilyDemoStatus()
+      .then((res) => {
+        if (active) setFamilyDemoEnabled(Boolean(res?.data?.demoLoginEnabled));
+      })
+      .catch(() => {
+        if (active) setFamilyDemoEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
@@ -56,6 +72,19 @@ export function LoginPage() {
       await login({ email: email.trim(), password });
       navigate('/', { replace: true });
     } catch (err) {
+      // One sign-in page for everyone: if no staff account matches, try the family portal account.
+      if (err.status === 401 && err.code === 'INVALID_CREDENTIALS') {
+        try {
+          await familyLogin({ email: email.trim(), password });
+          navigate('/family', { replace: true });
+          return;
+        } catch (famErr) {
+          if (famErr.status && famErr.status !== 401) {
+            setServerError(famErr.message || 'Unable to sign in.');
+            return;
+          }
+        }
+      }
       setServerError(err.message || 'Unable to sign in. Please check your credentials.');
     } finally {
       setSubmitting(false);
@@ -73,6 +102,20 @@ export function LoginPage() {
       setServerError(
         err.message || 'Demo account is not configured on this server.'
       );
+    } finally {
+      setDemoSubmittingRole(null);
+    }
+  };
+
+  const handleFamilyDemoLogin = async () => {
+    setServerError('');
+    setFieldErrors({});
+    setDemoSubmittingRole('FAMILY');
+    try {
+      await familyDemoLogin();
+      navigate('/family', { replace: true });
+    } catch (err) {
+      setServerError(err.message || 'Family demo account is not configured on this server.');
     } finally {
       setDemoSubmittingRole(null);
     }
@@ -97,7 +140,7 @@ export function LoginPage() {
           <CardHeader>
             <CardTitle>Sign in to your account</CardTitle>
             <CardDescription>
-              Enter your staff credentials to access the care management portal.
+              Staff and family members sign in here with their email and password.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -197,6 +240,28 @@ export function LoginPage() {
                       </Button>
                     );
                   })}
+                  {familyDemoEnabled && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full justify-center border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100 sm:col-span-2"
+                      onClick={handleFamilyDemoLogin}
+                      disabled={isBusy}
+                    >
+                      {demoSubmittingRole === 'FAMILY' ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>Signing in...</span>
+                        </>
+                      ) : (
+                        <>
+                          <HeartHandshake className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Explore Family Portal Demo</span>
+                        </>
+                      )}
+                    </Button>
+                  )}
                 </div>
               </div>
             </form>
@@ -204,10 +269,7 @@ export function LoginPage() {
         </Card>
 
         <p className="text-center text-xs text-slate-500">
-          Account access is managed by your system administrator.{' '}
-          <Link to="/family/login" className="font-medium text-teal-700 hover:underline">
-            Family member? Sign in here
-          </Link>
+          Account access is managed by the care team. Forgot your password? Please ask the care team for a reset link.
         </p>
       </div>
     </div>
