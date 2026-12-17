@@ -144,7 +144,7 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
     }
 
     createdAccountEmail = `family.resend.${crypto.randomUUID().slice(0, 8)}@example.test`;
-    const actor = { id: adminUser.id, role: { name: 'ADMIN' } };
+    const actor = { id: adminUser.id, role: { name: 'ADMIN' }, permissions: ['service_users:view', 'service_users:edit'] };
 
     const created = await staffCreateFamilyLink(
       realServiceUser.id,

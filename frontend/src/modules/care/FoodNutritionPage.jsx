@@ -292,7 +292,7 @@ export function FoodNutritionPage() {
                   <Select id="fn-ra" value={form.riskAssessmentId} onChange={(e) => setForm({ ...form, riskAssessmentId: e.target.value })}>
                     <option value="">None</option>
                     {context.riskAssessments.map((ra) => (
-                      <option key={ra.id} value={ra.id}>{ra.assessmentReference} — {ra.title}</option>
+                      <option key={ra.id} value={ra.id}>{ra.assessmentReference || ra.assessmentRef} — {ra.title}</option>
                     ))}
                   </Select>
                 </FormField>
