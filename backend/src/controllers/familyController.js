@@ -11,6 +11,10 @@ const COOKIE_OPTIONS = {
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
+export const getFamilyDemoStatus = asyncHandler(async (_req, res) => {
+  res.json({ success: true, data: { demoLoginEnabled: Boolean(env.DEMO_LOGIN_ENABLED) } });
+});
+
 export const postAcceptInvite = asyncHandler(async (req, res) => {
   const result = await familyService.acceptFamilyInvite({
     ...req.body,
@@ -170,12 +174,17 @@ export const getFamilyConcerns = asyncHandler(async (req, res) => {
 
 // Staff Governance Controllers
 export const getStaffFamilyLinks = asyncHandler(async (req, res) => {
-  const items = await familyService.staffListServiceUserFamilyLinks(req.params.serviceUserId);
+  const items = await familyService.staffListServiceUserFamilyLinks(req.params.serviceUserId, req.user);
   res.json({ success: true, data: { items } });
 });
 
 export const postStaffFamilyLink = asyncHandler(async (req, res) => {
   const data = await familyService.staffCreateFamilyLink(req.params.serviceUserId, req.body, req.user);
+  res.status(201).json({ success: true, data });
+});
+
+export const postStaffResendInvite = asyncHandler(async (req, res) => {
+  const data = await familyService.staffResendFamilyInvite(req.params.linkId, req.user);
   res.status(201).json({ success: true, data });
 });
 
@@ -199,9 +208,14 @@ export const postStaffCarePlanShare = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: { item } });
 });
 
-export const getStaffFamilyInbox = asyncHandler(async (_req, res) => {
-  const items = await familyService.staffListInbox();
+export const getStaffFamilyInbox = asyncHandler(async (req, res) => {
+  const items = await familyService.staffListInbox(req.user);
   res.json({ success: true, data: { items } });
+});
+
+export const getStaffFamilyConversation = asyncHandler(async (req, res) => {
+  const conversation = await familyService.staffGetConversation(req.params.id, req.user);
+  res.json({ success: true, data: { conversation } });
 });
 
 export const postStaffReply = asyncHandler(async (req, res) => {
@@ -209,8 +223,8 @@ export const postStaffReply = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: { message } });
 });
 
-export const getStaffFeedbackList = asyncHandler(async (_req, res) => {
-  const items = await familyService.staffListFeedback();
+export const getStaffFeedbackList = asyncHandler(async (req, res) => {
+  const items = await familyService.staffListFeedback(req.user);
   res.json({ success: true, data: { items } });
 });
 

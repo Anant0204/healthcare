@@ -6,6 +6,10 @@ import { getPrismaClient } from '../config/prisma.js';
 const prisma = getPrismaClient();
 import { AppError } from '../utils/AppError.js';
 import {
+  assertAssignedServiceUserAccess,
+  getAssignedServiceUserFilter,
+} from '../utils/assignmentAccess.js';
+import {
   signFamilyAccessToken,
   signFamilyRefreshToken,
   verifyFamilyRefreshToken,
@@ -165,6 +169,8 @@ const ALL_FAMILY_MODULES = [
   'NOTIFICATIONS',
 ];
 
+const DEMO_RESIDENT_REF = 'SU-DEMO-FAMILY-001';
+
 export async function loginFamilyDemo({ userAgent, ipAddress }) {
   if (!env.DEMO_LOGIN_ENABLED) {
     throw new AppError('Family demo login is not enabled on this server.', 503, 'DEMO_NOT_CONFIGURED');
@@ -191,26 +197,57 @@ export async function loginFamilyDemo({ userAgent, ipAddress }) {
     throw new AppError('This demo family account is currently disabled.', 403, 'ACCOUNT_DISABLED');
   }
 
-  const existingLinkCount = await prisma.serviceUserFamilyLink.count({
-    where: { familyAccountId: account.id },
+  const sampleStaff = await prisma.user.findFirst({
+    where: { isActive: true },
+    orderBy: { createdAt: 'asc' },
+    select: { id: true },
   });
 
-  if (existingLinkCount === 0) {
-    const [sampleServiceUser, sampleStaff] = await Promise.all([
-      prisma.serviceUser.findFirst({ orderBy: { createdAt: 'asc' }, select: { id: true } }),
-      prisma.user.findFirst({ where: { isActive: true }, orderBy: { createdAt: 'asc' }, select: { id: true } }),
-    ]);
+  if (sampleStaff) {
+    let demoServiceUser = await prisma.serviceUser.findUnique({
+      where: { referenceCode: DEMO_RESIDENT_REF },
+      select: { id: true },
+    });
+    if (!demoServiceUser) {
+      demoServiceUser = await prisma.serviceUser.create({
+        data: {
+          referenceCode: DEMO_RESIDENT_REF,
+          firstName: 'Demo Resident',
+          lastName: '(Sample)',
+          preferredName: 'Demo Resident',
+          dateOfBirth: new Date('1950-01-01T00:00:00.000Z'),
+          addressLine1: '10 Demo Lane',
+          city: 'Beaumont',
+          postcode: 'SW1A 1AA',
+          emergencyContactName: 'Demo Family Member',
+          emergencyContactPhone: '07700900000',
+          emergencyContactRel: 'Next of Kin',
+          status: 'ACTIVE',
+          createdById: sampleStaff.id,
+        },
+        select: { id: true },
+      });
+    }
 
-    if (sampleServiceUser && sampleStaff) {
+    const existingDemoLink = await prisma.serviceUserFamilyLink.findUnique({
+      where: {
+        serviceUserId_familyAccountId: {
+          serviceUserId: demoServiceUser.id,
+          familyAccountId: account.id,
+        },
+      },
+    });
+
+    if (!existingDemoLink) {
       await prisma.$transaction(async (tx) => {
         const link = await tx.serviceUserFamilyLink.create({
           data: {
-            serviceUserId: sampleServiceUser.id,
+            serviceUserId: demoServiceUser.id,
             familyAccountId: account.id,
             relationshipType: 'NEXT_OF_KIN',
             isPrimaryNextOfKin: true,
             status: 'ACTIVE',
-            notes: 'Demo Family Portal link',
+            notes: 'Demo Family Portal link (synthetic resident only)',
             createdById: sampleStaff.id,
           },
         });
@@ -699,12 +736,22 @@ export async function createFamilyFeedback({ serviceUserId, linkId, familyAccoun
 // STAFF-SIDE FAMILY GOVERNANCE
 // ============================================================================
 
-export async function staffListServiceUserFamilyLinks(serviceUserId) {
+export async function staffListServiceUserFamilyLinks(serviceUserId, actor) {
+  if (actor) {
+    await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+  }
   return prisma.serviceUserFamilyLink.findMany({
     where: { serviceUserId },
     include: {
       familyAccount: { select: { id: true, email: true, firstName: true, lastName: true, phone: true, status: true } },
-      consentRecords: { where: { isCurrent: true }, take: 1 },
+      consentRecords: {
+        where: { isCurrent: true },
+        take: 1,
+        include: {
+          recordedBy: { select: { id: true, firstName: true, lastName: true } },
+          verifiedBy: { select: { id: true, firstName: true, lastName: true } },
+        },
+      },
       modulePermissions: true,
       invitations: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, expiresAt: true, acceptedAt: true, createdAt: true } },
     },
@@ -713,11 +760,13 @@ export async function staffListServiceUserFamilyLinks(serviceUserId) {
 }
 
 export async function staffCreateFamilyLink(serviceUserId, data, actor) {
+  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
   const su = await prisma.serviceUser.findUnique({ where: { id: serviceUserId }, select: { id: true } });
   if (!su) throw new AppError('Service user not found.', 404, 'SERVICE_USER_NOT_FOUND');
 
   const rawInviteToken = generateRawToken();
   const inviteHash = hashToken(rawInviteToken);
+  const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
 
   const result = await prisma.$transaction(async (tx) => {
     let account = await tx.familyAccount.findUnique({ where: { email: data.email } });
@@ -757,12 +806,13 @@ export async function staffCreateFamilyLink(serviceUserId, data, actor) {
     });
 
     if (account.status !== 'ACTIVE') {
+      // TODO: Send invitation email via transactional email provider once configured.
       await tx.familyInvitation.create({
         data: {
           linkId: link.id,
           tokenHash: inviteHash,
           invitedEmail: account.email,
-          expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000),
+          expiresAt,
           invitedById: actor.id,
         },
       });
@@ -784,12 +834,55 @@ export async function staffCreateFamilyLink(serviceUserId, data, actor) {
   return {
     ...result,
     inviteToken: result.account.status === 'ACTIVE' ? null : rawInviteToken,
+    expiresAt: result.account.status === 'ACTIVE' ? null : expiresAt,
   };
+}
+
+export async function staffResendFamilyInvite(linkId, actor) {
+  const link = await prisma.serviceUserFamilyLink.findUnique({
+    where: { id: linkId },
+    include: { familyAccount: true },
+  });
+  if (!link) throw new AppError('Family link not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(link.serviceUserId, actor, prisma);
+
+  if (link.familyAccount.status === 'ACTIVE') {
+    throw new AppError('This family account is already active.', 400, 'ACCOUNT_ALREADY_ACTIVE');
+  }
+
+  const rawInviteToken = generateRawToken();
+  const inviteHash = hashToken(rawInviteToken);
+  const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+
+  await prisma.$transaction(async (tx) => {
+    // TODO: Send invitation email via transactional email provider once configured.
+    await tx.familyInvitation.create({
+      data: {
+        linkId: link.id,
+        tokenHash: inviteHash,
+        invitedEmail: link.familyAccount.email,
+        expiresAt,
+        invitedById: actor.id,
+      },
+    });
+    await logFamilyAudit(tx, {
+      serviceUserId: link.serviceUserId,
+      familyAccountId: link.familyAccountId,
+      actorType: 'STAFF',
+      actorUserId: actor.id,
+      action: 'FAMILY_INVITE_RESENT',
+      entityType: 'ServiceUserFamilyLink',
+      entityId: link.id,
+    });
+  });
+
+  return { inviteToken: rawInviteToken, expiresAt };
 }
 
 export async function staffRecordConsent(linkId, data, actor) {
   const link = await prisma.serviceUserFamilyLink.findUnique({ where: { id: linkId } });
   if (!link) throw new AppError('Family link not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(link.serviceUserId, actor, prisma);
 
   return prisma.$transaction(async (tx) => {
     await tx.familyConsentRecord.updateMany({
@@ -837,6 +930,7 @@ export async function staffUpdatePermissions(linkId, permissions, actor) {
     include: { consentRecords: { where: { isCurrent: true }, take: 1 } },
   });
   if (!link) throw new AppError('Family link not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(link.serviceUserId, actor, prisma);
 
   const consent = link.consentRecords[0];
   const enablingAny = permissions.some((p) => p.canView);
@@ -845,6 +939,16 @@ export async function staffUpdatePermissions(linkId, permissions, actor) {
       'Cannot enable sharing permissions before consent is GRANTED.',
       400,
       'CONSENT_REQUIRED'
+    );
+  }
+  const enablingSensitive = permissions.some(
+    (p) => p.canView && (p.module === 'CARE_PLANS' || p.module === 'DOCUMENTS')
+  );
+  if (enablingSensitive && !consent?.verifiedAt) {
+    throw new AppError(
+      'Care Plans and Documents require verified consent before enabling.',
+      400,
+      'CONSENT_VERIFICATION_REQUIRED'
     );
   }
 
@@ -931,8 +1035,11 @@ export async function staffCreateCarePlanShare(serviceUserId, data, actor) {
   });
 }
 
-export async function staffListInbox() {
+export async function staffListInbox(actor) {
+  const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+  const where = assignedIds !== null ? { serviceUserId: { in: assignedIds } } : {};
   return prisma.familyConversation.findMany({
+    where,
     include: {
       serviceUser: { select: { id: true, firstName: true, lastName: true, referenceCode: true } },
       link: {
@@ -945,9 +1052,26 @@ export async function staffListInbox() {
   });
 }
 
+export async function staffGetConversation(convId, actor) {
+  const conv = await prisma.familyConversation.findUnique({
+    where: { id: convId },
+    include: {
+      serviceUser: { select: { id: true, firstName: true, lastName: true, referenceCode: true } },
+      link: {
+        include: { familyAccount: { select: { id: true, firstName: true, lastName: true, email: true } } },
+      },
+      messages: { orderBy: { createdAt: 'asc' } },
+    },
+  });
+  if (!conv) throw new AppError('Conversation not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(conv.serviceUserId, actor, prisma);
+  return conv;
+}
+
 export async function staffReplyConversation(convId, body, actor) {
   const conv = await prisma.familyConversation.findUnique({ where: { id: convId } });
   if (!conv) throw new AppError('Conversation not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(conv.serviceUserId, actor, prisma);
 
   return prisma.$transaction(async (tx) => {
     const msg = await tx.familyMessage.create({
@@ -965,8 +1089,11 @@ export async function staffReplyConversation(convId, body, actor) {
   });
 }
 
-export async function staffListFeedback() {
+export async function staffListFeedback(actor) {
+  const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+  const where = assignedIds !== null ? { serviceUserId: { in: assignedIds } } : {};
   return prisma.familyFeedbackItem.findMany({
+    where,
     include: {
       serviceUser: { select: { id: true, firstName: true, lastName: true } },
       link: { include: { familyAccount: { select: { firstName: true, lastName: true, email: true } } } },
@@ -977,6 +1104,10 @@ export async function staffListFeedback() {
 }
 
 export async function staffRespondFeedback(id, data, actor) {
+  const existing = await prisma.familyFeedbackItem.findUnique({ where: { id } });
+  if (!existing) throw new AppError('Feedback item not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
   return prisma.familyFeedbackItem.update({
     where: { id },
     data: {

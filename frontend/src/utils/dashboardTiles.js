@@ -17,6 +17,10 @@ import {
   UserCheck,
   Users,
   CheckSquare,
+  FolderKanban,
+  ClipboardCheck,
+  ListChecks,
+  BarChart3,
 } from 'lucide-react';
 
 /**
@@ -188,8 +192,62 @@ export const STAFF_DASHBOARD_TILES = [
   },
 ];
 
+export const MANAGER_DASHBOARD_TILES = [
+  {
+    id: 'mgr-hr-staff',
+    label: 'HR & Staff',
+    path: '/hr',
+    icon: FolderKanban,
+    circleClass: 'bg-navy-800 text-white',
+    ringClass: 'group-hover:ring-slate-200',
+    anyOf: ['hr:view', 'staff_records:view'],
+  },
+  {
+    id: 'mgr-compliance',
+    label: 'Compliance',
+    path: '/compliance',
+    icon: ShieldCheck,
+    circleClass: 'bg-teal-700 text-white',
+    ringClass: 'group-hover:ring-teal-200',
+    anyOf: ['compliance:view'],
+  },
+  {
+    id: 'mgr-audits',
+    label: 'Audits',
+    path: '/audits',
+    icon: ClipboardCheck,
+    circleClass: 'bg-indigo-600 text-white',
+    ringClass: 'group-hover:ring-indigo-200',
+    anyOf: ['audits:view'],
+  },
+  {
+    id: 'mgr-action-plans',
+    label: 'Action Plans',
+    path: '/action-plans',
+    icon: ListChecks,
+    circleClass: 'bg-amber-600 text-white',
+    ringClass: 'group-hover:ring-amber-200',
+    anyOf: ['action_plans:view'],
+  },
+  {
+    id: 'mgr-reports',
+    label: 'Reports',
+    path: '/reports',
+    icon: BarChart3,
+    circleClass: 'bg-emerald-700 text-white',
+    ringClass: 'group-hover:ring-emerald-200',
+    anyOf: ['compliance:view'],
+  },
+];
+
 export function getVisibleDashboardTiles(hasPermission) {
   return STAFF_DASHBOARD_TILES.filter((tile) =>
+    tile.anyOf.some((perm) => hasPermission(perm))
+  );
+}
+
+export function getVisibleManagerTiles(hasPermission) {
+  return MANAGER_DASHBOARD_TILES.filter((tile) =>
     tile.anyOf.some((perm) => hasPermission(perm))
   );
 }

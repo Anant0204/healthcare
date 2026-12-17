@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { HeartHandshake, AlertCircle, Lock, Mail, KeyRound, Loader2 } from 'lucide-react';
-import { familyAcceptInvite, familyDemoLogin, familyLogin } from '@/services/familyPortalService';
+import { familyAcceptInvite, familyDemoLogin, familyLogin, fetchFamilyDemoStatus } from '@/services/familyPortalService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +20,29 @@ export function FamilyLoginPage() {
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [demoLoading, setDemoLoading] = useState(false);
+  const [familyDemoEnabled, setFamilyDemoEnabled] = useState(false);
+
+  useEffect(() => {
+    const qToken = searchParams.get('token');
+    if (qToken) {
+      setToken(qToken);
+      setMode('invite');
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
+    let active = true;
+    fetchFamilyDemoStatus()
+      .then((res) => {
+        if (active) setFamilyDemoEnabled(Boolean(res?.data?.demoLoginEnabled));
+      })
+      .catch(() => {
+        if (active) setFamilyDemoEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleDemoLogin = async () => {
     setError('');
@@ -116,34 +139,38 @@ export function FamilyLoginPage() {
                 {submitting ? 'Please wait...' : mode === 'invite' ? 'Activate & Sign In' : 'Sign In to Family Portal'}
               </Button>
 
-              <div className="relative py-1">
-                <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                  <span className="w-full border-t border-slate-200" />
-                </div>
-                <div className="relative flex justify-center text-xs uppercase">
-                  <span className="bg-white px-2 text-slate-400">or try demo</span>
-                </div>
-              </div>
+              {familyDemoEnabled && (
+                <>
+                  <div className="relative py-1">
+                    <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                      <span className="w-full border-t border-slate-200" />
+                    </div>
+                    <div className="relative flex justify-center text-xs uppercase">
+                      <span className="bg-white px-2 text-slate-400">or try demo</span>
+                    </div>
+                  </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100"
-                onClick={handleDemoLogin}
-                disabled={submitting || demoLoading}
-              >
-                {demoLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    <span>Opening Family Portal Demo...</span>
-                  </>
-                ) : (
-                  <>
-                    <HeartHandshake className="mr-2 h-4 w-4" />
-                    <span>Explore Family Portal Demo</span>
-                  </>
-                )}
-              </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-teal-200 bg-teal-50/70 text-teal-800 hover:bg-teal-100"
+                    onClick={handleDemoLogin}
+                    disabled={submitting || demoLoading}
+                  >
+                    {demoLoading ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        <span>Opening Family Portal Demo...</span>
+                      </>
+                    ) : (
+                      <>
+                        <HeartHandshake className="mr-2 h-4 w-4" />
+                        <span>Explore Family Portal Demo</span>
+                      </>
+                    )}
+                  </Button>
+                </>
+              )}
             </form>
           </CardContent>
         </Card>

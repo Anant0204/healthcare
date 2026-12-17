@@ -124,13 +124,10 @@ model User {
   // Care & Support Modules (Phases 3–5)
   recordedFoodNutrition   FoodNutritionRecord[]   @relation("FoodNutritionRecordedBy")
   recordedClinicalObs     ClinicalObservation[]   @relation("ClinicalObsRecordedBy")
-  recordedPersonalCare    PersonalCareRecord[]    @relation("PersonalCareRecordedBy")
   createdActivities       ServiceUserActivity[]   @relation("ActivityCreatedBy")
   createdAppointments     ServiceUserAppointment[] @relation("AppointmentCreatedBy")
   reportedIncidents       IncidentReport[]        @relation("IncidentReportedBy")
   recordedHandovers       ShiftHandover[]         @relation("HandoverRecordedBy")
-  recordedBehaviours      BehaviourRecord[]       @relation("BehaviourRecordedBy")
-  recordedOneToOne        OneToOneSupportRecord[] @relation("OneToOneRecordedBy")
   createdDailyTasks       DailyTaskCheck[]        @relation("DailyTaskCreatedBy")
   completedDailyTasks     DailyTaskCheck[]        @relation("DailyTaskCompletedBy")
 
@@ -216,13 +213,10 @@ model ServiceUser {
   actionPlans           ActionPlan[]
   foodNutritionRecords  FoodNutritionRecord[]
   clinicalObservations  ClinicalObservation[]
-  personalCareRecords   PersonalCareRecord[]
   activities            ServiceUserActivity[]
   appointments          ServiceUserAppointment[]
   incidentReports       IncidentReport[]
   shiftHandovers        ShiftHandover[]
-  behaviourRecords      BehaviourRecord[]
-  oneToOneRecords       OneToOneSupportRecord[]
   dailyTaskChecks       DailyTaskCheck[]
   familyLinks           ServiceUserFamilyLink[]
   familyCareUpdates     FamilyCareUpdate[]
@@ -1189,33 +1183,6 @@ model ClinicalObservation {
   @@map("clinical_observations")
 }
 
-enum PersonalCareType {
-  PERSONAL_CARE
-  HYGIENE_SUPPORT
-  DAILY_LIVING_ACTIVITY
-  INDEPENDENCE_MONITORING
-}
-
-model PersonalCareRecord {
-  id                String           @id @default(uuid())
-  serviceUserId     String
-  serviceUser       ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
-  supportType       PersonalCareType
-  recordedAt        DateTime         @default(now())
-  assistanceLevel   String           // INDEPENDENT | PROMPTED | ASSISTED | FULL_SUPPORT
-  dignityChecked    Boolean          @default(true)
-  independenceNotes String?
-  notes             String
-  recordedById      String
-  recordedBy        User             @relation("PersonalCareRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-
-  @@index([serviceUserId, supportType, recordedAt])
-  @@index([recordedById])
-  @@map("personal_care_records")
-}
-
 enum ActivityShareVisibility {
   STAFF_ONLY
   AUTHORISED_FAMILY
@@ -1343,45 +1310,6 @@ model ShiftHandover {
   @@index([serviceUserId, shiftDate])
   @@index([shiftDate, shiftType])
   @@map("shift_handovers")
-}
-
-model BehaviourRecord {
-  id               String           @id @default(uuid())
-  serviceUserId    String
-  serviceUser      ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
-  occurredAt       DateTime         @default(now())
-  severity         IncidentSeverity @default(LOW)
-  antecedent       String
-  behaviour        String
-  consequence      String
-  deEscalationUsed String?
-  followUpNotes    String?
-  recordedById     String
-  recordedBy       User             @relation("BehaviourRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-
-  @@index([serviceUserId, occurredAt])
-  @@map("behaviour_records")
-}
-
-model OneToOneSupportRecord {
-  id              String      @id @default(uuid())
-  serviceUserId   String
-  serviceUser     ServiceUser @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
-  sessionDate     DateTime    @default(now())
-  durationMinutes Int
-  supportFocus    String
-  sessionSummary  String
-  progressNotes   String?
-  goalsLinked     String?
-  recordedById    String
-  recordedBy      User        @relation("OneToOneRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-
-  @@index([serviceUserId, sessionDate])
-  @@map("one_to_one_support_records")
 }
 
 enum DailyTaskStatus {

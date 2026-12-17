@@ -25,6 +25,7 @@ const familyAuthLimiter = rateLimit({
   message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please try again later.' } },
 });
 
+router.get('/demo-status', familyController.getFamilyDemoStatus);
 router.post('/auth/accept-invite', familyAuthLimiter, validateRequest({ body: familyAcceptInviteSchema }), familyController.postAcceptInvite);
 router.post('/auth/login', familyAuthLimiter, validateRequest({ body: familyLoginSchema }), familyController.postFamilyLogin);
 router.post('/auth/demo-login', familyAuthLimiter, familyController.postFamilyDemoLogin);

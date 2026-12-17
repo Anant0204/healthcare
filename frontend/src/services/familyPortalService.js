@@ -80,7 +80,12 @@ export async function familyLogout() {
   }
 }
 
+<<<<<<< HEAD
 export const fetchFamilyDashboard = async () => (await familyRequest('/family/dashboard')).data;
+=======
+export const fetchFamilyDemoStatus = () => familyRequest('/family/demo-status');
+export const fetchFamilyDashboard = () => familyRequest('/family/dashboard');
+>>>>>>> 225c66c (add)
 export const updateFamilyProfile = (body) => familyRequest('/family/profile', { method: 'PATCH', body: JSON.stringify(body) });
 export const fetchFamilyNotifications = () => familyRequest('/family/notifications');
 export const markFamilyNotificationRead = (id) => familyRequest(`/family/notifications/${id}/read`, { method: 'PATCH' });
@@ -106,6 +111,7 @@ export const createFamilyConcern = (suId, body) =>
 // Staff-side Family Governance APIs (uses Staff apiClient)
 export const staffFetchFamilyLinks = (suId) => apiGet(`/staff/family/service-users/${suId}/links`);
 export const staffCreateFamilyLink = (suId, body) => apiPost(`/staff/family/service-users/${suId}/links`, body);
+export const staffResendFamilyInvite = (linkId) => apiPost(`/staff/family/links/${linkId}/resend-invite`);
 export const staffRecordConsent = (linkId, body) => apiPost(`/staff/family/links/${linkId}/consent`, body);
 export const staffUpdatePermissions = (linkId, permissions) => apiPut(`/staff/family/links/${linkId}/permissions`, { permissions });
 export const staffCreateCareUpdate = (suId, body) => apiPost(`/staff/family/service-users/${suId}/care-updates`, body);

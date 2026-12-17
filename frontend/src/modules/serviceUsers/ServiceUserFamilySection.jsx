@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2, Copy, Check, RefreshCw } from 'lucide-react';
 import {
   staffCreateCareUpdate,
   staffCreateFamilyLink,
   staffFetchFamilyLinks,
   staffRecordConsent,
+  staffResendFamilyInvite,
   staffUpdatePermissions,
 } from '@/services/familyPortalService';
 import { useAuth } from '@/hooks/useAuth';
@@ -22,7 +23,7 @@ const FAMILY_MODULES = [
   'CARE_PLANS',
   'ACTIVITIES',
   'MESSAGES',
-  'DOCUMENTS',
+  // TODO: Re-enable DOCUMENTS permission toggle once file upload/storage (S3/R2) is integrated.
   'FEEDBACK',
   'CONCERNS',
   'NOTIFICATIONS',
@@ -35,7 +36,16 @@ export function ServiceUserFamilySection({ serviceUserId }) {
   const [links, setLinks] = useState([]);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [inviteTokenOutput, setInviteTokenOutput] = useState('');
+  const [inviteInfo, setInviteInfo] = useState(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [consentOpenFor, setConsentOpenFor] = useState(null);
+  const [consentForm, setConsentForm] = useState({
+    consentStatus: 'GRANTED',
+    capacityStatus: 'HAS_CAPACITY',
+    legalAuthorityType: 'SERVICE_USER_CONSENT',
+    evidenceNotes: '',
+    verifyNow: true,
+  });
 
   const [inviteForm, setInviteForm] = useState({
     firstName: '',
@@ -63,12 +73,16 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     if (!canEdit || isDemoMode) return;
     setError('');
     setSuccess('');
-    setInviteTokenOutput('');
+    setInviteInfo(null);
+    setCopiedLink(false);
     try {
       const res = await staffCreateFamilyLink(serviceUserId, inviteForm);
       setSuccess('Family link created.');
       if (res.data?.inviteToken) {
-        setInviteTokenOutput(res.data.inviteToken);
+        setInviteInfo({
+          url: `${window.location.origin}/family/accept-invite?token=${encodeURIComponent(res.data.inviteToken)}`,
+          expiresAt: res.data.expiresAt,
+        });
       }
       setInviteForm({ firstName: '', lastName: '', email: '', relationshipType: 'NEXT_OF_KIN' });
       await loadLinks();
@@ -77,20 +91,65 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     }
   };
 
-  const handleGrantConsent = async (linkId, status) => {
+  const handleResendInvite = async (linkId) => {
+    if (!canEdit || isDemoMode) return;
+    setError('');
+    setSuccess('');
+    setCopiedLink(false);
+    try {
+      const res = await staffResendFamilyInvite(linkId);
+      setInviteInfo({
+        url: `${window.location.origin}/family/accept-invite?token=${encodeURIComponent(res.data.inviteToken)}`,
+        expiresAt: res.data.expiresAt,
+      });
+      setSuccess('New invitation link generated (valid for 72 hours).');
+      await loadLinks();
+    } catch (err) {
+      setError(err.message || 'Could not regenerate invitation link.');
+    }
+  };
+
+  const handleCopyInvite = async () => {
+    if (!inviteInfo?.url) return;
+    try {
+      await navigator.clipboard.writeText(inviteInfo.url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setError('Could not copy automatically. Please select and copy the link.');
+    }
+  };
+
+  const openConsentForm = (link) => {
+    const existing = link.consentRecords?.[0];
+    setConsentOpenFor(link.id);
+    setConsentForm({
+      consentStatus: existing?.consentStatus && existing.consentStatus !== 'PENDING' ? existing.consentStatus : 'GRANTED',
+      capacityStatus: existing?.capacityStatus && existing.capacityStatus !== 'ASSESSMENT_PENDING' ? existing.capacityStatus : 'HAS_CAPACITY',
+      legalAuthorityType: existing?.legalAuthorityType && existing.legalAuthorityType !== 'NONE' ? existing.legalAuthorityType : 'SERVICE_USER_CONSENT',
+      evidenceNotes: existing?.evidenceNotes || '',
+      verifyNow: true,
+    });
+  };
+
+  const handleSubmitConsent = async (e, linkId) => {
+    e.preventDefault();
     if (!canEdit || isDemoMode) return;
     setError('');
     try {
       await staffRecordConsent(linkId, {
-        consentStatus: status,
-        capacityStatus: 'HAS_CAPACITY',
-        legalAuthorityType: 'SERVICE_USER_CONSENT',
-        verifyNow: true,
+        consentStatus: consentForm.consentStatus,
+        capacityStatus: consentForm.capacityStatus,
+        legalAuthorityType: consentForm.legalAuthorityType,
+        evidenceNotes: consentForm.evidenceNotes.trim() || null,
+        verifyNow: consentForm.verifyNow,
       });
-      setSuccess(`Consent marked as ${status}.`);
+      setSuccess(`Consent recorded as ${consentForm.consentStatus}.`);
+      setConsentOpenFor(null);
       await loadLinks();
     } catch (err) {
-      setError(err.message || 'Could not record consent.');
+      const detailMsg = Array.isArray(err.details) && err.details.length ? err.details.map((d) => d.message).join(' ') : '';
+      setError(detailMsg || err.message || 'Could not record consent.');
     }
   };
 
@@ -134,9 +193,16 @@ export function ServiceUserFamilySection({ serviceUserId }) {
       <CardContent className="space-y-6">
         {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
         {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
-        {inviteTokenOutput && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 break-all">
-            <strong>Invitation Token (share securely with family member):</strong> {inviteTokenOutput}
+        {inviteInfo && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong>Invitation Link (expires in 72 hours{inviteInfo.expiresAt ? ` · ${new Date(inviteInfo.expiresAt).toLocaleString()}` : ''}):</strong>
+              <Button type="button" size="sm" variant="outline" onClick={handleCopyInvite} className="min-h-[36px]">
+                {copiedLink ? <Check className="h-3.5 w-3.5 text-teal-700" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
+              </Button>
+            </div>
+            <p className="break-all font-mono text-[11px] bg-white/80 rounded border border-amber-200 p-2">{inviteInfo.url}</p>
           </div>
         )}
 
@@ -174,22 +240,76 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                       </p>
                       <p className="text-xs text-slate-500">{l.relationshipType.replace(/_/g, ' ')} · Link: {l.status}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={consent?.consentStatus === 'GRANTED' ? 'teal' : 'danger'}>
                         Consent: {consent?.consentStatus || 'PENDING'}
                       </Badge>
+                      {canEdit && !isDemoMode && l.status === 'PENDING_INVITE' && (
+                        <Button size="sm" variant="outline" onClick={() => handleResendInvite(l.id)}>
+                          <RefreshCw className="h-3.5 w-3.5" /><span>Resend Invite</span>
+                        </Button>
+                      )}
                       {canEdit && !isDemoMode && (
-                        <>
-                          <Button size="sm" variant="outline" onClick={() => handleGrantConsent(l.id, 'GRANTED')}>
-                            <ShieldCheck className="h-3.5 w-3.5" /><span>Grant Consent</span>
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => handleGrantConsent(l.id, 'WITHDRAWN')}>
-                            Withdraw
-                          </Button>
-                        </>
+                        <Button size="sm" variant="outline" onClick={() => (consentOpenFor === l.id ? setConsentOpenFor(null) : openConsentForm(l))}>
+                          <ShieldCheck className="h-3.5 w-3.5" /><span>{consentOpenFor === l.id ? 'Close Consent' : 'Record Consent'}</span>
+                        </Button>
                       )}
                     </div>
                   </div>
+                  {consent && consent.consentStatus !== 'PENDING' && (
+                    <div className="rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600 space-y-0.5">
+                      <p>
+                        <strong>Capacity:</strong> {consent.capacityStatus.replace(/_/g, ' ')} ·{' '}
+                        <strong>Legal Basis:</strong> {consent.legalAuthorityType.replace(/_/g, ' ')}
+                        {consent.verifiedAt && ' · Verified'}
+                      </p>
+                      <p>
+                        Recorded by {consent.recordedBy ? `${consent.recordedBy.firstName} ${consent.recordedBy.lastName}` : 'Staff'} on{' '}
+                        {new Date(consent.createdAt).toLocaleString()}
+                        {consent.evidenceNotes ? ` — "${consent.evidenceNotes}"` : ''}
+                      </p>
+                    </div>
+                  )}
+                  {consentOpenFor === l.id && canEdit && !isDemoMode && (
+                    <form onSubmit={(e) => handleSubmitConsent(e, l.id)} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <FormField id={`cs-status-${l.id}`} label="Consent Status">
+                          <Select id={`cs-status-${l.id}`} value={consentForm.consentStatus} onChange={(e) => setConsentForm({ ...consentForm, consentStatus: e.target.value })}>
+                            <option value="GRANTED">Granted</option>
+                            <option value="PENDING">Pending</option>
+                            <option value="DECLINED">Declined</option>
+                            <option value="WITHDRAWN">Withdrawn</option>
+                          </Select>
+                        </FormField>
+                        <FormField id={`cs-cap-${l.id}`} label="Capacity Status">
+                          <Select id={`cs-cap-${l.id}`} value={consentForm.capacityStatus} onChange={(e) => setConsentForm({ ...consentForm, capacityStatus: e.target.value })}>
+                            <option value="HAS_CAPACITY">Has Capacity</option>
+                            <option value="LACKS_CAPACITY_BEST_INTERESTS">Lacks Capacity (Best Interests)</option>
+                            <option value="ASSESSMENT_PENDING">Assessment Pending</option>
+                          </Select>
+                        </FormField>
+                        <FormField id={`cs-auth-${l.id}`} label="Legal Basis / Authority">
+                          <Select id={`cs-auth-${l.id}`} value={consentForm.legalAuthorityType} onChange={(e) => setConsentForm({ ...consentForm, legalAuthorityType: e.target.value })}>
+                            <option value="SERVICE_USER_CONSENT">Service User Consent</option>
+                            <option value="LPA_HEALTH_AND_WELFARE">Lasting Power of Attorney (H&amp;W)</option>
+                            <option value="COURT_APPOINTED_DEPUTY">Court-Appointed Deputy</option>
+                            <option value="BEST_INTERESTS_DECISION">Best-Interests Decision</option>
+                            <option value="NONE">None</option>
+                          </Select>
+                        </FormField>
+                      </div>
+                      <FormField id={`cs-note-${l.id}`} label="Evidence / Decision Note (Optional)">
+                        <Input id={`cs-note-${l.id}`} value={consentForm.evidenceNotes} onChange={(e) => setConsentForm({ ...consentForm, evidenceNotes: e.target.value })} placeholder="e.g. Verified signed consent form or LPA document ref" />
+                      </FormField>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                          <input type="checkbox" checked={consentForm.verifyNow} onChange={(e) => setConsentForm({ ...consentForm, verifyNow: e.target.checked })} className="rounded border-slate-300" />
+                          <span>Mark consent as verified (required for Care Plans)</span>
+                        </label>
+                        <Button type="submit" size="sm">Save Consent</Button>
+                      </div>
+                    </form>
+                  )}
                   <div className="flex flex-wrap gap-1.5">
                     {FAMILY_MODULES.map((mod) => {
                       const enabled = Boolean(l.modulePermissions?.find((p) => p.module === mod)?.canView);

@@ -49,9 +49,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+<<<<<<< HEAD
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { BeaumontLogo } from '@/components/common/BeaumontLogo';
+=======
+import { FamilyOverviewTab } from './FamilyOverviewTab';
+import { FamilySharedRecordsTab } from './FamilySharedRecordsTab';
+import { FamilyMessagesTab } from './FamilyMessagesTab';
+import { FamilyContactTab, FamilyFeedbackTab, FamilyNotificationsTab } from './FamilyEngagementTabs';
+>>>>>>> 225c66c (add)
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
@@ -60,7 +67,7 @@ const NAV_ITEMS = [
   { id: 'care-plans', label: 'Care Plans', icon: ClipboardList, perm: 'CARE_PLANS' },
   { id: 'activities', label: 'Activities', icon: HeartHandshake, perm: 'ACTIVITIES' },
   { id: 'messages', label: 'Messages', icon: MessageSquare, perm: 'MESSAGES' },
-  { id: 'documents', label: 'Documents', icon: FolderOpen, perm: 'DOCUMENTS' },
+  // TODO: Re-enable Documents tab once real file upload/storage (S3/R2) is integrated.
   { id: 'feedback', label: 'Feedback', icon: ThumbsUp, perm: 'FEEDBACK' },
   { id: 'concerns', label: 'Concerns', icon: HelpCircle, perm: 'CONCERNS' },
   { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -113,6 +120,7 @@ const DASHBOARD_SECTION_CARDS = [
     circleClass: 'bg-cyan-600 text-white',
     ringClass: 'group-hover:ring-cyan-100',
   },
+<<<<<<< HEAD
   {
     id: 'documents',
     title: 'Documents',
@@ -122,6 +130,9 @@ const DASHBOARD_SECTION_CARDS = [
     circleClass: 'bg-orange-500 text-white',
     ringClass: 'group-hover:ring-orange-100',
   },
+=======
+  // TODO: Re-enable Documents card once real file upload/storage (S3/R2) is integrated.
+>>>>>>> 225c66c (add)
   {
     id: 'feedback',
     title: 'Feedback',
@@ -501,6 +512,7 @@ export function FamilyPortalPage() {
             </div>
           )}
 
+<<<<<<< HEAD
           {/* OVERVIEW / MAIN DASHBOARD */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
@@ -1135,6 +1147,110 @@ export function FamilyPortalPage() {
             </Card>
           )}
         </main>
+=======
+          {/* Main Content Area */}
+          <main className="min-w-0 flex-1 space-y-6">
+            {error && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-700"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            {success && (
+              <div
+                role="status"
+                className="flex items-start gap-2 rounded-xl border border-teal-200 bg-teal-50 p-3.5 text-sm text-teal-800"
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{success}</span>
+              </div>
+            )}
+
+            {activeTab === 'overview' && (
+              <FamilyOverviewTab
+                links={links}
+                currentLink={currentLink}
+                activeSummary={activeSummary}
+                unreadCount={unreadCount}
+                hasModulePerm={hasModulePerm}
+                sectionCards={DASHBOARD_SECTION_CARDS}
+                onSelectSection={handleSelectSection}
+                getInitials={getInitials}
+                formatDate={formatDate}
+              />
+            )}
+
+            {(activeTab === 'updates' ||
+              activeTab === 'care-plans' ||
+              activeTab === 'appointments' ||
+              activeTab === 'activities') && (
+              <FamilySharedRecordsTab
+                title={currentTabMeta?.label}
+                currentLink={currentLink}
+                tabLoading={tabLoading}
+                tabData={tabData}
+                formatDate={formatDate}
+                formatDateTime={formatDateTime}
+              />
+            )}
+
+            {activeTab === 'messages' && (
+              <FamilyMessagesTab
+                tabLoading={tabLoading}
+                conversations={tabData}
+                activeConvId={activeConvId}
+                messages={messages}
+                msgForm={msgForm}
+                setMsgForm={setMsgForm}
+                onSelectConversation={async (convId) => {
+                  setActiveConvId(convId);
+                  const res = await fetchFamilyMessages(selectedSuId, convId);
+                  setMessages(res.data?.items || []);
+                }}
+                onResetConversation={() => {
+                  setActiveConvId('');
+                  setMessages([]);
+                }}
+                onSendMessage={handleSendMessage}
+              />
+            )}
+
+            {(activeTab === 'feedback' || activeTab === 'concerns') && (
+              <FamilyFeedbackTab
+                isConcerns={activeTab === 'concerns'}
+                fbForm={fbForm}
+                setFbForm={setFbForm}
+                tabLoading={tabLoading}
+                items={tabData}
+                onSubmit={handleSubmitFeedback}
+              />
+            )}
+
+            {activeTab === 'notifications' && (
+              <FamilyNotificationsTab
+                tabLoading={tabLoading}
+                notifications={notifications}
+                onMarkRead={async (notifId) => {
+                  await markFamilyNotificationRead(notifId);
+                  await loadTabData('notifications');
+                  await loadDashboard();
+                }}
+              />
+            )}
+
+            {activeTab === 'contact' && (
+              <FamilyContactTab
+                profileForm={profileForm}
+                setProfileForm={setProfileForm}
+                onSaveProfile={handleSaveProfile}
+              />
+            )}
+          </main>
+        </div>
+>>>>>>> 225c66c (add)
       </div>
     </div>
   );
