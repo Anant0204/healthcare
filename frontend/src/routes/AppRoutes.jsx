@@ -187,7 +187,7 @@ export function AppRoutes() {
     >
       <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/family/login" element={<Navigate to="/login" replace />} />
+      <Route path="/family/login" element={<FamilyLoginPage />} />
       <Route path="/family/accept-invite" element={<FamilyLoginPage />} />
       <Route path="/family" element={<FamilyPortalPage />} />
       <Route path="/family/:section" element={<FamilyPortalPage />} />

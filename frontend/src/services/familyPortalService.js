@@ -81,7 +81,7 @@ export async function familyLogout() {
 }
 
 export const fetchFamilyDemoStatus = () => familyRequest('/family/demo-status');
-export const fetchFamilyDashboard = () => familyRequest('/family/dashboard');
+export const fetchFamilyDashboard = async () => (await familyRequest('/family/dashboard')).data;
 export const updateFamilyProfile = (body) => familyRequest('/family/profile', { method: 'PATCH', body: JSON.stringify(body) });
 export const fetchFamilyNotifications = () => familyRequest('/family/notifications');
 export const markFamilyNotificationRead = (id) => familyRequest(`/family/notifications/${id}/read`, { method: 'PATCH' });

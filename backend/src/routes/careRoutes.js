@@ -15,6 +15,7 @@ import {
   createOneToOneSchema,
   createPersonalCareSchema,
   listCareRecordsQuerySchema,
+  otherCareRecordsQuerySchema,
   recordIdParamSchema,
   serviceUserIdParamSchema,
   updateActivityVisibilitySchema,
@@ -54,6 +55,12 @@ const canWriteCare = requireAnyCarePerm(
 router.use(authenticate, rejectDemoWrites);
 
 router.get('/service-users', canViewCare, careController.getAuthorisedServiceUsers);
+router.get(
+  '/other-records',
+  canViewCare,
+  validateRequest({ query: otherCareRecordsQuerySchema }),
+  careController.getOtherCareRecords
+);
 router.get(
   '/service-users/:serviceUserId/context',
   canViewCare,

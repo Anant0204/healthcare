@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, AlertTriangle } from 'lucide-react';
-import { fetchDailyCareNotes } from '@/services/dailyCareNoteService';
+import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, AlertTriangle, ExternalLink } from 'lucide-react';
+import { fetchDailyCareNotes, fetchOtherCareRecords } from '@/services/dailyCareNoteService';
+import { fetchCareServiceUsers } from '@/services/careService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 
 export function DailyCareNotesListPage() {
@@ -22,6 +24,13 @@ export function DailyCareNotesListPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [otherDate, setOtherDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [otherSuId, setOtherSuId] = useState('');
+  const [serviceUsers, setServiceUsers] = useState([]);
+  const [otherRecords, setOtherRecords] = useState([]);
+  const [otherLoading, setOtherLoading] = useState(true);
+  const [otherError, setOtherError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -50,6 +59,37 @@ export function DailyCareNotesListPage() {
       active = false;
     };
   }, [page, searchQuery, concernsOnly]);
+
+  useEffect(() => {
+    let active = true;
+    fetchCareServiceUsers()
+      .then((list) => {
+        if (active) setServiceUsers(list || []);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setOtherLoading(true);
+    setOtherError('');
+    fetchOtherCareRecords({ serviceUserId: otherSuId, date: otherDate })
+      .then((data) => {
+        if (active) setOtherRecords(data?.items || []);
+      })
+      .catch((err) => {
+        if (active) setOtherError(err.message || 'Unable to load other care records.');
+      })
+      .finally(() => {
+        if (active) setOtherLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [otherDate, otherSuId]);
 
   const handleSearch = (e) => {
     e.preventDefault();
@@ -209,6 +249,89 @@ export function DailyCareNotesListPage() {
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Other Care Records Today</CardTitle>
+              <CardDescription>
+                Read-only Food &amp; Nutrition, Clinical Observations, and Incident Reports for the selected date.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="Filter other care records by service user"
+                value={otherSuId}
+                onChange={(e) => setOtherSuId(e.target.value)}
+                className="w-48 text-sm"
+              >
+                <option value="">All Authorised Service Users</option>
+                {serviceUsers.map((su) => (
+                  <option key={su.id} value={su.id}>
+                    {su.firstName} {su.lastName}
+                  </option>
+                ))}
+              </Select>
+              <Input
+                type="date"
+                aria-label="Filter other care records by date"
+                value={otherDate}
+                onChange={(e) => setOtherDate(e.target.value)}
+                className="w-40 text-sm"
+              />
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {otherError && (
+            <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {otherError}
+            </div>
+          )}
+          {otherLoading ? (
+            <p className="py-4 text-center text-sm text-slate-500">Loading other care records...</p>
+          ) : otherRecords.length === 0 ? (
+            <p className="py-4 text-center text-sm text-slate-500">
+              No Food &amp; Nutrition, Clinical Observation, or Incident records found for {otherDate}.
+            </p>
+          ) : (
+            <div className="space-y-2.5">
+              {otherRecords.map((rec) => (
+                <div
+                  key={`${rec.module}-${rec.id}`}
+                  className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={rec.module === 'INCIDENT' ? 'danger' : rec.module === 'CLINICAL' ? 'teal' : 'neutral'}>
+                        {rec.label}
+                      </Badge>
+                      <span className="font-semibold text-sm text-navy-900">{rec.title}</span>
+                      {rec.serviceUser && (
+                        <span className="text-xs text-slate-500">
+                          — {rec.serviceUser.firstName} {rec.serviceUser.lastName}
+                        </span>
+                      )}
+                    </div>
+                    {rec.summary && <p className="text-xs text-slate-600 line-clamp-2">{rec.summary}</p>}
+                    <p className="text-[11px] text-slate-400">
+                      {new Date(rec.occurredAt).toLocaleString()}
+                      {rec.recordedBy ? ` • ${rec.recordedBy.firstName} ${rec.recordedBy.lastName}` : ''}
+                    </p>
+                  </div>
+                  <Link to={rec.path} className="shrink-0">
+                    <Button variant="outline" size="sm" className="gap-1.5">
+                      <span>Open</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </div>
+              ))}
             </div>
           )}
         </CardContent>

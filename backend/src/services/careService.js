@@ -61,6 +61,98 @@ export async function listAuthorisedServiceUsers(actor, prisma) {
   });
 }
 
+export async function listOtherCareRecordsForDailyNotes(query, actor, prisma) {
+  requireDb(prisma);
+  const scopeWhere = await buildServiceUserScopeWhere(query?.serviceUserId, actor, prisma);
+  const dateStr = query?.date || new Date().toISOString().slice(0, 10);
+  const dayStart = new Date(`${dateStr}T00:00:00.000Z`);
+  const dayEnd = new Date(`${dateStr}T23:59:59.999Z`);
+
+  const [foodRows, clinicalRows, incidentRows] = await Promise.all([
+    prisma.foodNutritionRecord.findMany({
+      where: { ...scopeWhere, recordedAt: { gte: dayStart, lte: dayEnd } },
+      include: {
+        serviceUser: { select: SERVICE_USER_SELECT },
+        recordedBy: { select: USER_NAME_SELECT },
+      },
+      orderBy: { recordedAt: 'desc' },
+      take: 25,
+    }),
+    prisma.clinicalObservation.findMany({
+      where: { ...scopeWhere, recordedAt: { gte: dayStart, lte: dayEnd } },
+      include: {
+        serviceUser: { select: SERVICE_USER_SELECT },
+        recordedBy: { select: USER_NAME_SELECT },
+      },
+      orderBy: { recordedAt: 'desc' },
+      take: 25,
+    }),
+    prisma.incidentReport.findMany({
+      where: { ...scopeWhere, occurredAt: { gte: dayStart, lte: dayEnd } },
+      include: {
+        serviceUser: { select: SERVICE_USER_SELECT },
+        recordedBy: { select: USER_NAME_SELECT },
+      },
+      orderBy: { occurredAt: 'desc' },
+      take: 25,
+    }),
+  ]);
+
+  const items = [
+    ...foodRows.map((r) => ({
+      id: r.id,
+      module: 'FOOD_NUTRITION',
+      label: 'Food & Nutrition',
+      title: String(r.recordType || 'MEAL').replace(/_/g, ' '),
+      summary: [
+        r.mealSummary,
+        r.fluidMl !== null && r.fluidMl !== undefined ? `${r.fluidMl} ml fluid` : null,
+        r.weightKg !== null && r.weightKg !== undefined ? `${r.weightKg} kg` : null,
+        r.notes,
+      ]
+        .filter(Boolean)
+        .join(' • '),
+      occurredAt: r.recordedAt,
+      serviceUser: r.serviceUser,
+      recordedBy: r.recordedBy,
+      path: '/care/food-nutrition',
+    })),
+    ...clinicalRows.map((r) => ({
+      id: r.id,
+      module: 'CLINICAL',
+      label: 'Clinical Observation',
+      title: r.title || String(r.category || 'OBSERVATION').replace(/_/g, ' '),
+      summary: [
+        r.temperatureC !== null && r.temperatureC !== undefined ? `${r.temperatureC}°C` : null,
+        r.pulseBpm !== null && r.pulseBpm !== undefined ? `${r.pulseBpm} bpm` : null,
+        r.bloodPressure ? `BP ${r.bloodPressure}` : null,
+        r.observationNotes,
+      ]
+        .filter(Boolean)
+        .join(' • '),
+      occurredAt: r.recordedAt,
+      serviceUser: r.serviceUser,
+      recordedBy: r.recordedBy,
+      path: '/care/clinical-care',
+    })),
+    ...incidentRows.map((r) => ({
+      id: r.id,
+      module: 'INCIDENT',
+      label: 'Incident Report',
+      title: r.title || String(r.category || 'INCIDENT').replace(/_/g, ' '),
+      summary: r.description || '',
+      severity: r.severity,
+      status: r.status,
+      occurredAt: r.occurredAt,
+      serviceUser: r.serviceUser,
+      recordedBy: r.recordedBy,
+      path: '/care/incidents',
+    })),
+  ].sort((a, b) => new Date(b.occurredAt) - new Date(a.occurredAt));
+
+  return { date: dateStr, items };
+}
+
 export async function getServiceUserCareContext(serviceUserId, actor, prisma) {
   requireDb(prisma);
   await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);

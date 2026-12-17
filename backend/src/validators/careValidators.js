@@ -29,6 +29,15 @@ export const listCareRecordsQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
+export const otherCareRecordsQuerySchema = z.object({
+  serviceUserId: z.string().uuid().optional(),
+  date: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD.')
+    .optional(),
+});
+
 export const createFoodNutritionSchema = z.object({
   serviceUserId: z.string().uuid('Service user is required.'),
   carePlanId: z.string().uuid().optional().nullable(),

@@ -35,3 +35,12 @@ export async function addDailyCareNoteAmendment(id, payload) {
   return res.data.note;
 }
 
+export async function fetchOtherCareRecords({ serviceUserId = '', date = '' } = {}) {
+  const params = new URLSearchParams();
+  if (serviceUserId) params.set('serviceUserId', serviceUserId);
+  if (date) params.set('date', date);
+  const qs = params.toString();
+  const res = await apiGet(`/care/other-records${qs ? `?${qs}` : ''}`);
+  return res.data;
+}
+

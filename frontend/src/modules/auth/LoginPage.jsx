@@ -259,7 +259,10 @@ export function LoginPage() {
         </Card>
 
         <p className="text-center text-xs text-slate-500">
-          Account access is managed by your system administrator.
+          Account access is managed by your system administrator.{' '}
+          <Link to="/family/login" className="font-medium text-teal-700 hover:underline">
+            Family member? Sign in here
+          </Link>
         </p>
       </div>
     </div>

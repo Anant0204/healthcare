@@ -238,8 +238,41 @@ export async function loginFamilyDemo({ userAgent, ipAddress }) {
       },
     });
 
-    if (!existingDemoLink) {
-      await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
+      const staleLinks = await tx.serviceUserFamilyLink.findMany({
+        where: {
+          familyAccountId: account.id,
+          serviceUserId: { not: demoServiceUser.id },
+          status: { not: 'REVOKED' },
+        },
+        select: { id: true, serviceUserId: true },
+      });
+
+      if (staleLinks.length > 0) {
+        const staleLinkIds = staleLinks.map((l) => l.id);
+        await tx.serviceUserFamilyLink.updateMany({
+          where: { id: { in: staleLinkIds } },
+          data: {
+            status: 'REVOKED',
+            revokedAt: new Date(),
+            revocationReason: 'Demo family account restricted to synthetic demo resident only.',
+          },
+        });
+        await tx.familyConsentRecord.updateMany({
+          where: { linkId: { in: staleLinkIds }, isCurrent: true },
+          data: { isCurrent: false },
+        });
+        await logFamilyAudit(tx, {
+          familyAccountId: account.id,
+          actorType: 'SYSTEM',
+          action: 'DEMO_NON_SYNTHETIC_LINKS_REVOKED',
+          entityType: 'FamilyAccount',
+          entityId: account.id,
+          metadata: { revokedLinkIds: staleLinkIds },
+        });
+      }
+
+      if (!existingDemoLink) {
         const link = await tx.serviceUserFamilyLink.create({
           data: {
             serviceUserId: demoServiceUser.id,
@@ -273,8 +306,8 @@ export async function loginFamilyDemo({ userAgent, ipAddress }) {
             updatedById: sampleStaff.id,
           })),
         });
-      });
-    }
+      }
+    });
   }
 
   const familyId = crypto.randomUUID();
@@ -855,6 +888,10 @@ export async function staffResendFamilyInvite(linkId, actor) {
   const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
 
   await prisma.$transaction(async (tx) => {
+    await tx.familyInvitation.updateMany({
+      where: { linkId: link.id, acceptedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
     // TODO: Send invitation email via transactional email provider once configured.
     await tx.familyInvitation.create({
       data: {

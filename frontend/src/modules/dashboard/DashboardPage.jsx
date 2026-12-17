@@ -88,6 +88,7 @@ function formatDate(value) {
 
 export function DashboardPage() {
   const { user, hasPermission } = useAuth();
+  const isAdmin = user?.role?.name === 'ADMIN';
   const visibleTiles = getVisibleDashboardTiles(hasPermission);
   const visibleManagerTiles = getVisibleManagerTiles(hasPermission);
   const [summary, setSummary] = useState(null);

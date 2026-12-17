@@ -9,6 +9,11 @@ export const getAuthorisedServiceUsers = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { items } });
 });
 
+export const getOtherCareRecords = asyncHandler(async (req, res) => {
+  const data = await careService.listOtherCareRecordsForDailyNotes(req.query, req.user, prisma);
+  res.json({ success: true, data });
+});
+
 export const getServiceUserContext = asyncHandler(async (req, res) => {
   const data = await careService.getServiceUserCareContext(req.params.serviceUserId, req.user, prisma);
   res.json({ success: true, data });
