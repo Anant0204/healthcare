@@ -105,7 +105,9 @@ export async function listOtherCareRecordsForDailyNotes(query, actor, prisma) {
       label: 'Food & Nutrition',
       title: String(r.recordType || 'MEAL').replace(/_/g, ' '),
       summary: [
-        r.mealSummary,
+        r.mealType,
+        r.foodItems,
+        r.intakeAmount,
         r.fluidMl !== null && r.fluidMl !== undefined ? `${r.fluidMl} ml fluid` : null,
         r.weightKg !== null && r.weightKg !== undefined ? `${r.weightKg} kg` : null,
         r.notes,
@@ -193,12 +195,12 @@ export async function getServiceUserCareContext(serviceUserId, actor, prisma) {
       where: { serviceUserId, status: { in: ['ACTIVE', 'UNDER_REVIEW'] } },
       select: {
         id: true,
-        assessmentReference: true,
+        assessmentRef: true,
         title: true,
         category: true,
         riskLevel: true,
-        summary: true,
-        mitigationPlan: true,
+        hazardDescription: true,
+        existingControls: true,
         status: true,
       },
       orderBy: { updatedAt: 'desc' },
@@ -220,7 +222,14 @@ export async function getServiceUserCareContext(serviceUserId, actor, prisma) {
     }),
   ]);
 
-  return { serviceUser, carePlans, riskAssessments, recentNotes };
+  const mappedRisks = riskAssessments.map((ra) => ({
+    ...ra,
+    assessmentReference: ra.assessmentRef,
+    summary: ra.hazardDescription,
+    mitigationPlan: ra.existingControls,
+  }));
+
+  return { serviceUser, carePlans, riskAssessments: mappedRisks, recentNotes };
 }
 
 async function paginate(delegate, where, orderBy, { page = 1, limit = 20 }, include) {
@@ -248,7 +257,7 @@ export async function listFoodNutrition(query, actor, prisma) {
     ...scopeWhere,
     ...(query.recordType ? { recordType: query.recordType } : {}),
   };
-  return paginate(
+  const pageRes = await paginate(
     prisma.foodNutritionRecord,
     where,
     { recordedAt: 'desc' },
@@ -257,9 +266,18 @@ export async function listFoodNutrition(query, actor, prisma) {
       serviceUser: { select: SERVICE_USER_SELECT },
       recordedBy: { select: USER_NAME_SELECT },
       carePlan: { select: { id: true, planReference: true, title: true } },
-      riskAssessment: { select: { id: true, assessmentReference: true, title: true, riskLevel: true } },
+      riskAssessment: { select: { id: true, assessmentRef: true, title: true, riskLevel: true } },
     }
   );
+  return {
+    ...pageRes,
+    items: pageRes.items.map((item) => ({
+      ...item,
+      riskAssessment: item.riskAssessment
+        ? { ...item.riskAssessment, assessmentReference: item.riskAssessment.assessmentRef }
+        : null,
+    })),
+  };
 }
 
 export async function createFoodNutrition(data, actor, prisma) {

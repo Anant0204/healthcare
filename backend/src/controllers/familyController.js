@@ -44,6 +44,11 @@ export const postFamilyDemoLogin = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { accessToken: result.accessToken, familyAccount: result.familyAccount } });
 });
 
+export const postFamilyResetPassword = asyncHandler(async (req, res) => {
+  const data = await familyService.resetFamilyPassword(req.body);
+  res.json({ success: true, data });
+});
+
 export const postFamilyRefresh = asyncHandler(async (req, res) => {
   const result = await familyService.refreshFamilySession({
     rawRefreshToken: req.cookies?.[FAMILY_COOKIE_NAME],
@@ -185,6 +190,11 @@ export const postStaffFamilyLink = asyncHandler(async (req, res) => {
 
 export const postStaffResendInvite = asyncHandler(async (req, res) => {
   const data = await familyService.staffResendFamilyInvite(req.params.linkId, req.user);
+  res.status(201).json({ success: true, data });
+});
+
+export const postStaffResetLink = asyncHandler(async (req, res) => {
+  const data = await familyService.staffCreateFamilyPasswordResetLink(req.params.linkId, req.user);
   res.status(201).json({ success: true, data });
 });
 

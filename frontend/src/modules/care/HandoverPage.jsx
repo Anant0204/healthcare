@@ -27,6 +27,7 @@ export function HandoverPage() {
   const [loadingContext, setLoadingContext] = useState(false);
 
   const [records, setRecords] = useState([]);
+  const [directionFilter, setDirectionFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -46,10 +47,10 @@ export function HandoverPage() {
     fetchAuthorisedServiceUsers().then((l) => setServiceUsers(l || [])).catch(() => {});
   }, []);
 
-  const loadRecords = async (suId = selectedSuId) => {
+  const loadRecords = async (suId = selectedSuId, dir = directionFilter) => {
     setLoading(true);
     try {
-      const res = await fetchHandovers({ serviceUserId: suId || undefined, limit: 20 });
+      const res = await fetchHandovers({ serviceUserId: suId || undefined, direction: dir || undefined, limit: 20 });
       setRecords(res.data || []);
     } catch (err) {
       setError(err.message || 'Unable to load handovers.');
@@ -61,13 +62,13 @@ export function HandoverPage() {
   useEffect(() => {
     if (!selectedSuId) {
       setContext(null);
-      loadRecords('');
+      loadRecords('', directionFilter);
       return;
     }
     setLoadingContext(true);
     fetchServiceUserContext(selectedSuId).then(setContext).catch(() => setContext(null)).finally(() => setLoadingContext(false));
-    loadRecords(selectedSuId);
-  }, [selectedSuId]);
+    loadRecords(selectedSuId, directionFilter);
+  }, [selectedSuId, directionFilter]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -113,7 +114,57 @@ export function HandoverPage() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
 
-      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} allowAllOption />
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-72">
+            <FormField id="ho-su-top" label="Service User">
+              <Select id="ho-su-top" value={selectedSuId} onChange={(e) => setSelectedSuId(e.target.value)}>
+                <option value="">All Authorised Service Users</option>
+                {serviceUsers.map((su) => (
+                  <option key={su.id} value={su.id}>
+                    {su.firstName} {su.lastName} ({su.referenceCode})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={directionFilter === '' ? 'default' : 'outline'}
+              onClick={() => setDirectionFilter('')}
+              className="min-h-[44px]"
+            >
+              All Handovers
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={directionFilter === 'INCOMING' ? 'default' : 'outline'}
+              onClick={() => {
+                setDirectionFilter('INCOMING');
+                setForm((p) => ({ ...p, direction: 'INCOMING' }));
+              }}
+              className="min-h-[44px]"
+            >
+              Incoming Handovers
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={directionFilter === 'OUTGOING' ? 'default' : 'outline'}
+              onClick={() => {
+                setDirectionFilter('OUTGOING');
+                setForm((p) => ({ ...p, direction: 'OUTGOING' }));
+              }}
+              className="min-h-[44px]"
+            >
+              Outgoing Handovers
+            </Button>
+          </div>
+        </div>
+      </div>
 
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><ArrowLeftRight className="h-4 w-4 text-teal-600" /><span>Record Shift Handover</span></CardTitle></CardHeader>
@@ -152,13 +203,15 @@ export function HandoverPage() {
                 <Textarea id="ho-risks" rows={2} value={form.risksAndConcerns} onChange={(e) => setForm({ ...form, risksAndConcerns: e.target.value })} />
               </FormField>
             </div>
-            <Button type="submit" disabled={isDemoMode || submitting}>
+            <Button type="submit" disabled={isDemoMode || submitting} className="min-h-[44px]">
               <Plus className="h-4 w-4" />
               <span>{isDemoMode ? 'Read-Only in Demo Mode' : submitting ? 'Saving...' : 'Save Handover'}</span>
             </Button>
           </form>
         </CardContent>
       </Card>
+
+      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} allowAllOption hideSelector />
 
       <Card>
         <CardHeader><CardTitle>Shift Handover Log</CardTitle></CardHeader>

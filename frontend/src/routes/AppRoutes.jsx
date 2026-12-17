@@ -153,7 +153,9 @@ const BehaviourPage = lazyNamed(() => import('@/modules/care/BehaviourPage'), 'B
 const OneToOnePage = lazyNamed(() => import('@/modules/care/OneToOnePage'), 'OneToOnePage');
 const DailyChecksPage = lazyNamed(() => import('@/modules/care/DailyChecksPage'), 'DailyChecksPage');
 const FamilyLoginPage = lazyNamed(() => import('@/modules/family/FamilyLoginPage'), 'FamilyLoginPage');
+const FamilyResetPasswordPage = lazyNamed(() => import('@/modules/family/FamilyResetPasswordPage'), 'FamilyResetPasswordPage');
 const FamilyPortalPage = lazyNamed(() => import('@/modules/family/FamilyPortalPage'), 'FamilyPortalPage');
+const FamilyHubPage = lazyNamed(() => import('@/modules/family/FamilyHubPage'), 'FamilyHubPage');
 
 export function AppRoutes() {
   const implementedIds = new Set([
@@ -189,6 +191,7 @@ export function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/family/login" element={<FamilyLoginPage />} />
       <Route path="/family/accept-invite" element={<FamilyLoginPage />} />
+      <Route path="/family/reset-password" element={<FamilyResetPasswordPage />} />
       <Route path="/family" element={<FamilyPortalPage />} />
       <Route path="/family/:section" element={<FamilyPortalPage />} />
 
@@ -429,6 +432,14 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="service_users:view">
               <ServiceUsersListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/family-hub"
+          element={
+            <PermissionRoute permission="service_users:view">
+              <FamilyHubPage />
             </PermissionRoute>
           }
         />

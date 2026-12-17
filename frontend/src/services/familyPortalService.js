@@ -66,6 +66,9 @@ export async function familyAcceptInvite(body) {
   return res.data;
 }
 
+export const familyResetPassword = (body) =>
+  familyRequest('/family/auth/reset-password', { method: 'POST', body: JSON.stringify(body) });
+
 export async function familyRefresh() {
   const res = await familyRequest('/family/auth/refresh', { method: 'POST' });
   setFamilyAccessToken(res.data.accessToken);
@@ -108,11 +111,13 @@ export const createFamilyConcern = (suId, body) =>
 export const staffFetchFamilyLinks = (suId) => apiGet(`/staff/family/service-users/${suId}/links`);
 export const staffCreateFamilyLink = (suId, body) => apiPost(`/staff/family/service-users/${suId}/links`, body);
 export const staffResendFamilyInvite = (linkId) => apiPost(`/staff/family/links/${linkId}/resend-invite`);
+export const staffCreateFamilyResetLink = (linkId) => apiPost(`/staff/family/links/${linkId}/reset-link`);
 export const staffRecordConsent = (linkId, body) => apiPost(`/staff/family/links/${linkId}/consent`, body);
 export const staffUpdatePermissions = (linkId, permissions) => apiPut(`/staff/family/links/${linkId}/permissions`, { permissions });
 export const staffCreateCareUpdate = (suId, body) => apiPost(`/staff/family/service-users/${suId}/care-updates`, body);
 export const staffCreateCarePlanShare = (suId, body) => apiPost(`/staff/family/service-users/${suId}/care-plan-shares`, body);
 export const staffFetchFamilyInbox = () => apiGet('/staff/family/conversations');
+export const staffFetchConversation = (convId) => apiGet(`/staff/family/conversations/${convId}`);
 export const staffReplyConversation = (convId, body) => apiPost(`/staff/family/conversations/${convId}/messages`, body);
 export const staffFetchFamilyFeedback = () => apiGet('/staff/family/feedback');
 export const staffRespondFamilyFeedback = (id, body) => apiPatch(`/staff/family/feedback/${id}`, body);

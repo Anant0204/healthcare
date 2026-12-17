@@ -183,13 +183,48 @@ export function FoodNutritionPage() {
         </div>
       )}
 
-      <ServiceUserContextPanel
-        serviceUsers={serviceUsers}
-        selectedId={selectedSuId}
-        onSelect={setSelectedSuId}
-        context={context}
-        loadingContext={loadingContext}
-      />
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-72">
+            <FormField id="fn-su-top" label="Service User">
+              <Select id="fn-su-top" value={selectedSuId} onChange={(e) => setSelectedSuId(e.target.value)}>
+                {!selectedSuId && <option value="">Select service user...</option>}
+                {serviceUsers.map((su) => (
+                  <option key={su.id} value={su.id}>
+                    {su.firstName} {su.lastName} ({su.referenceCode})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={typeFilter === '' ? 'default' : 'outline'}
+              onClick={() => setTypeFilter('')}
+              className="min-h-[44px]"
+            >
+              All
+            </Button>
+            {RECORD_TYPES.map((t) => (
+              <Button
+                key={t.value}
+                type="button"
+                size="sm"
+                variant={typeFilter === t.value ? 'default' : 'outline'}
+                onClick={() => {
+                  setTypeFilter(t.value);
+                  setForm((p) => ({ ...p, recordType: t.value }));
+                }}
+                className="min-h-[44px]"
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <Card>
         <CardHeader>
@@ -279,7 +314,7 @@ export function FoodNutritionPage() {
             </label>
 
             <div>
-              <Button type="submit" disabled={!selectedSuId || isDemoMode || submitting}>
+              <Button type="submit" disabled={!selectedSuId || isDemoMode || submitting} className="min-h-[44px]">
                 <Plus className="h-4 w-4" />
                 <span>{isDemoMode ? 'Read-Only in Demo Mode' : submitting ? 'Saving...' : 'Save Entry'}</span>
               </Button>
@@ -287,6 +322,15 @@ export function FoodNutritionPage() {
           </form>
         </CardContent>
       </Card>
+
+      <ServiceUserContextPanel
+        serviceUsers={serviceUsers}
+        selectedId={selectedSuId}
+        onSelect={setSelectedSuId}
+        context={context}
+        loadingContext={loadingContext}
+        hideSelector
+      />
 
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

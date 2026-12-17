@@ -10,6 +10,7 @@ import {
   familyAcceptInviteSchema,
   familyLoginSchema,
   familyProfileUpdateSchema,
+  familyResetPasswordSchema,
   itemIdParamSchema,
   serviceUserIdParamSchema,
 } from '../validators/familyValidators.js';
@@ -28,6 +29,7 @@ const familyAuthLimiter = rateLimit({
 router.get('/demo-status', familyController.getFamilyDemoStatus);
 router.post('/auth/accept-invite', familyAuthLimiter, validateRequest({ body: familyAcceptInviteSchema }), familyController.postAcceptInvite);
 router.post('/auth/login', familyAuthLimiter, validateRequest({ body: familyLoginSchema }), familyController.postFamilyLogin);
+router.post('/auth/reset-password', familyAuthLimiter, validateRequest({ body: familyResetPasswordSchema }), familyController.postFamilyResetPassword);
 router.post('/auth/demo-login', familyAuthLimiter, familyController.postFamilyDemoLogin);
 router.post('/auth/refresh', familyAuthLimiter, familyController.postFamilyRefresh);
 router.post('/auth/logout', familyController.postFamilyLogout);

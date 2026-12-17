@@ -5,7 +5,9 @@ import { getPrismaClient } from '../src/config/prisma.js';
 import {
   acceptFamilyInvite,
   loginFamilyDemo,
+  resetFamilyPassword,
   staffCreateFamilyLink,
+  staffCreateFamilyPasswordResetLink,
   staffResendFamilyInvite,
 } from '../src/services/familyService.js';
 
@@ -181,5 +183,29 @@ describe('Family Service T5 (Demo isolation) & T6 (Resend invite revocation)', (
       ipAddress: '127.0.0.1',
     });
     assert.ok(accepted.accessToken);
+
+    // T2: Staff password reset link + refresh token revocation
+    const reset1 = await staffCreateFamilyPasswordResetLink(created.link.id, actor);
+    const reset2 = await staffCreateFamilyPasswordResetLink(created.link.id, actor);
+    assert.notEqual(reset1.resetToken, reset2.resetToken);
+
+    await assert.rejects(
+      () => resetFamilyPassword({ token: reset1.resetToken, password: 'NewValidPassword123!' }),
+      /invalid|expired/i
+    );
+
+    await resetFamilyPassword({ token: reset2.resetToken, password: 'NewValidPassword123!' });
+
+    // Used token fails on reuse
+    await assert.rejects(
+      () => resetFamilyPassword({ token: reset2.resetToken, password: 'AnotherValidPassword123!' }),
+      /invalid|expired/i
+    );
+
+    // All refresh tokens for the account were revoked
+    const activeRefreshTokens = await prisma.familyRefreshToken.count({
+      where: { familyAccountId: accepted.familyAccount.id, revokedAt: null },
+    });
+    assert.equal(activeRefreshTokens, 0);
   });
 });

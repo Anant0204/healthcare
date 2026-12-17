@@ -35,6 +35,7 @@ export function PersonalCarePage() {
   const [loadingContext, setLoadingContext] = useState(false);
 
   const [records, setRecords] = useState([]);
+  const [typeFilter, setTypeFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -58,10 +59,10 @@ export function PersonalCarePage() {
       .catch((err) => setError(err.message || 'Unable to load service users.'));
   }, []);
 
-  const loadRecords = async (suId = selectedSuId) => {
+  const loadRecords = async (suId = selectedSuId, sType = typeFilter) => {
     setLoading(true);
     try {
-      const res = await fetchPersonalCare({ serviceUserId: suId, limit: 20 });
+      const res = await fetchPersonalCare({ serviceUserId: suId, supportType: sType, limit: 20 });
       setRecords(res.data || []);
     } catch (err) {
       setError(err.message || 'Unable to load personal care records.');
@@ -72,14 +73,14 @@ export function PersonalCarePage() {
 
   useEffect(() => {
     if (!selectedSuId) {
-      loadRecords('');
+      loadRecords('', typeFilter);
       setContext(null);
       return;
     }
     setLoadingContext(true);
     fetchServiceUserContext(selectedSuId).then(setContext).catch(() => setContext(null)).finally(() => setLoadingContext(false));
-    loadRecords(selectedSuId);
-  }, [selectedSuId]);
+    loadRecords(selectedSuId, typeFilter);
+  }, [selectedSuId, typeFilter]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -127,7 +128,48 @@ export function PersonalCarePage() {
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
 
-      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} />
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-72">
+            <FormField id="pc-su-top" label="Service User">
+              <Select id="pc-su-top" value={selectedSuId} onChange={(e) => setSelectedSuId(e.target.value)}>
+                {!selectedSuId && <option value="">Select service user...</option>}
+                {serviceUsers.map((su) => (
+                  <option key={su.id} value={su.id}>
+                    {su.firstName} {su.lastName} ({su.referenceCode})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={typeFilter === '' ? 'default' : 'outline'}
+              onClick={() => setTypeFilter('')}
+              className="min-h-[44px]"
+            >
+              All
+            </Button>
+            {SUPPORT_TYPES.map((t) => (
+              <Button
+                key={t.value}
+                type="button"
+                size="sm"
+                variant={typeFilter === t.value ? 'default' : 'outline'}
+                onClick={() => {
+                  setTypeFilter(t.value);
+                  setForm((p) => ({ ...p, supportType: t.value }));
+                }}
+                className="min-h-[44px]"
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </div>
 
       <Card>
         <CardHeader>
@@ -166,7 +208,7 @@ export function PersonalCarePage() {
               <span>Privacy, dignity & consent respected throughout care</span>
             </label>
             <div>
-              <Button type="submit" disabled={!selectedSuId || isDemoMode || submitting}>
+              <Button type="submit" disabled={!selectedSuId || isDemoMode || submitting} className="min-h-[44px]">
                 <Plus className="h-4 w-4" />
                 <span>{isDemoMode ? 'Read-Only in Demo Mode' : submitting ? 'Saving...' : 'Save Personal Care'}</span>
               </Button>
@@ -174,6 +216,8 @@ export function PersonalCarePage() {
           </form>
         </CardContent>
       </Card>
+
+      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} hideSelector />
 
       <Card>
         <CardHeader><CardTitle>Personal Care History</CardTitle></CardHeader>

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, AlertTriangle, ExternalLink } from 'lucide-react';
 import { fetchDailyCareNotes, fetchOtherCareRecords } from '@/services/dailyCareNoteService';
-import { fetchCareServiceUsers } from '@/services/careService';
+import { fetchAuthorisedServiceUsers } from '@/services/careService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -62,7 +62,7 @@ export function DailyCareNotesListPage() {
 
   useEffect(() => {
     let active = true;
-    fetchCareServiceUsers()
+    fetchAuthorisedServiceUsers()
       .then((list) => {
         if (active) setServiceUsers(list || []);
       })

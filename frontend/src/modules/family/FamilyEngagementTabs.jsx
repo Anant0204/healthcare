@@ -66,7 +66,7 @@ export function FamilyFeedbackTab({
               required
             />
           </FormField>
-          <Button type="submit">Submit</Button>
+          <Button type="submit" className="min-h-[44px]">Send</Button>
         </form>
 
         <div className="space-y-2">
@@ -113,7 +113,7 @@ export function FamilyNotificationsTab({ tabLoading, notifications, onMarkRead }
             Loading notifications...
           </div>
         ) : notifications.length === 0 ? (
-          <p className="text-sm text-slate-500">No notifications.</p>
+          <p className="text-sm text-slate-600">You are all caught up — no notifications right now.</p>
         ) : (
           notifications.map((n) => (
             <div

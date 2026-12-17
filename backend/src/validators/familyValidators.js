@@ -18,14 +18,21 @@ export const convParamsSchema = z.object({
   convId: z.string().uuid(),
 });
 
+const familyPasswordRule = z
+  .string()
+  .min(12, 'Password must be at least 12 characters.')
+  .regex(/[A-Z]/, 'Password must include an uppercase letter.')
+  .regex(/[a-z]/, 'Password must include a lowercase letter.')
+  .regex(/[0-9]/, 'Password must include a number.');
+
 export const familyAcceptInviteSchema = z.object({
   token: z.string().trim().min(10, 'Invitation token is required.'),
-  password: z
-    .string()
-    .min(12, 'Password must be at least 12 characters.')
-    .regex(/[A-Z]/, 'Password must include an uppercase letter.')
-    .regex(/[a-z]/, 'Password must include a lowercase letter.')
-    .regex(/[0-9]/, 'Password must include a number.'),
+  password: familyPasswordRule,
+});
+
+export const familyResetPasswordSchema = z.object({
+  token: z.string().trim().min(10, 'Reset token is required.'),
+  password: familyPasswordRule,
 });
 
 export const familyLoginSchema = z.object({

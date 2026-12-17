@@ -38,6 +38,12 @@ router.post(
   familyController.postStaffResendInvite
 );
 router.post(
+  '/links/:linkId/reset-link',
+  requirePermissions('service_users:edit'),
+  validateRequest({ params: linkIdParamSchema }),
+  familyController.postStaffResetLink
+);
+router.post(
   '/links/:linkId/consent',
   requirePermissions('service_users:edit'),
   validateRequest({ params: linkIdParamSchema, body: recordConsentSchema }),

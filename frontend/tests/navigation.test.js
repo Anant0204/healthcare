@@ -64,7 +64,7 @@ function makeHasPermission(permissions) {
 }
 
 describe('Sidebar Navigation Permission Matching', () => {
-  it('ADMIN sees all 9 main menus and all submenus including Policies', () => {
+  it('ADMIN sees all 11 main menus and all submenus including Family Hub, Care Records, and Policies', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.ADMIN));
     assert.deepEqual(
       menus.map((m) => m.name),
@@ -73,20 +73,23 @@ describe('Sidebar Navigation Permission Matching', () => {
         'Staff & HR',
         'Staff Forum',
         'Service Users',
+        'Family Hub',
         'Care Plans & Risk',
         'Daily Care Notes',
+        'Care Records',
         'Medication (MAR)',
         'Compliance & Governance',
         'Reports',
       ]
     );
+    assert.equal(menus.find((m) => m.id === 'care-records').children.length, 13);
     assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 4);
   });
 
-  it('CARE_MANAGER sees all 9 main menus including Policies without Admin permissions', () => {
+  it('CARE_MANAGER sees all 11 main menus including Family Hub, Care Records, and Policies without Admin permissions', () => {
     const hasPerm = makeHasPermission(ROLE_PERMISSIONS.CARE_MANAGER);
     const menus = getVisibleSidebarMenus(hasPerm);
-    assert.equal(menus.length, 9);
+    assert.equal(menus.length, 11);
     assert.ok(
       menus
         .find((m) => m.id === 'compliance-governance')
@@ -96,7 +99,7 @@ describe('Sidebar Navigation Permission Matching', () => {
     assert.equal(hasPerm('roles:manage'), false);
   });
 
-  it('NURSE sees 7 main menus including Compliance & Governance -> Policies only via policies:acknowledge', () => {
+  it('NURSE sees 9 main menus including Family Hub, Care Records, and Policies via policies:acknowledge', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.NURSE));
     assert.deepEqual(
       menus.map((m) => m.name),
@@ -104,8 +107,10 @@ describe('Sidebar Navigation Permission Matching', () => {
         'Dashboard',
         'Staff Forum',
         'Service Users',
+        'Family Hub',
         'Care Plans & Risk',
         'Daily Care Notes',
+        'Care Records',
         'Medication (MAR)',
         'Compliance & Governance',
       ]
@@ -116,7 +121,7 @@ describe('Sidebar Navigation Permission Matching', () => {
     );
   });
 
-  it('CARE_WORKER sees 5 main menus including Compliance & Governance -> Policies only via policies:acknowledge', () => {
+  it('CARE_WORKER sees 6 main menus including Care Records and Policies via policies:acknowledge', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.CARE_WORKER));
     assert.deepEqual(
       menus.map((m) => m.name),
@@ -125,6 +130,7 @@ describe('Sidebar Navigation Permission Matching', () => {
         'Staff Forum',
         'Care Plans & Risk',
         'Daily Care Notes',
+        'Care Records',
         'Compliance & Governance',
       ]
     );

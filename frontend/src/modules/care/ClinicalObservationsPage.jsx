@@ -60,6 +60,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
   const [loadingContext, setLoadingContext] = useState(false);
 
   const [records, setRecords] = useState([]);
+  const [categoryFilter, setCategoryFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -80,6 +81,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
   });
 
   useEffect(() => {
+    setCategoryFilter('');
     setForm((p) => ({ ...p, category: cfg.categories[0].value }));
   }, [mode]);
 
@@ -92,12 +94,12 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
       .catch((err) => setError(err.message || 'Unable to load service users.'));
   }, []);
 
-  const loadRecords = async (suId = selectedSuId) => {
+  const loadRecords = async (suId = selectedSuId, catFilter = categoryFilter) => {
     setLoading(true);
     try {
       const res = await fetchClinicalObservations({
         serviceUserId: suId,
-        categories: cfg.categories.map((c) => c.value).join(','),
+        ...(catFilter ? { category: catFilter } : { categories: cfg.categories.map((c) => c.value).join(',') }),
         limit: 20,
       });
       setRecords(res.data || []);
@@ -110,7 +112,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
 
   useEffect(() => {
     if (!selectedSuId) {
-      loadRecords('');
+      loadRecords('', categoryFilter);
       setContext(null);
       return;
     }
@@ -119,8 +121,8 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
       .then(setContext)
       .catch(() => setContext(null))
       .finally(() => setLoadingContext(false));
-    loadRecords(selectedSuId);
-  }, [selectedSuId, mode]);
+    loadRecords(selectedSuId, categoryFilter);
+  }, [selectedSuId, mode, categoryFilter]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -225,13 +227,53 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         </div>
       )}
 
-      <ServiceUserContextPanel
-        serviceUsers={serviceUsers}
-        selectedId={selectedSuId}
-        onSelect={setSelectedSuId}
-        context={context}
-        loadingContext={loadingContext}
-      />
+      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="w-full sm:w-72">
+            <FormField id="co-su-top" label="Service User">
+              <Select id="co-su-top" value={selectedSuId} onChange={(e) => setSelectedSuId(e.target.value)}>
+                {!selectedSuId && <option value="">Select service user...</option>}
+                {serviceUsers.map((su) => (
+                  <option key={su.id} value={su.id}>
+                    {su.firstName} {su.lastName} ({su.referenceCode})
+                  </option>
+                ))}
+              </Select>
+            </FormField>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={categoryFilter === '' ? 'default' : 'outline'}
+              onClick={() => setCategoryFilter('')}
+              className="min-h-[44px]"
+            >
+              All
+            </Button>
+            {cfg.categories.map((c) => (
+              <Button
+                key={c.value}
+                type="button"
+                size="sm"
+                variant={categoryFilter === c.value ? 'default' : 'outline'}
+                onClick={() => {
+                  setCategoryFilter(c.value);
+                  setForm((p) => ({ ...p, category: c.value }));
+                }}
+                className="min-h-[44px]"
+              >
+                {c.label}
+              </Button>
+            ))}
+            {mode === 'clinical' && (
+              <Button type="button" size="sm" variant="outline" asChild className="min-h-[44px]">
+                <Link to="/care/appointments">Clinical Appointments</Link>
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
 
       <Card>
         <CardHeader>
@@ -290,7 +332,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
             )}
 
             <div>
-              <Button type="submit" disabled={!selectedSuId || isDemoMode || submitting}>
+              <Button type="submit" disabled={!selectedSuId || isDemoMode || submitting} className="min-h-[44px]">
                 <Plus className="h-4 w-4" />
                 <span>{isDemoMode ? 'Read-Only in Demo Mode' : submitting ? 'Saving...' : 'Save Observation'}</span>
               </Button>
@@ -298,6 +340,15 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
           </form>
         </CardContent>
       </Card>
+
+      <ServiceUserContextPanel
+        serviceUsers={serviceUsers}
+        selectedId={selectedSuId}
+        onSelect={setSelectedSuId}
+        context={context}
+        loadingContext={loadingContext}
+        hideSelector
+      />
 
       <Card>
         <CardHeader>

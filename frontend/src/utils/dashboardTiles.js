@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   ListChecks,
   BarChart3,
+  MessageSquareHeart,
 } from 'lucide-react';
 
 /**
@@ -237,6 +238,15 @@ export const MANAGER_DASHBOARD_TILES = [
     circleClass: 'bg-emerald-700 text-white',
     ringClass: 'group-hover:ring-emerald-200',
     anyOf: ['compliance:view'],
+  },
+  {
+    id: 'mgr-family-hub',
+    label: 'Family Hub',
+    path: '/family-hub',
+    icon: MessageSquareHeart,
+    circleClass: 'bg-rose-600 text-white',
+    ringClass: 'group-hover:ring-rose-200',
+    anyOf: ['service_users:view'],
   },
 ];
 

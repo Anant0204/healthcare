@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2, Copy, Check, RefreshCw } from 'lucide-react';
+import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2, Copy, Check, RefreshCw, KeyRound } from 'lucide-react';
 import {
   staffCreateCareUpdate,
   staffCreateFamilyLink,
+  staffCreateFamilyResetLink,
   staffFetchFamilyLinks,
   staffRecordConsent,
   staffResendFamilyInvite,
@@ -99,6 +100,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     try {
       const res = await staffResendFamilyInvite(linkId);
       setInviteInfo({
+        label: 'Invitation Link',
         url: `${window.location.origin}/family/accept-invite?token=${encodeURIComponent(res.data.inviteToken)}`,
         expiresAt: res.data.expiresAt,
       });
@@ -106,6 +108,24 @@ export function ServiceUserFamilySection({ serviceUserId }) {
       await loadLinks();
     } catch (err) {
       setError(err.message || 'Could not regenerate invitation link.');
+    }
+  };
+
+  const handleCreateResetLink = async (linkId) => {
+    if (!canEdit || isDemoMode) return;
+    setError('');
+    setSuccess('');
+    setCopiedLink(false);
+    try {
+      const res = await staffCreateFamilyResetLink(linkId);
+      setInviteInfo({
+        label: 'Password Reset Link',
+        url: `${window.location.origin}/family/reset-password?token=${encodeURIComponent(res.data.resetToken)}`,
+        expiresAt: res.data.expiresAt,
+      });
+      setSuccess('Password reset link generated (valid for 72 hours).');
+    } catch (err) {
+      setError(err.message || 'Could not generate password reset link.');
     }
   };
 
@@ -196,7 +216,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
         {inviteInfo && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong>Invitation Link (expires in 72 hours{inviteInfo.expiresAt ? ` · ${new Date(inviteInfo.expiresAt).toLocaleString()}` : ''}):</strong>
+              <strong>{inviteInfo.label || 'Invitation Link'} (expires in 72 hours{inviteInfo.expiresAt ? ` · ${new Date(inviteInfo.expiresAt).toLocaleString()}` : ''}):</strong>
               <Button type="button" size="sm" variant="outline" onClick={handleCopyInvite} className="min-h-[36px]">
                 {copiedLink ? <Check className="h-3.5 w-3.5 text-teal-700" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
@@ -247,6 +267,11 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                       {canEdit && !isDemoMode && l.status === 'PENDING_INVITE' && (
                         <Button size="sm" variant="outline" onClick={() => handleResendInvite(l.id)}>
                           <RefreshCw className="h-3.5 w-3.5" /><span>Resend Invite</span>
+                        </Button>
+                      )}
+                      {canEdit && !isDemoMode && l.familyAccount?.status === 'ACTIVE' && (
+                        <Button size="sm" variant="outline" onClick={() => handleCreateResetLink(l.id)}>
+                          <KeyRound className="h-3.5 w-3.5" /><span>Password reset link</span>
                         </Button>
                       )}
                       {canEdit && !isDemoMode && (

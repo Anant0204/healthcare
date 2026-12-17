@@ -253,6 +253,68 @@ export function DashboardPage() {
     },
   ];
 
+  const careTilesSection =
+    visibleTiles.length > 0 ? (
+      <section aria-label="Care & Operational Tiles" className="space-y-3">
+        {isAdmin && (
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+            Care Records
+          </h2>
+        )}
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          {visibleTiles.map((tile) => {
+            const Icon = tile.icon;
+            return (
+              <Link
+                key={tile.id}
+                to={tile.path}
+                className="group flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <div
+                  className={`flex h-14 w-14 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${tile.circleClass} ${tile.ringClass}`}
+                >
+                  <Icon className="h-7 w-7" aria-hidden="true" />
+                </div>
+                <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-snug">
+                  {tile.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    ) : null;
+
+  const managerTilesSection =
+    visibleManagerTiles.length > 0 ? (
+      <section aria-label="Management & Governance Tiles" className="space-y-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          Management &amp; Governance
+        </h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {visibleManagerTiles.map((tile) => {
+            const Icon = tile.icon;
+            return (
+              <Link
+                key={tile.id}
+                to={tile.path}
+                className="group flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <div
+                  className={`flex h-12 w-12 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${tile.circleClass} ${tile.ringClass}`}
+                >
+                  <Icon className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-snug">
+                  {tile.label}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+    ) : null;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -271,59 +333,11 @@ export function DashboardPage() {
         }
       />
 
-      {visibleTiles.length > 0 && (
-        <section aria-label="Care & Operational Tiles" className="space-y-3">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {visibleTiles.map((tile) => {
-              const Icon = tile.icon;
-              return (
-                <Link
-                  key={tile.id}
-                  to={tile.path}
-                  className="group flex flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-                >
-                  <div
-                    className={`flex h-14 w-14 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${tile.circleClass} ${tile.ringClass}`}
-                  >
-                    <Icon className="h-7 w-7" aria-hidden="true" />
-                  </div>
-                  <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-snug">
-                    {tile.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {visibleManagerTiles.length > 0 && (
-        <section aria-label="Management & Governance Tiles" className="space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            Management &amp; Governance
-          </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
-            {visibleManagerTiles.map((tile) => {
-              const Icon = tile.icon;
-              return (
-                <Link
-                  key={tile.id}
-                  to={tile.path}
-                  className="group flex flex-col items-center justify-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-xs transition-all hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-                >
-                  <div
-                    className={`flex h-12 w-12 items-center justify-center rounded-full shadow-sm ring-4 ring-transparent transition-all ${tile.circleClass} ${tile.ringClass}`}
-                  >
-                    <Icon className="h-6 w-6" aria-hidden="true" />
-                  </div>
-                  <span className="text-xs sm:text-sm font-semibold text-navy-900 leading-snug">
-                    {tile.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
+      {isAdmin ? managerTilesSection : (
+        <>
+          {careTilesSection}
+          {managerTilesSection}
+        </>
       )}
 
       {error && (
@@ -657,6 +671,8 @@ export function DashboardPage() {
           )}
         </section>
       )}
+
+      {isAdmin && careTilesSection}
     </div>
   );
 }

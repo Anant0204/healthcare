@@ -49,10 +49,10 @@ const NAV_ITEMS = [
   { id: 'overview', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'updates', label: 'Care Updates', icon: Sparkles, perm: 'CARE_UPDATES' },
   { id: 'appointments', label: 'Appointments', icon: CalendarClock, perm: 'APPOINTMENTS' },
-  { id: 'care-plans', label: 'Care Plans', icon: ClipboardList, perm: 'CARE_PLANS' },
-  { id: 'activities', label: 'Activities', icon: HeartHandshake, perm: 'ACTIVITIES' },
+  { id: 'care-plans', label: 'Care Plans', icon: HeartHandshake, perm: 'CARE_PLANS' },
+  { id: 'activities', label: 'Activities', icon: Sparkles, perm: 'ACTIVITIES' },
   { id: 'messages', label: 'Messages', icon: MessageSquare, perm: 'MESSAGES' },
-  // TODO: Re-enable once file upload/storage (S3/R2) is integrated.
+  // TODO: Re-enable once Cloudinary (private/authenticated delivery, backend-signed URLs) storage is integrated.
   { id: 'feedback', label: 'Feedback', icon: ThumbsUp, perm: 'FEEDBACK' },
   { id: 'concerns', label: 'Concerns', icon: HelpCircle, perm: 'CONCERNS' },
   { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -82,16 +82,16 @@ const DASHBOARD_SECTION_CARDS = [
     id: 'care-plans',
     title: 'Care Plans',
     description: 'Approved care plan summaries',
-    icon: ClipboardList,
+    icon: HeartHandshake,
     perm: 'CARE_PLANS',
     circleClass: 'bg-blue-600 text-white',
     ringClass: 'group-hover:ring-blue-100',
   },
   {
     id: 'activities',
-    title: 'Activities & Social Engagement',
+    title: 'Activities & Social',
     description: 'Social events & daily engagement',
-    icon: HeartHandshake,
+    icon: Sparkles,
     perm: 'ACTIVITIES',
     circleClass: 'bg-amber-500 text-white',
     ringClass: 'group-hover:ring-amber-100',
@@ -105,7 +105,7 @@ const DASHBOARD_SECTION_CARDS = [
     circleClass: 'bg-cyan-600 text-white',
     ringClass: 'group-hover:ring-cyan-100',
   },
-  // TODO: Re-enable once file upload/storage (S3/R2) is integrated.
+  // TODO: Re-enable once Cloudinary (private/authenticated delivery, backend-signed URLs) storage is integrated.
   {
     id: 'feedback',
     title: 'Feedback',
@@ -163,7 +163,13 @@ function formatDateTime(value) {
 }
 
 function getInitials(firstName = '', lastName = '') {
-  return `${firstName?.[0] || ''}${lastName?.[0] || ''}`.toUpperCase() || 'SU';
+  const cleanFirst = String(firstName).replace(/[^a-zA-Z]/g, '');
+  const cleanLast = String(lastName).replace(/[^a-zA-Z]/g, '');
+  if (cleanFirst && cleanLast) {
+    return `${cleanFirst[0]}${cleanLast[0]}`.toUpperCase();
+  }
+  const letters = `${cleanFirst}${cleanLast}`;
+  return letters.slice(0, 2).toUpperCase() || 'FR';
 }
 
 export function FamilyPortalPage() {
@@ -279,7 +285,7 @@ export function FamilyPortalPage() {
       else if (tab === 'care-plans') res = await fetchFamilyCarePlans(suId);
       else if (tab === 'appointments') res = await fetchFamilyAppointments(suId);
       else if (tab === 'activities') res = await fetchFamilyActivities(suId);
-      // TODO: Re-enable once file upload/storage (S3/R2) is integrated.
+      // TODO: Re-enable once Cloudinary (private/authenticated delivery, backend-signed URLs) storage is integrated.
       else if (tab === 'messages') res = await fetchFamilyConversations(suId);
       else if (tab === 'feedback') res = await fetchFamilyFeedback(suId);
       else if (tab === 'concerns') res = await fetchFamilyConcerns(suId);
@@ -390,36 +396,72 @@ export function FamilyPortalPage() {
   const currentTabMeta = NAV_ITEMS.find((t) => t.id === activeTab);
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
+    <div className="min-h-screen bg-slate-50/70 text-base">
       {/* Top Header */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <button
-            type="button"
-            onClick={() => handleSelectSection('overview')}
-            className="flex min-h-[44px] items-center gap-3 text-left focus:outline-none"
-          >
-            <BeaumontLogo size={40} variant="light" className="shrink-0" />
-            <div>
-              <h1 className="text-base font-bold text-navy-900 sm:text-lg">
-                Beaumont Connect Family Portal
-              </h1>
-              <p className="text-xs text-slate-600">
-                Welcome back, <span className="font-medium text-navy-900">{acc?.firstName} {acc?.lastName}</span>
-              </p>
-            </div>
-          </button>
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => handleSelectSection('overview')}
+              className="flex min-h-[44px] items-center gap-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 rounded-lg"
+            >
+              <BeaumontLogo size={40} variant="light" className="shrink-0" />
+              <div>
+                <h1 className="text-base font-bold text-navy-900 sm:text-lg">
+                  Beaumont Connect Family Portal
+                </h1>
+                <p className="text-sm text-slate-600">
+                  Welcome back, <span className="font-medium text-navy-900">{acc?.firstName} {acc?.lastName}</span>
+                </p>
+              </div>
+            </button>
 
-          <div className="flex items-center gap-2 sm:gap-3">
-            {links.length > 0 && (
+            <div className="flex items-center gap-2 sm:hidden">
+              <button
+                type="button"
+                onClick={() => handleSelectSection('notifications')}
+                aria-label="Notifications"
+                title="Notifications"
+                className="relative flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectSection('contact')}
+                aria-label="Contact Details & Profile"
+                title="Contact Details"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <User className="h-5 w-5" />
+              </button>
+              <Button variant="outline" size="sm" onClick={handleLogout} aria-label="Sign Out" className="min-h-[44px] min-w-[44px]">
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3">
+            {links.length === 1 && (
+              <p className="text-sm font-medium text-navy-900">
+                Relative: <span className="text-teal-700">{links[0].serviceUser.firstName} {links[0].serviceUser.lastName}</span>
+              </p>
+            )}
+            {links.length > 1 && (
               <Select
-                aria-label="Select authorised relative"
+                aria-label="Select relative"
                 value={selectedSuId}
                 onChange={(e) => {
                   setSelectedSuId(e.target.value);
                   setActiveConvId('');
                 }}
-                className="min-h-[44px] w-44 sm:w-56 text-sm"
+                className="min-h-[44px] w-full sm:w-64 text-base sm:text-sm"
               >
                 {links.map((l) => (
                   <option key={l.serviceUser.id} value={l.serviceUser.id}>
@@ -429,35 +471,37 @@ export function FamilyPortalPage() {
               </Select>
             )}
 
-            <button
-              type="button"
-              onClick={() => handleSelectSection('notifications')}
-              aria-label="Notifications"
-              title="Notifications"
-              className="relative flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+            <div className="hidden sm:flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelectSection('notifications')}
+                aria-label="Notifications"
+                title="Notifications"
+                className="relative flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => handleSelectSection('contact')}
-              aria-label="Contact Details & Profile"
-              title="Contact Details"
-              className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors"
-            >
-              <User className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => handleSelectSection('contact')}
+                aria-label="Contact Details & Profile"
+                title="Contact Details"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <User className="h-4 w-4" />
+              </button>
 
-            <Button variant="outline" size="sm" onClick={handleLogout} className="min-h-[44px] gap-1.5">
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Sign Out</span>
-            </Button>
+              <Button variant="outline" size="sm" onClick={handleLogout} className="min-h-[44px] gap-1.5">
+                <LogOut className="h-4 w-4" />
+                <span>Sign Out</span>
+              </Button>
+            </div>
           </div>
         </div>
       </header>

@@ -27,8 +27,9 @@ export function FamilySharedRecordsTab({
             Loading {title?.toLowerCase()}...
           </div>
         ) : tabData.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-            No shared items available in this section yet.
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-600">
+            No {title?.toLowerCase() || 'items'} yet — the care team will share updates about{' '}
+            {currentLink ? currentLink.serviceUser.firstName : 'your relative'} here.
           </div>
         ) : (
           tabData.map((item) => (

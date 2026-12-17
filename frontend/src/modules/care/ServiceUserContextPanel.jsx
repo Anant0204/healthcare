@@ -1,13 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { UserCheck, HeartHandshake, ShieldAlert, NotebookPen } from 'lucide-react';
+import { UserCheck, HeartHandshake, ShieldAlert, NotebookPen, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
 
 /**
- * Shared Service User selector + live read-only Care Plan / Risk / Daily Note context panel.
+ * Shared Service User selector + collapsible Care Plan / Risk / Daily Note context panel.
+ * Collapsed by default on mobile (< 768px) so the entry form stays first.
  */
 export function ServiceUserContextPanel({
   serviceUsers,
@@ -16,7 +18,12 @@ export function ServiceUserContextPanel({
   context,
   loadingContext,
   allowAllOption = false,
+  hideSelector = false,
 }) {
+  const [expanded, setExpanded] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+
   return (
     <Card className="border-slate-200">
       <CardHeader className="pb-3">
@@ -27,30 +34,46 @@ export function ServiceUserContextPanel({
               <span>Service User Context</span>
             </CardTitle>
             <CardDescription>
-              Select an authorised service user to load existing Care Plans, Risk Assessments, and recent Daily Notes.
+              Existing Care Plans, Risk Assessments, and recent Daily Notes for the selected service user.
             </CardDescription>
           </div>
-          <div className="w-full sm:w-72">
-            <FormField id="care-su-select" label="Service User">
-              <Select
-                id="care-su-select"
-                value={selectedId}
-                onChange={(e) => onSelect(e.target.value)}
+          <div className="flex flex-wrap items-center gap-2">
+            {!hideSelector && (
+              <div className="w-full sm:w-64">
+                <FormField id="care-su-select" label="Service User">
+                  <Select
+                    id="care-su-select"
+                    value={selectedId}
+                    onChange={(e) => onSelect(e.target.value)}
+                  >
+                    {allowAllOption && <option value="">All Authorised Service Users</option>}
+                    {!allowAllOption && !selectedId && <option value="">Select service user...</option>}
+                    {serviceUsers.map((su) => (
+                      <option key={su.id} value={su.id}>
+                        {su.firstName} {su.lastName} ({su.referenceCode})
+                      </option>
+                    ))}
+                  </Select>
+                </FormField>
+              </div>
+            )}
+            {selectedId && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setExpanded((v) => !v)}
+                className="min-h-[44px] gap-1.5"
               >
-                {allowAllOption && <option value="">All Authorised Service Users</option>}
-                {!allowAllOption && !selectedId && <option value="">Select service user...</option>}
-                {serviceUsers.map((su) => (
-                  <option key={su.id} value={su.id}>
-                    {su.firstName} {su.lastName} ({su.referenceCode})
-                  </option>
-                ))}
-              </Select>
-            </FormField>
+                {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                <span>{expanded ? 'Hide Context' : 'Show Context'}</span>
+              </Button>
+            )}
           </div>
         </div>
       </CardHeader>
 
-      {selectedId && (
+      {selectedId && expanded && (
         <CardContent className="pt-0">
           {loadingContext ? (
             <p className="text-xs text-slate-500">Loading existing care context...</p>
