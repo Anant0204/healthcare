@@ -28,16 +28,38 @@ export function LoginPage() {
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [demoSubmittingRole, setDemoSubmittingRole] = useState(null);
-  const [familyDemoEnabled, setFamilyDemoEnabled] = useState(false);
+  const [familyDemoEnabled, setFamilyDemoEnabled] = useState(() => {
+    try {
+      return sessionStorage.getItem('br_family_demo_enabled') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [demoStatusLoading, setDemoStatusLoading] = useState(() => {
+    try {
+      return sessionStorage.getItem('br_family_demo_enabled') === null;
+    } catch {
+      return true;
+    }
+  });
 
   useEffect(() => {
     let active = true;
     fetchFamilyDemoStatus()
       .then((res) => {
-        if (active) setFamilyDemoEnabled(Boolean(res?.data?.demoLoginEnabled));
+        const enabled = Boolean(res?.data?.demoLoginEnabled);
+        try {
+          sessionStorage.setItem('br_family_demo_enabled', String(enabled));
+        } catch {
+          // Ignore storage restrictions
+        }
+        if (active) setFamilyDemoEnabled(enabled);
       })
       .catch(() => {
         if (active) setFamilyDemoEnabled(false);
+      })
+      .finally(() => {
+        if (active) setDemoStatusLoading(false);
       });
     return () => {
       active = false;
@@ -240,6 +262,12 @@ export function LoginPage() {
                       </Button>
                     );
                   })}
+                  {demoStatusLoading && !familyDemoEnabled && (
+                    <div
+                      aria-hidden="true"
+                      className="h-9 w-full animate-pulse rounded-md border border-teal-100 bg-teal-50/60 sm:col-span-2"
+                    />
+                  )}
                   {familyDemoEnabled && (
                     <Button
                       type="button"

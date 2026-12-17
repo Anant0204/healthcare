@@ -98,7 +98,7 @@ export function FamilyOverviewTab({
             </div>
           </div>
 
-          <CardContent className="px-6 py-5">
+          <CardContent className="!px-6 !pt-5 !pb-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -151,8 +151,8 @@ export function FamilyOverviewTab({
           </h2>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {hasModulePerm('CARE_UPDATES') && (
-              <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
+              <Card className="h-full border-slate-200 bg-white shadow-xs">
+                <CardContent className="!p-4 flex h-full items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Care News</p>
                     <p className="mt-1 text-sm font-semibold text-navy-900 truncate">
@@ -172,8 +172,8 @@ export function FamilyOverviewTab({
             )}
 
             {hasModulePerm('APPOINTMENTS') && (
-              <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
+              <Card className="h-full border-slate-200 bg-white shadow-xs">
+                <CardContent className="!p-4 flex h-full items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Appointments</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
@@ -193,8 +193,8 @@ export function FamilyOverviewTab({
             )}
 
             {hasModulePerm('ACTIVITIES') && (
-              <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
+              <Card className="h-full border-slate-200 bg-white shadow-xs">
+                <CardContent className="!p-4 flex h-full items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Activities</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
@@ -212,8 +212,8 @@ export function FamilyOverviewTab({
             )}
 
             {hasModulePerm('MESSAGES') && (
-              <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
+              <Card className="h-full border-slate-200 bg-white shadow-xs">
+                <CardContent className="!p-4 flex h-full items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Messages</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
@@ -231,8 +231,8 @@ export function FamilyOverviewTab({
             )}
 
             {(hasModulePerm('FEEDBACK') || hasModulePerm('CONCERNS')) && (
-              <Card className="border-slate-200 bg-white shadow-xs">
-                <CardContent className="px-4 py-4 flex items-start justify-between gap-3">
+              <Card className="h-full border-slate-200 bg-white shadow-xs">
+                <CardContent className="!p-4 flex h-full items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-slate-500">Open Replies</p>
                     <p className="mt-1 text-2xl font-bold text-navy-900">
