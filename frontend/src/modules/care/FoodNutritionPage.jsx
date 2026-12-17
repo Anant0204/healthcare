@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 const RECORD_TYPES = [
@@ -41,6 +42,7 @@ export function FoodNutritionPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
   const [form, setForm] = useState({
     recordType: 'FOOD_FLUID_CHART',
@@ -117,6 +119,7 @@ export function FoodNutritionPage() {
         notes: form.notes || null,
       });
       setSuccess('Food & nutrition record saved.');
+      setFormOpen(false);
       setForm((p) => ({ ...p, foodItems: '', fluidMl: '', weightKg: '', bmi: '', notes: '', concernFlag: false }));
       await loadRecords(selectedSuId, typeFilter);
     } catch (err) {
@@ -160,14 +163,12 @@ export function FoodNutritionPage() {
         title="Food & Nutrition"
         description="Food & fluid charts, meal records, nutrition monitoring, dietary requirements, and weight tracking."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={
-          <Button variant="outline" size="sm" asChild>
+        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Entry"><Button variant="outline" size="sm" asChild>
             <Link to="/">
               <ArrowLeft className="h-4 w-4" />
               <span>Dashboard</span>
             </Link>
-          </Button>
-        }
+          </Button></CareHeaderActions>}
       />
 
       {error && (
@@ -226,6 +227,31 @@ export function FoodNutritionPage() {
         </div>
       </div>
 
+
+
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Food, Fluid & Weight History</CardTitle>
+            <CardDescription>Filtered to the selected Service User.</CardDescription>
+          </div>
+          <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="sm:w-56">
+            <option value="">All Types</option>
+            {RECORD_TYPES.map((t) => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </Select>
+        </CardHeader>
+        <CardContent>
+          {loading ? (
+            <p className="text-sm text-slate-500">Loading history...</p>
+          ) : (
+            <ResponsiveTable columns={columns} data={records} emptyMessage="No food & nutrition records yet." />
+          )}
+        </CardContent>
+      </Card>
+
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Food, Fluid or Weight Entry">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -322,7 +348,6 @@ export function FoodNutritionPage() {
           </form>
         </CardContent>
       </Card>
-
       <ServiceUserContextPanel
         serviceUsers={serviceUsers}
         selectedId={selectedSuId}
@@ -331,28 +356,7 @@ export function FoodNutritionPage() {
         loadingContext={loadingContext}
         hideSelector
       />
-
-      <Card>
-        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>Food, Fluid & Weight History</CardTitle>
-            <CardDescription>Filtered to the selected Service User.</CardDescription>
-          </div>
-          <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="sm:w-56">
-            <option value="">All Types</option>
-            {RECORD_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </Select>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <p className="text-sm text-slate-500">Loading history...</p>
-          ) : (
-            <ResponsiveTable columns={columns} data={records} emptyMessage="No food & nutrition records yet." />
-          )}
-        </CardContent>
-      </Card>
+      </CareEntrySheet>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function OneToOnePage() {
@@ -31,6 +32,7 @@ export function OneToOnePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
   const [form, setForm] = useState({
     sessionDate: toLocalDateTimeInput(),
@@ -81,6 +83,7 @@ export function OneToOnePage() {
         goalsLinked: form.goalsLinked || null,
       });
       setSuccess('One-to-one support session recorded.');
+      setFormOpen(false);
       setForm((p) => ({ ...p, supportFocus: '', sessionSummary: '', progressNotes: '', goalsLinked: '' }));
       await loadRecords(selectedSuId);
     } catch (err) {
@@ -104,13 +107,22 @@ export function OneToOnePage() {
         title="One-to-One Support"
         description="Dedicated 1:1 support sessions, duration tracking, goals, and progress notes."
         badge={<Badge variant="teal">Support Module</Badge>}
-        actions={<Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button>}
+        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Session"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
 
-      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} />
+      <CareServiceUserBar serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} />
 
+
+      <Card>
+        <CardHeader><CardTitle>One-to-One Session History</CardTitle></CardHeader>
+        <CardContent>
+          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No 1:1 sessions recorded." />}
+        </CardContent>
+      </Card>
+
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New One-to-One Session">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-4 w-4 text-lime-600" /><span>Record One-to-One Session</span></CardTitle></CardHeader>
         <CardContent>
@@ -144,13 +156,8 @@ export function OneToOnePage() {
           </form>
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader><CardTitle>One-to-One Session History</CardTitle></CardHeader>
-        <CardContent>
-          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No 1:1 sessions recorded." />}
-        </CardContent>
-      </Card>
+      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext}  hideSelector />
+      </CareEntrySheet>
     </div>
   );
 }

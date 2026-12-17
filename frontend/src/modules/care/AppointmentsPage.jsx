@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function AppointmentsPage() {
@@ -32,6 +33,7 @@ export function AppointmentsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
   const [form, setForm] = useState({
     title: '',
@@ -93,6 +95,7 @@ export function AppointmentsPage() {
         internalNote: form.internalNote || null,
       });
       setSuccess('Appointment scheduled.');
+      setFormOpen(false);
       setForm((p) => ({ ...p, title: '', clinicianOrOrg: '', location: '', familyVisibleNote: '', internalNote: '' }));
       await loadRecords(selectedSuId);
     } catch (err) {
@@ -136,13 +139,22 @@ export function AppointmentsPage() {
         title="Health Visits & Appointments"
         description="Manage health visits, clinical appointments, outcomes, and authorised Family Portal visibility."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button>}
+        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Appointment"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
 
-      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} />
+      <CareServiceUserBar serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} />
 
+
+      <Card>
+        <CardHeader><CardTitle>Scheduled Visits & Appointments</CardTitle></CardHeader>
+        <CardContent>
+          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No appointments scheduled." />}
+        </CardContent>
+      </Card>
+
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Appointment">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-indigo-600" /><span>Schedule Appointment / Health Visit</span></CardTitle></CardHeader>
         <CardContent>
@@ -185,13 +197,8 @@ export function AppointmentsPage() {
           </form>
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader><CardTitle>Scheduled Visits & Appointments</CardTitle></CardHeader>
-        <CardContent>
-          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No appointments scheduled." />}
-        </CardContent>
-      </Card>
+      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext}  hideSelector />
+      </CareEntrySheet>
     </div>
   );
 }

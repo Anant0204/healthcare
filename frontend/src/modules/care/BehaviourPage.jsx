@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
+import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function BehaviourPage() {
@@ -32,6 +33,7 @@ export function BehaviourPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
 
   const [form, setForm] = useState({
     occurredAt: toLocalDateTimeInput(),
@@ -81,6 +83,7 @@ export function BehaviourPage() {
         followUpNotes: form.followUpNotes || null,
       });
       setSuccess('ABC behaviour record saved.');
+      setFormOpen(false);
       setForm((p) => ({ ...p, antecedent: '', behaviour: '', consequence: '', deEscalationUsed: '', followUpNotes: '' }));
       await loadRecords(selectedSuId);
     } catch (err) {
@@ -104,13 +107,22 @@ export function BehaviourPage() {
         title="Behaviour Monitoring"
         description="Structured ABC charts (Antecedent, Behaviour, Consequence) and de-escalation tracking."
         badge={<Badge variant="teal">ABC Charts</Badge>}
-        actions={<Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button>}
+        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add ABC Record"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
 
-      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext} />
+      <CareServiceUserBar serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} />
 
+
+      <Card>
+        <CardHeader><CardTitle>Behaviour & ABC History</CardTitle></CardHeader>
+        <CardContent>
+          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No behaviour records yet." />}
+        </CardContent>
+      </Card>
+
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New ABC Behaviour Record">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><LineChart className="h-4 w-4 text-fuchsia-600" /><span>Record ABC Behaviour Entry</span></CardTitle></CardHeader>
         <CardContent>
@@ -154,13 +166,8 @@ export function BehaviourPage() {
           </form>
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader><CardTitle>Behaviour & ABC History</CardTitle></CardHeader>
-        <CardContent>
-          {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No behaviour records yet." />}
-        </CardContent>
-      </Card>
+      <ServiceUserContextPanel serviceUsers={serviceUsers} selectedId={selectedSuId} onSelect={setSelectedSuId} context={context} loadingContext={loadingContext}  hideSelector />
+      </CareEntrySheet>
     </div>
   );
 }
