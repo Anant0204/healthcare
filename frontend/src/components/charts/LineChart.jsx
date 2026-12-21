@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 const SHORT_DATE_FMT = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -20,9 +20,21 @@ function computeNiceMax(maxValue) {
 
 export function LineChart({ data = [], height = 240, unit = 'ml', ariaLabel = 'Fluid intake chart' }) {
   const [activeIndex, setActiveIndex] = useState(null);
+  const wrapRef = useRef(null);
+  const [measuredWidth, setMeasuredWidth] = useState(0);
 
-  const width = 640;
-  const pad = { top: 20, right: 20, bottom: 38, left: 54 };
+  // Draw at the real container width so text stays readable on phones
+  // (scaling a fixed 640px drawing down to 340px shrank labels to ~6px).
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(([entry]) => setMeasuredWidth(Math.round(entry.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const width = measuredWidth > 0 ? Math.max(280, measuredWidth) : 640;
+  const pad = { top: 32, right: 20, bottom: 38, left: 54 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
@@ -52,7 +64,9 @@ export function LineChart({ data = [], height = 240, unit = 'ml', ariaLabel = 'F
         ? `${pts[0].x.toFixed(1)},${(pad.top + plotH).toFixed(1)} ${line} ${pts[pts.length - 1].x.toFixed(1)},${(pad.top + plotH).toFixed(1)}`
         : '';
 
-    const step = data.length <= 8 ? 1 : data.length <= 16 ? 2 : Math.ceil(data.length / 7);
+    // About one date label per 64px so labels never collide.
+    const maxLabels = Math.max(2, Math.floor(plotW / 64));
+    const step = Math.max(1, Math.ceil(data.length / maxLabels));
 
     return {
       maxY: niceMax,
@@ -72,7 +86,7 @@ export function LineChart({ data = [], height = 240, unit = 'ml', ariaLabel = 'F
   }, [points, ariaLabel, unit]);
 
   return (
-    <div className="relative w-full">
+    <div ref={wrapRef} className="relative w-full">
       <p className="sr-only">{summaryText}</p>
 
       {activePoint && (
@@ -120,7 +134,8 @@ export function LineChart({ data = [], height = 240, unit = 'ml', ariaLabel = 'F
         })}
 
         {/* Y-axis unit */}
-        <text x={12} y={pad.top + 4} className="fill-slate-500 text-[11px] font-medium">
+        {/* Sits above the top gridline so it never overlaps the highest value */}
+        <text x={pad.left - 8} y={12} textAnchor="end" className="fill-slate-500 text-[11px] font-medium">
           {unit}
         </text>
 
@@ -139,7 +154,10 @@ export function LineChart({ data = [], height = 240, unit = 'ml', ariaLabel = 'F
 
         {/* X-axis labels */}
         {points.map((pt, idx) => {
-          const showLabel = idx === 0 || idx === points.length - 1 || idx % xLabelStep === 0;
+          const isLast = idx === points.length - 1;
+          // The last date is shown only if it is not squeezed against the previous label.
+          const showLabel =
+            idx % xLabelStep === 0 || (isLast && (xLabelStep === 1 || idx % xLabelStep >= xLabelStep / 2));
           if (!showLabel) return null;
           return (
             <text
