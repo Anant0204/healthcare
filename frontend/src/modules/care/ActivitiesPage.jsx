@@ -19,7 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function ActivitiesPage() {
@@ -35,6 +35,7 @@ export function ActivitiesPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     title: '',
@@ -126,6 +127,7 @@ export function ActivitiesPage() {
         </Button>
       ),
     },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -148,6 +150,21 @@ export function ActivitiesPage() {
           {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No activities recorded yet." />}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Activity Record"
+        fields={(r) => [
+          { label: 'Date / Time', value: viewFmt.dateTime(r.occurredAt) },
+          { label: 'Activity', value: r.title },
+          { label: 'Category', value: viewFmt.label(r.category) },
+          { label: 'Description', value: r.description },
+          { label: 'Engagement', value: viewFmt.label(r.engagementLevel) },
+          { label: 'Family Sharing', value: viewFmt.label(r.visibility) },
+          { label: 'Recorded By', value: viewFmt.person(r.createdBy || r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Activity">
       <Card>

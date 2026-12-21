@@ -1,6 +1,28 @@
 const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || '/api';
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 
+function fieldLabelFromPath(path) {
+  const last = String(Array.isArray(path) ? path[path.length - 1] ?? '' : path ?? '')
+    .split('.')
+    .pop();
+  if (!last || /^\d+$/.test(last)) return '';
+  const words = last.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Turns Zod's default wording (no field name) into a message that names the field. */
+function humanizeValidationMessage(message, path) {
+  const label = fieldLabelFromPath(path);
+  if (!label) return message;
+  let m = message.match(/^String must contain at most (\d+) character\(s\)$/);
+  if (m) return `${label} must be ${m[1]} characters or less.`;
+  m = message.match(/^String must contain at least (\d+) character\(s\)$/);
+  if (m) return `${label} must be at least ${m[1]} characters.`;
+  if (message === 'Required') return `${label} is required.`;
+  if (/^(Expected |Invalid |Number must be )/.test(message)) return `${label}: ${message}`;
+  return message;
+}
+
 export function formatApiErrorMessage(data, status) {
   if (
     data?.error?.code === 'VALIDATION_ERROR' &&
@@ -9,7 +31,8 @@ export function formatApiErrorMessage(data, status) {
   ) {
     const messages = [];
     for (const item of data.error.details) {
-      const msg = typeof item?.message === 'string' ? item.message.trim() : '';
+      const raw = typeof item?.message === 'string' ? item.message.trim() : '';
+      const msg = raw ? humanizeValidationMessage(raw, item?.path) : '';
       if (msg && !messages.includes(msg)) {
         messages.push(msg);
         if (messages.length === 3) break;

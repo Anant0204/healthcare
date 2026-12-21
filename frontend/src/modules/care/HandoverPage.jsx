@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 
 export function HandoverPage() {
   const { isDemoMode } = useAuth();
@@ -34,6 +34,7 @@ export function HandoverPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     direction: 'OUTGOING',
@@ -104,6 +105,7 @@ export function HandoverPage() {
     { key: 'serviceUser', header: 'Service User', render: (r) => (r.serviceUser ? `${r.serviceUser.firstName} ${r.serviceUser.lastName}` : 'Shift-Wide') },
     { key: 'summary', header: 'Summary' },
     { key: 'recordedBy', header: 'Staff', render: (r) => `${r.recordedBy?.firstName || ''} ${r.recordedBy?.lastName || ''}` },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -177,6 +179,23 @@ export function HandoverPage() {
           {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No handovers recorded." />}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Shift Handover"
+        fields={(r) => [
+          { label: 'Date', value: viewFmt.date(r.shiftDate) },
+          { label: 'Direction', value: viewFmt.label(r.direction) },
+          { label: 'Shift', value: viewFmt.label(r.shiftType) },
+          { label: 'Service User', value: r.serviceUser ? `${r.serviceUser.firstName} ${r.serviceUser.lastName}` : 'General (all)' },
+          { label: 'Summary', value: r.summary },
+          { label: 'Important Updates', value: r.importantUpdates },
+          { label: 'Outstanding Tasks', value: r.outstandingTasks },
+          { label: 'Risks & Concerns', value: r.risksAndConcerns },
+          { label: 'Recorded By', value: viewFmt.person(r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Shift Handover">
       <Card>

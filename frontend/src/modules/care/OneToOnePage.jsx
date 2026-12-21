@@ -17,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function OneToOnePage() {
@@ -33,6 +33,7 @@ export function OneToOnePage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     sessionDate: toLocalDateTimeInput(),
@@ -99,6 +100,7 @@ export function OneToOnePage() {
     { key: 'supportFocus', header: 'Focus' },
     { key: 'sessionSummary', header: 'Summary' },
     { key: 'recordedBy', header: 'Staff', render: (r) => `${r.recordedBy?.firstName || ''} ${r.recordedBy?.lastName || ''}` },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -121,6 +123,21 @@ export function OneToOnePage() {
           {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No 1:1 sessions recorded." />}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="One-to-One Session"
+        fields={(r) => [
+          { label: 'Session', value: viewFmt.dateTime(r.sessionDate) },
+          { label: 'Duration', value: r.durationMinutes != null ? `${r.durationMinutes} min` : null },
+          { label: 'Focus', value: r.supportFocus },
+          { label: 'Summary', value: r.sessionSummary },
+          { label: 'Progress Notes', value: r.progressNotes },
+          { label: 'Goals Linked', value: r.goalsLinked },
+          { label: 'Recorded By', value: viewFmt.person(r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New One-to-One Session">
       <Card>

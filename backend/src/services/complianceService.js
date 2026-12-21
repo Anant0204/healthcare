@@ -255,10 +255,17 @@ export async function deleteComplianceRecord(id, prisma) {
 
   const existing = await prisma.complianceRecord.findUnique({
     where: { id },
-    select: { id: true, _count: { select: { actionPlans: true } } },
+    select: { id: true, category: true, _count: { select: { actionPlans: true } } },
   });
   if (!existing) {
     throw new AppError('Compliance record not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing.category === 'Complaints') {
+    throw new AppError(
+      'Complaints are kept as a permanent record and cannot be deleted. Archive the complaint instead.',
+      409,
+      'COMPLAINT_DELETE_NOT_ALLOWED'
+    );
   }
   if (existing._count.actionPlans > 0) {
     throw new AppError(

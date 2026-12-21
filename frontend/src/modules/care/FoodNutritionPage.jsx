@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 const RECORD_TYPES = [
@@ -43,6 +43,7 @@ export function FoodNutritionPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     recordType: 'FOOD_FLUID_CHART',
@@ -155,6 +156,7 @@ export function FoodNutritionPage() {
       render: (r) => (r.concernFlag ? <Badge variant="danger">Concern</Badge> : <Badge variant="neutral">Normal</Badge>),
     },
     { key: 'recordedBy', header: 'Recorded By', render: (r) => `${r.recordedBy?.firstName || ''} ${r.recordedBy?.lastName || ''}` },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -250,6 +252,26 @@ export function FoodNutritionPage() {
           )}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Food & Nutrition Record"
+        fields={(r) => [
+          { label: 'Date / Time', value: viewFmt.dateTime(r.recordedAt) },
+          { label: 'Record Type', value: viewFmt.label(r.recordType) },
+          { label: 'Meal', value: r.mealType },
+          { label: 'Food Items', value: r.foodItems },
+          { label: 'Amount Eaten', value: r.intakeAmount },
+          { label: 'Fluid (ml)', value: r.fluidMl },
+          { label: 'Weight (kg)', value: r.weightKg },
+          { label: 'BMI', value: r.bmi },
+          { label: 'Dietary Notes', value: r.dietaryNotes },
+          { label: 'Notes', value: r.notes },
+          { label: 'Concern', value: viewFmt.yesNo(r.concernFlag) },
+          { label: 'Recorded By', value: viewFmt.person(r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Food, Fluid or Weight Entry">
       <Card>

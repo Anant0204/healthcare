@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function AppointmentsPage() {
@@ -34,6 +34,7 @@ export function AppointmentsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     title: '',
@@ -131,6 +132,7 @@ export function AppointmentsPage() {
           <span>{r.shareWithFamily ? 'Family Visible' : 'Staff Only'}</span>
         ),
     },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -153,6 +155,27 @@ export function AppointmentsPage() {
           {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No appointments scheduled." />}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Appointment"
+        fields={(r) => [
+          { label: 'Starts', value: viewFmt.dateTime(r.startsAt) },
+          { label: 'Ends', value: viewFmt.dateTime(r.endsAt) },
+          { label: 'Appointment', value: r.title },
+          { label: 'Type', value: viewFmt.label(r.appointmentType) },
+          { label: 'Clinician / Organisation', value: r.clinicianOrOrg },
+          { label: 'Location', value: r.location },
+          { label: 'Status', value: viewFmt.label(r.status) },
+          { label: 'Outcome Notes', value: r.outcomeNotes },
+          { label: 'Cancellation Reason', value: r.cancellationReason },
+          { label: 'Shared With Family', value: viewFmt.yesNo(r.shareWithFamily) },
+          { label: 'Family Note', value: r.familyVisibleNote },
+          { label: 'Internal Note', value: r.internalNote },
+          { label: 'Recorded By', value: viewFmt.person(r.createdBy || r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Appointment">
       <Card>

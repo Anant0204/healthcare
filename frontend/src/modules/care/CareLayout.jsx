@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { AlertCircle, Plus, X } from 'lucide-react';
+import { AlertCircle, Eye, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
@@ -88,5 +88,52 @@ export function CareEntrySheet({ open, onClose, title = 'New Entry', error = '',
         </div>
       </div>
     </div>
+  );
+}
+
+/* ---------- Read-only record view (all saved fields) ---------- */
+
+export const viewFmt = {
+  dateTime: (v) => (v ? new Date(v).toLocaleString() : null),
+  date: (v) => (v ? new Date(v).toLocaleDateString() : null),
+  person: (u) => (u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() || null : null),
+  yesNo: (v) => (v === true ? 'Yes' : v === false ? 'No' : null),
+  label: (v) => (v ? String(v).replace(/_/g, ' ') : null),
+  list: (v) => (Array.isArray(v) && v.length ? v.map((x) => String(x).replace(/_/g, ' ')).join(', ') : null),
+};
+
+/** Adds a "View" button column to a care records table. */
+export function careViewColumn(onView) {
+  return {
+    key: '_view',
+    header: 'View',
+    render: (row) => (
+      <Button type="button" size="sm" variant="outline" onClick={() => onView(row)} aria-label="View full record">
+        <Eye className="h-4 w-4" aria-hidden="true" />
+        <span>View</span>
+      </Button>
+    ),
+  };
+}
+
+/**
+ * Read-only panel showing every saved field of a care record.
+ * `fields(record)` returns [{ label, value }]; empty values are skipped.
+ */
+export function CareRecordView({ record, onClose, title = 'Record Details', fields }) {
+  const rows = record
+    ? fields(record).filter((f) => f.value !== null && f.value !== undefined && f.value !== '')
+    : [];
+  return (
+    <CareEntrySheet open={Boolean(record)} onClose={onClose} title={title}>
+      <dl className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+        {rows.map((f) => (
+          <div key={f.label} className="grid gap-1 px-4 py-3 sm:grid-cols-3 sm:gap-4">
+            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{f.label}</dt>
+            <dd className="whitespace-pre-line break-words text-sm text-navy-900 sm:col-span-2">{f.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </CareEntrySheet>
   );
 }

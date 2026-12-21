@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function BehaviourPage() {
@@ -34,6 +34,7 @@ export function BehaviourPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     occurredAt: toLocalDateTimeInput(),
@@ -99,6 +100,7 @@ export function BehaviourPage() {
     { key: 'antecedent', header: 'Antecedent (A)' },
     { key: 'behaviour', header: 'Behaviour (B)' },
     { key: 'consequence', header: 'Consequence (C)' },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -121,6 +123,22 @@ export function BehaviourPage() {
           {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No behaviour records yet." />}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="ABC Behaviour Record"
+        fields={(r) => [
+          { label: 'Date / Time', value: viewFmt.dateTime(r.occurredAt) },
+          { label: 'Severity', value: viewFmt.label(r.severity) },
+          { label: 'Antecedent (A)', value: r.antecedent },
+          { label: 'Behaviour (B)', value: r.behaviour },
+          { label: 'Consequence (C)', value: r.consequence },
+          { label: 'De-escalation Used', value: r.deEscalationUsed },
+          { label: 'Follow-up Notes', value: r.followUpNotes },
+          { label: 'Recorded By', value: viewFmt.person(r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New ABC Behaviour Record">
       <Card>

@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 const MODE_CONFIG = {
@@ -67,6 +67,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     category: cfg.categories[0].value,
@@ -192,6 +193,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
       render: (r) => (r.followUpRequired ? <Badge variant="warning">Required</Badge> : <Badge variant="neutral">None</Badge>),
     },
     { key: 'recordedBy', header: 'Recorded By', render: (r) => `${r.recordedBy?.firstName || ''} ${r.recordedBy?.lastName || ''}` },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -290,6 +292,28 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
           )}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Observation Record"
+        fields={(r) => [
+          { label: 'Date / Time', value: viewFmt.dateTime(r.recordedAt) },
+          { label: 'Category', value: viewFmt.label(r.category) },
+          { label: 'Title', value: r.title },
+          { label: 'Temperature (°C)', value: r.temperatureC },
+          { label: 'Pulse (bpm)', value: r.pulseBpm },
+          { label: 'Blood Pressure', value: r.bloodPressure },
+          { label: 'Respiratory Rate', value: r.respiratoryRate },
+          { label: 'Oxygen Saturation (%)', value: r.oxygenSatPct },
+          { label: 'Blood Glucose', value: r.bloodGlucose },
+          { label: 'Mood Score (1-10)', value: r.moodScore },
+          { label: 'Observation Notes', value: r.observationNotes },
+          { label: 'Follow-up Required', value: viewFmt.yesNo(r.followUpRequired) },
+          { label: 'Follow-up Notes', value: r.followUpNotes },
+          { label: 'Recorded By', value: viewFmt.person(r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Observation">
       <Card>

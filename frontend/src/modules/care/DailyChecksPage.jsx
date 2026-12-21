@@ -18,7 +18,7 @@ import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 
 export function DailyChecksPage() {
   const { isDemoMode } = useAuth();
@@ -33,6 +33,7 @@ export function DailyChecksPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     taskDate: new Date().toISOString().slice(0, 10),
@@ -117,6 +118,7 @@ export function DailyChecksPage() {
           <span>{r.completedBy ? `${r.completedBy.firstName} ${r.completedBy.lastName}` : '--'}</span>
         ),
     },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -139,6 +141,23 @@ export function DailyChecksPage() {
           {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No daily checks recorded." />}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Daily Check"
+        fields={(r) => [
+          { label: 'Date', value: viewFmt.date(r.taskDate) },
+          { label: 'Shift', value: viewFmt.label(r.shiftType) },
+          { label: 'Category', value: viewFmt.label(r.category) },
+          { label: 'Task / Check', value: r.title },
+          { label: 'Status', value: viewFmt.label(r.status) },
+          { label: 'Notes', value: r.notes },
+          { label: 'Completed At', value: viewFmt.dateTime(r.completedAt) },
+          { label: 'Completed By', value: viewFmt.person(r.completedBy) },
+          { label: 'Created By', value: viewFmt.person(r.createdBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Daily Check Task">
       <Card>

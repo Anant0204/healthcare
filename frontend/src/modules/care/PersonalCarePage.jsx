@@ -18,7 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 const SUPPORT_TYPES = [
@@ -42,6 +42,7 @@ export function PersonalCarePage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
     supportType: 'PERSONAL_CARE',
@@ -114,6 +115,7 @@ export function PersonalCarePage() {
     { key: 'assistanceLevel', header: 'Assistance', render: (r) => r.assistanceLevel.replace(/_/g, ' ') },
     { key: 'notes', header: 'Notes' },
     { key: 'recordedBy', header: 'Staff', render: (r) => `${r.recordedBy?.firstName || ''} ${r.recordedBy?.lastName || ''}` },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -180,6 +182,21 @@ export function PersonalCarePage() {
           {loading ? <p className="text-sm text-slate-500">Loading...</p> : <ResponsiveTable columns={columns} data={records} emptyMessage="No personal care records yet." />}
         </CardContent>
       </Card>
+
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Personal Care Record"
+        fields={(r) => [
+          { label: 'Date / Time', value: viewFmt.dateTime(r.recordedAt) },
+          { label: 'Support Type', value: viewFmt.label(r.supportType) },
+          { label: 'Assistance Level', value: viewFmt.label(r.assistanceLevel) },
+          { label: 'Dignity Checked', value: viewFmt.yesNo(r.dignityChecked) },
+          { label: 'Independence Notes', value: r.independenceNotes },
+          { label: 'Notes', value: r.notes },
+          { label: 'Recorded By', value: viewFmt.person(r.recordedBy) },
+        ]}
+      />
 
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Personal Care Record">
       <Card>

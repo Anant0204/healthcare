@@ -70,5 +70,25 @@ describe('formatApiErrorMessage', () => {
   it('falls back to status message when body is null', () => {
     assert.equal(formatApiErrorMessage(null, 502), 'Request failed with status 502');
   });
+  it('names the field for default length messages (e.g. long location)', () => {
+    const data = {
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Request validation failed.',
+        details: [{ path: 'location', message: 'String must contain at most 150 character(s)' }],
+      },
+    };
+    assert.equal(formatApiErrorMessage(data, 400), 'Location must be 150 characters or less.');
+  });
+
+  it('keeps custom messages unchanged', () => {
+    const data = {
+      error: {
+        code: 'VALIDATION_ERROR',
+        details: [{ path: 'title', message: 'Title must be at least 3 characters.' }],
+      },
+    };
+    assert.equal(formatApiErrorMessage(data, 400), 'Title must be at least 3 characters.');
+  });
 });
 

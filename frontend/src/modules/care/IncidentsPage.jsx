@@ -21,7 +21,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
-import { CareEntrySheet, CareHeaderActions, CareServiceUserBar } from './CareLayout';
+import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 const MODE_CONFIG = {
@@ -78,6 +78,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [viewRecord, setViewRecord] = useState(null);
   const [pendingDebriefIncident, setPendingDebriefIncident] = useState(null);
   const [debriefTarget, setDebriefTarget] = useState(null);
   const [debriefForm, setDebriefForm] = useState({ debriefNotes: '', debriefLearning: '' });
@@ -331,6 +332,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
         );
       },
     },
+    careViewColumn(setViewRecord),
   ];
 
   return (
@@ -454,6 +456,31 @@ export function IncidentsPage({ mode = 'incidents' }) {
         </CardContent>
       </Card>
 
+      <CareRecordView
+        record={viewRecord}
+        onClose={() => setViewRecord(null)}
+        title="Report Details"
+        fields={(r) => [
+          { label: 'Occurred', value: viewFmt.dateTime(r.occurredAt) },
+          { label: 'Category', value: viewFmt.label(r.category) },
+          { label: 'Types', value: viewFmt.list(r.incidentTypes) },
+          { label: 'Severity', value: viewFmt.label(r.severity) },
+          { label: 'Location', value: r.location },
+          { label: 'Title', value: r.title },
+          { label: 'Description', value: r.description },
+          { label: 'Immediate Action', value: r.immediateAction },
+          { label: 'Follow-up Actions', value: r.followUpActions },
+          { label: 'Referral Ref', value: r.safeguardingReferralRef },
+          { label: 'Status', value: viewFmt.label(r.status) },
+          { label: 'Recorded By', value: viewFmt.person(r.recordedBy) },
+          { label: 'Debrief Notes', value: r.debriefNotes },
+          { label: 'Debrief Learning', value: r.debriefLearning },
+          { label: 'Debrief By', value: [viewFmt.person(r.debriefBy), viewFmt.dateTime(r.debriefAt)].filter(Boolean).join(' · ') },
+          { label: 'Management Feedback', value: r.managementFeedback },
+          { label: 'Signed Off By', value: [viewFmt.person(r.signedOffBy), viewFmt.dateTime(r.signedOffAt)].filter(Boolean).join(' · ') },
+        ]}
+      />
+
       <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Report">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-600" /><span>Submit {cfg.title}</span></CardTitle></CardHeader>
@@ -477,7 +504,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
                 <Input id="inc-time" type="datetime-local" value={form.occurredAt} onChange={(e) => setForm({ ...form, occurredAt: e.target.value })} required />
               </FormField>
               <FormField id="inc-loc" label="Location">
-                <Input id="inc-loc" value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
+                <Input id="inc-loc" maxLength={150} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
               </FormField>
             </div>
             <fieldset className="space-y-2">
@@ -509,7 +536,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
                 <Input id="inc-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} minLength={3} maxLength={150} required />
               </FormField>
               <FormField id="inc-ref" label="Safeguarding / External Referral Ref">
-                <Input id="inc-ref" value={form.safeguardingReferralRef} onChange={(e) => setForm({ ...form, safeguardingReferralRef: e.target.value })} />
+                <Input id="inc-ref" maxLength={100} value={form.safeguardingReferralRef} onChange={(e) => setForm({ ...form, safeguardingReferralRef: e.target.value })} />
               </FormField>
             </div>
             <FormField id="inc-desc" label="Detailed Description" hint="At least 5 characters" required>
