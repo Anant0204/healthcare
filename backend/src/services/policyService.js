@@ -61,7 +61,7 @@ export async function listPolicies(query, actor, prisma) {
             id: true,
             versionNumber: true,
             acknowledgements: {
-              where: { isSuperseded: false },
+              where: { supersededAt: null },
               select: { staffId: true, userId: true },
             },
           },
@@ -151,7 +151,24 @@ export async function getPolicyById(id, actor, prisma) {
     throw new AppError('You do not have permission to view non-active policies.', 403, 'FORBIDDEN');
   }
 
-  return policy;
+  // Whether the signed-in user has acknowledged the current version (self or admin-recorded).
+  let acknowledgedByMe = false;
+  const currentVersion = policy.versions.find((v) => v.versionNumber === policy.currentVersion);
+  if (actor?.id && currentVersion) {
+    const actorStaff = await prisma.staffProfile.findUnique({
+      where: { userId: actor.id },
+      select: { id: true },
+    });
+    const count = await prisma.policyAcknowledgement.count({
+      where: {
+        policyVersionId: currentVersion.id,
+        OR: [{ userId: actor.id }, ...(actorStaff ? [{ staffId: actorStaff.id }] : [])],
+      },
+    });
+    acknowledgedByMe = count > 0;
+  }
+
+  return { ...policy, acknowledgedByMe };
 }
 
 export async function getPolicyReadStatus(id, prisma) {
@@ -168,7 +185,7 @@ export async function getPolicyReadStatus(id, prisma) {
           id: true,
           versionNumber: true,
           acknowledgements: {
-            where: { isSuperseded: false },
+            where: { supersededAt: null },
             include: {
               staff: {
                 select: {

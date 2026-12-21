@@ -11,6 +11,8 @@ describe('Group 2 Part A (Staff Health, Vacancy Pay, Forum Dept, Policy Read-By)
   let adminToken;
   let adminUserId;
   let nurseToken;
+  let viewerToken;
+  let viewerRoleId;
   let nurseUserId;
   let workerToken;
   let workerUserId;
@@ -80,7 +82,30 @@ describe('Group 2 Part A (Staff Health, Vacancy Pay, Forum Dept, Policy Read-By)
         ).json()
       ).data.accessToken;
 
+    // No seeded role can view staff without also managing them, so make a
+    // view-only role to prove the health fields are redacted for it.
+    const viewPerm = await prisma.permission.findUnique({ where: { key: 'staff_records:view' } });
+    const viewerRole = await prisma.role.create({
+      data: {
+        name: `G2A_STAFF_VIEWER_${suffix}`,
+        description: 'Test role: staff_records:view only',
+        permissions: { create: [{ permissionId: viewPerm.id }] },
+      },
+    });
+    viewerRoleId = viewerRole.id;
+    const viewerUser = await prisma.user.create({
+      data: {
+        email: `g2a-viewer-${suffix}@beaumontridge.local`,
+        passwordHash,
+        firstName: 'G2A',
+        lastName: 'Viewer',
+        roleId: viewerRole.id,
+      },
+    });
+    createdUserIds.push(viewerUser.id);
+
     adminToken = await login(adminUser.email);
+    viewerToken = await login(viewerUser.email);
     nurseToken = await login(nurseUser.email);
     workerToken = await login(workerUser.email);
   });
@@ -106,6 +131,10 @@ describe('Group 2 Part A (Staff Health, Vacancy Pay, Forum Dept, Policy Read-By)
     if (createdUserIds.length) {
       await prisma.refreshToken.deleteMany({ where: { userId: { in: createdUserIds } } });
       await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+    }
+    if (viewerRoleId) {
+      await prisma.rolePermission.deleteMany({ where: { roleId: viewerRoleId } });
+      await prisma.role.delete({ where: { id: viewerRoleId } });
     }
     await new Promise((resolve) => server.close(resolve));
     await disconnectPrisma();
@@ -147,7 +176,7 @@ describe('Group 2 Part A (Staff Health, Vacancy Pay, Forum Dept, Policy Read-By)
     assert.equal(adminStaff.nextOfKinName, 'Jane Doe');
 
     const nurseGet = await fetch(`${baseUrl}/api/staff/${staff.id}`, {
-      headers: { Authorization: `Bearer ${nurseToken}` },
+      headers: { Authorization: `Bearer ${viewerToken}` },
     });
     assert.equal(nurseGet.status, 200);
     const nurseStaff = (await nurseGet.json()).data.staff;

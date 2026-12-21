@@ -222,8 +222,8 @@ export function MedicationsListPage() {
         if (!due) return '--';
         return (
           <div className="flex flex-wrap gap-1">
-            {due.stockCountStatus === 'OVERDUE' && <Badge variant="danger">Overdue</Badge>}
-            {due.stockCountDue && <Badge variant="warning">Stock count due</Badge>}
+            {due.stockCountStatus === 'OVERDUE' && <Badge variant="danger">Stock count overdue</Badge>}
+            {due.stockCountStatus === 'DUE' && <Badge variant="warning">Stock count due</Badge>}
             {due.reviewDue && <Badge variant="warning">Review due</Badge>}
             {!due.stockCountDue && !due.reviewDue && <span className="text-xs text-slate-400">Up to date</span>}
           </div>

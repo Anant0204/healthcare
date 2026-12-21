@@ -421,7 +421,7 @@ export function PolicyDetailPage() {
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    {latestAcks.some((a) => !a.isSuperseded) ? (
+                    {policy.acknowledgedByMe ? (
                       <Badge variant="teal">You have read this version</Badge>
                     ) : confirmSelfAck ? (
                       <div className="space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900">
