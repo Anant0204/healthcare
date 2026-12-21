@@ -116,6 +116,11 @@ model User {
   createdAudits        AuditRecord[]  @relation("AuditCreatedBy")
   updatedAudits        AuditRecord[]  @relation("AuditUpdatedBy")
   createdAuditFindings AuditFinding[] @relation("AuditFindingCreatedBy")
+  // Group 3B — Audit Builder
+  createdAuditTemplates AuditTemplate[] @relation("AuditTemplateCreatedBy")
+  updatedAuditTemplates AuditTemplate[] @relation("AuditTemplateUpdatedBy")
+  answeredAuditItems    AuditAnswer[]   @relation("AuditAnswerBy")
+  signedOffAudits       AuditRecord[]   @relation("AuditSignedOffBy")
   ownedActionPlans     ActionPlan[]   @relation("ActionPlanOwner")
   createdActionPlans   ActionPlan[]   @relation("ActionPlanCreatedBy")
   updatedActionPlans   ActionPlan[]   @relation("ActionPlanUpdatedBy")
@@ -1085,30 +1090,123 @@ enum ActionPlanStatus {
   CANCELLED
 }
 
-model AuditRecord {
-  id            String       @id @default(uuid())
-  auditRef      String       @unique
-  title         String
-  auditType     String
-  scopeSummary  String?
-  auditDate     DateTime     @db.Date
-  status        AuditStatus  @default(PLANNED)
-  auditorId     String
-  auditor       User         @relation("AuditAuditor", fields: [auditorId], references: [id], onDelete: Restrict)
-  serviceUserId String?
-  serviceUser   ServiceUser? @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
-  completedAt   DateTime?
-  createdById   String
-  createdBy     User         @relation("AuditCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedById   String?
-  updatedBy     User?        @relation("AuditUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+enum AuditFrequency {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  SIX_MONTHLY
+  YEARLY
+}
+
+enum AuditAnswerResult {
+  COMPLIANT
+  NON_COMPLIANT
+  NOT_APPLICABLE
+}
+
+model AuditTemplate {
+  id          String                 @id @default(uuid())
+  title       String
+  description String?
+  auditType   String
+  frequency   AuditFrequency         @default(MONTHLY)
+  isActive    Boolean                @default(true)
+  createdById String
+  createdBy   User                   @relation("AuditTemplateCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById String?
+  updatedBy   User?                  @relation("AuditTemplateUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  sections AuditTemplateSection[]
+  audits   AuditRecord[]
+
+  @@index([isActive, frequency])
+  @@map("audit_templates")
+}
+
+model AuditTemplateSection {
+  id         String                  @id @default(uuid())
+  templateId String
+  template   AuditTemplate           @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  title      String
+  sortOrder  Int                     @default(0)
+  questions  AuditTemplateQuestion[]
+
+  @@index([templateId, sortOrder])
+  @@map("audit_template_sections")
+}
+
+model AuditTemplateQuestion {
+  id        String               @id @default(uuid())
+  sectionId String
+  section   AuditTemplateSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  text      String
+  guidance  String?
+  sortOrder Int                  @default(0)
+  answers   AuditAnswer[]
+
+  @@index([sectionId, sortOrder])
+  @@map("audit_template_questions")
+}
+
+model AuditAnswer {
+  id                 String                 @id @default(uuid())
+  auditId            String
+  audit              AuditRecord            @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  templateQuestionId String?
+  templateQuestion   AuditTemplateQuestion? @relation(fields: [templateQuestionId], references: [id], onDelete: SetNull)
+  sectionTitle       String
+  questionText       String
+  sectionOrder       Int                    @default(0)
+  questionOrder      Int                    @default(0)
+  result             AuditAnswerResult?
+  evidence           String?
+  answeredById       String?
+  answeredBy         User?                  @relation("AuditAnswerBy", fields: [answeredById], references: [id], onDelete: SetNull)
+  answeredAt         DateTime?
 
   findings AuditFinding[]
 
+  @@index([auditId, sectionOrder, questionOrder])
+  @@map("audit_answers")
+}
+
+model AuditRecord {
+  id                 String          @id @default(uuid())
+  auditRef           String          @unique
+  title              String
+  auditType          String
+  scopeSummary       String?
+  auditDate          DateTime        @db.Date
+  status             AuditStatus     @default(PLANNED)
+  auditorId          String
+  auditor            User            @relation("AuditAuditor", fields: [auditorId], references: [id], onDelete: Restrict)
+  serviceUserId      String?
+  serviceUser        ServiceUser?    @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  templateId         String?
+  template           AuditTemplate?  @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  frequency          AuditFrequency?
+  nextDueDate        DateTime?       @db.Date
+  scorePercent       Decimal?        @db.Decimal(5, 2)
+  managerReviewNotes String?
+  signedOffById      String?
+  signedOffBy        User?           @relation("AuditSignedOffBy", fields: [signedOffById], references: [id], onDelete: SetNull)
+  signedOffAt        DateTime?
+  completedAt        DateTime?
+  createdById        String
+  createdBy          User            @relation("AuditCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById        String?
+  updatedBy          User?           @relation("AuditUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  findings AuditFinding[]
+  answers  AuditAnswer[]
+
   @@index([status, auditDate])
   @@index([auditorId])
+  @@index([templateId])
   @@map("audit_records")
 }
 
@@ -1117,6 +1215,8 @@ model AuditFinding {
   auditId        String
   audit          AuditRecord     @relation(fields: [auditId], references: [id], onDelete: Restrict)
   findingNumber  Int
+  answerId       String?
+  answer         AuditAnswer?    @relation(fields: [answerId], references: [id], onDelete: SetNull)
   severity       FindingSeverity @default(MEDIUM)
   description    String
   recommendation String?

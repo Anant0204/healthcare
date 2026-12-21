@@ -45,3 +45,53 @@ export async function updateAuditFinding(auditId, findingId, payload) {
   return res.data.finding;
 }
 
+export async function fetchAuditTemplates() {
+  const res = await apiGet('/audits/templates');
+  return res.data.items;
+}
+
+export async function fetchAuditTemplateById(templateId) {
+  const res = await apiGet(`/audits/templates/${templateId}`);
+  return res.data.template;
+}
+
+export async function createAuditTemplate(payload) {
+  const res = await apiPost('/audits/templates', payload);
+  return res.data.template;
+}
+
+export async function updateAuditTemplate(templateId, payload) {
+  const res = await apiPatch(`/audits/templates/${templateId}`, payload);
+  return res.data.template;
+}
+
+export async function fetchAuditSchedule() {
+  const res = await apiGet('/audits/schedule');
+  return res.data.items;
+}
+
+export async function addCustomAuditQuestion(auditId, payload) {
+  const res = await apiPost(`/audits/${auditId}/questions`, payload);
+  return res.data.answer;
+}
+
+export async function answerAuditQuestion(auditId, answerId, payload) {
+  const res = await apiPatch(`/audits/${auditId}/answers/${answerId}`, payload);
+  return res.data;
+}
+
+export async function completeAudit(auditId) {
+  const res = await apiPost(`/audits/${auditId}/complete`, {});
+  return res.data;
+}
+
+export async function signOffAudit(auditId, payload) {
+  const res = await apiPost(`/audits/${auditId}/sign-off`, payload);
+  return res.data.audit;
+}
+
+export async function fetchAuditActionPlans(auditId) {
+  const res = await apiGet(`/audits/${auditId}/action-plans`);
+  return res.data.items;
+}
+

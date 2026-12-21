@@ -4,16 +4,21 @@ import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Edit3,
   Plus,
+  Printer,
 } from 'lucide-react';
 import {
   addAuditFinding,
+  fetchAuditActionPlans,
   fetchAuditById,
+  signOffAudit,
   updateAudit,
   updateAuditFinding,
 } from '@/services/auditService';
+import { getActionAgeInfo } from '@/utils/actionAge';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -43,11 +48,15 @@ function getFindingStatusVariant(st) {
 export function AuditDetailPage() {
   const { id } = useParams();
   const location = useLocation();
-  const { hasPermission, isDemoMode } = useAuth();
+  const { user, hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('audits:manage');
   const canManageActions = hasPermission('action_plans:manage');
 
   const [audit, setAudit] = useState(null);
+  const [auditActions, setAuditActions] = useState([]);
+  const [detailTab, setDetailTab] = useState('answers');
+  const [signOffNotes, setSignOffNotes] = useState('');
+  const [signingOff, setSigningOff] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
@@ -72,12 +81,34 @@ export function AuditDetailPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchAuditById(id);
+      const [data, actionsData] = await Promise.all([
+        fetchAuditById(id),
+        fetchAuditActionPlans(id).catch(() => []),
+      ]);
       setAudit(data);
+      setAuditActions(actionsData || []);
     } catch (err) {
       setError(err.message || 'Unable to load audit details.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSignOff = async (e) => {
+    e.preventDefault();
+    if (signingOff || isDemoMode) return;
+    setSigningOff(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      await signOffAudit(id, { managerReviewNotes: signOffNotes.trim() });
+      setSignOffNotes('');
+      setSuccessMsg('Audit signed off by manager.');
+      await loadAudit();
+    } catch (err) {
+      setError(err.message || 'Unable to sign off audit.');
+    } finally {
+      setSigningOff(false);
     }
   };
 
@@ -170,7 +201,32 @@ export function AuditDetailPage() {
       <PageHeader
         title={audit ? audit.title : 'Audit Details'}
         description={audit ? `${audit.auditRef} • ${audit.auditType}` : 'Audit overview & findings'}
-        badge={audit && <Badge variant="teal">{audit.status}</Badge>}
+        badge={
+          audit && (
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="teal">{audit.status}</Badge>
+              {audit.scoreSummary?.overall?.scorePercent !== null &&
+                audit.scoreSummary?.overall?.scorePercent !== undefined && (
+                  <Badge
+                    variant={
+                      Number(audit.scoreSummary.overall.scorePercent) >= 90
+                        ? 'teal'
+                        : Number(audit.scoreSummary.overall.scorePercent) >= 75
+                          ? 'warning'
+                          : 'danger'
+                    }
+                  >
+                    Score: {audit.scoreSummary.overall.scorePercent}%
+                  </Badge>
+                )}
+              {audit.signedOffAt && (
+                <Badge variant="teal">
+                  Signed off {String(audit.signedOffAt).slice(0, 10)}
+                </Badge>
+              )}
+            </div>
+          )
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
@@ -179,7 +235,23 @@ export function AuditDetailPage() {
                 <span>Back to Audits</span>
               </Link>
             </Button>
-            {canManage && !isDemoMode && audit && (
+            {audit && (
+              <>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/audits/${audit.id}/conduct`}>
+                    <ClipboardCheck className="h-4 w-4" />
+                    <span>{audit.signedOffAt ? 'View Answers' : 'Conduct Audit'}</span>
+                  </Link>
+                </Button>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/audits/${audit.id}/report`}>
+                    <Printer className="h-4 w-4" />
+                    <span>View Report</span>
+                  </Link>
+                </Button>
+              </>
+            )}
+            {canManage && !isDemoMode && audit && !audit.signedOffAt && (
               <>
                 <Button size="sm" asChild>
                   <Link to={`/audits/${audit.id}/edit`}>
@@ -285,6 +357,155 @@ export function AuditDetailPage() {
             </CardContent>
           </Card>
 
+          {audit.signedOffAt ? (
+            <Card className="border-teal-200 bg-teal-50/40">
+              <CardHeader>
+                <CardTitle className="text-base">Manager Sign-Off</CardTitle>
+              </CardHeader>
+              <CardContent className="text-sm space-y-1">
+                <p className="font-medium text-teal-800">
+                  Signed off by{' '}
+                  {audit.signedOffBy
+                    ? `${audit.signedOffBy.firstName} ${audit.signedOffBy.lastName}`
+                    : 'Manager'}{' '}
+                  on {formatDate(audit.signedOffAt)}
+                </p>
+                <p className="text-slate-700">{audit.managerReviewNotes}</p>
+              </CardContent>
+            </Card>
+          ) : (
+            canManage &&
+            !isDemoMode &&
+            audit.status === 'COMPLETED' &&
+            user?.id !== audit.auditorId && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-base">Manager Review &amp; Sign-Off</CardTitle>
+                  <CardDescription>
+                    Review the completed audit and add your sign-off notes. Signed-off audits become read-only.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSignOff} className="space-y-3">
+                    <FormField id="audit-signoff-notes" label="Management Review Notes" required>
+                      <Textarea
+                        id="audit-signoff-notes"
+                        rows={2}
+                        value={signOffNotes}
+                        onChange={(e) => setSignOffNotes(e.target.value)}
+                        minLength={5}
+                        maxLength={4000}
+                        required
+                        placeholder="Summarise manager review and sign-off..."
+                      />
+                    </FormField>
+                    <Button type="submit" size="sm" disabled={signingOff}>
+                      {signingOff ? 'Signing off...' : 'Sign Off Audit'}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            )
+          )}
+
+          <div role="tablist" aria-label="Audit detail sections" className="flex flex-wrap gap-2">
+            {[
+              { key: 'answers', label: `Answers (${audit.answers?.length || 0})` },
+              { key: 'findings', label: `Findings (${audit.findings?.length || 0})` },
+              { key: 'actions', label: `Action Plan (${auditActions.length})` },
+            ].map((t) => (
+              <Button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={detailTab === t.key}
+                size="sm"
+                variant={detailTab === t.key ? 'default' : 'outline'}
+                onClick={() => setDetailTab(t.key)}
+              >
+                {t.label}
+              </Button>
+            ))}
+          </div>
+
+          {detailTab === 'answers' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Audit Answers ({audit.answers?.length || 0})</CardTitle>
+                <CardDescription>Section scores and recorded evidence.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {audit.answers?.length ? (
+                  audit.answers.map((ans, idx) => (
+                    <div key={ans.id} className="rounded-lg border border-slate-200 p-3 text-sm space-y-1">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-medium text-navy-900">
+                          [{ans.sectionTitle}] {idx + 1}. {ans.questionText}
+                        </p>
+                        <Badge
+                          variant={
+                            ans.result === 'COMPLIANT'
+                              ? 'teal'
+                              : ans.result === 'NON_COMPLIANT'
+                                ? 'danger'
+                                : 'neutral'
+                          }
+                        >
+                          {ans.result || 'UNANSWERED'}
+                        </Badge>
+                      </div>
+                      {ans.evidence && <p className="text-xs text-slate-600">Evidence: {ans.evidence}</p>}
+                    </div>
+                  ))
+                ) : (
+                  <p className="text-sm text-slate-500">No questions recorded for this audit.</p>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {detailTab === 'actions' && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Linked Action Plans ({auditActions.length})</CardTitle>
+                <CardDescription>All corrective actions linked to this audit&apos;s findings.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {auditActions.length === 0 ? (
+                  <p className="text-sm text-slate-500">No action plans linked to this audit yet.</p>
+                ) : (
+                  auditActions.map((ap) => {
+                    const age = getActionAgeInfo(ap);
+                    return (
+                      <div
+                        key={ap.id}
+                        className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link to={`/action-plans/${ap.id}`} className="font-semibold text-teal-700 underline">
+                              {ap.actionRef}: {ap.title}
+                            </Link>
+                            <Badge variant={ap.status === 'COMPLETED' ? 'teal' : 'neutral'}>{ap.status}</Badge>
+                            <Badge variant={age.variant}>{age.label}</Badge>
+                          </div>
+                          <p className="text-xs text-slate-500">
+                            Owner: {ap.owner ? `${ap.owner.firstName} ${ap.owner.lastName}` : '--'} • Due:{' '}
+                            {formatDate(ap.dueDate)}
+                          </p>
+                        </div>
+                        <Button size="sm" variant="outline" asChild>
+                          <Link to={`/action-plans/${ap.id}`}>Open Action</Link>
+                        </Button>
+                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {detailTab === 'findings' && (
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
               <div>
@@ -296,7 +517,7 @@ export function AuditDetailPage() {
                   Sequential findings and linked corrective action plans.
                 </CardDescription>
               </div>
-              {canManage && !isDemoMode && (
+              {canManage && !isDemoMode && !audit.signedOffAt && (
                 <Button size="sm" onClick={openAddFinding}>
                   <Plus className="h-4 w-4" />
                   <span>Add Finding</span>
@@ -461,6 +682,7 @@ export function AuditDetailPage() {
               )}
             </CardContent>
           </Card>
+          )}
         </>
       ) : null}
     </div>

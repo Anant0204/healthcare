@@ -128,6 +128,12 @@ const ComplianceDetailPage = lazyNamed(
 const AuditsListPage = lazyNamed(() => import('@/modules/audits/AuditsListPage'), 'AuditsListPage');
 const AuditFormPage = lazyNamed(() => import('@/modules/audits/AuditFormPage'), 'AuditFormPage');
 const AuditDetailPage = lazyNamed(() => import('@/modules/audits/AuditDetailPage'), 'AuditDetailPage');
+const AuditTemplateFormPage = lazyNamed(
+  () => import('@/modules/audits/AuditTemplateFormPage'),
+  'AuditTemplateFormPage'
+);
+const AuditConductPage = lazyNamed(() => import('@/modules/audits/AuditConductPage'), 'AuditConductPage');
+const AuditReportPage = lazyNamed(() => import('@/modules/audits/AuditReportPage'), 'AuditReportPage');
 const ActionPlansListPage = lazyNamed(
   () => import('@/modules/actionPlans/ActionPlansListPage'),
   'ActionPlansListPage'
@@ -412,10 +418,42 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/audits/templates/new"
+          element={
+            <PermissionRoute permission="audits:manage">
+              <AuditTemplateFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/audits/templates/:templateId"
+          element={
+            <PermissionRoute permission="audits:manage">
+              <AuditTemplateFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
           path="/audits/new"
           element={
             <PermissionRoute permission="audits:manage">
               <AuditFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/audits/:id/conduct"
+          element={
+            <PermissionRoute permission="audits:view">
+              <AuditConductPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/audits/:id/report"
+          element={
+            <PermissionRoute permission="audits:view">
+              <AuditReportPage />
             </PermissionRoute>
           }
         />
