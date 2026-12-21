@@ -31,6 +31,7 @@ export const listPoliciesQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
   status: z.enum(['DRAFT', 'ACTIVE', 'UNDER_REVIEW', 'ARCHIVED']).optional(),
   category: z.string().trim().max(80).optional(),
+  excludeCategory: z.string().trim().max(80).optional(),
   search: z.string().trim().max(100).optional().default(''),
 });
 
@@ -46,7 +47,7 @@ export const createPolicySchema = z.object({
   effectiveDate: optionalNullableDate('Effective date'),
   reviewDate: dateOnlySchema('Review date'),
   ownerId: z.string().uuid('Valid policy owner is required.'),
-  contentText: z.string().trim().min(10, 'Policy content is required.').max(100000),
+  contentText: z.string().trim().max(100000).optional().default(''),
   externalDocumentUrl: optionalHttpUrlSchema(500),
   changeReason: z.string().trim().min(3).max(500).default('Initial policy creation'),
 });
@@ -60,7 +61,7 @@ export const updatePolicySchema = z
     effectiveDate: optionalNullableDate('Effective date'),
     reviewDate: dateOnlySchema('Review date').optional(),
     ownerId: z.string().uuid().optional(),
-    contentText: z.string().trim().min(10).max(100000).optional(),
+    contentText: z.string().trim().max(100000).optional(),
     externalDocumentUrl: optionalHttpUrlSchema(500),
   })
   .refine((d) => hasAnyMutableField(d, ['expectedVersion', 'changeReason']), {

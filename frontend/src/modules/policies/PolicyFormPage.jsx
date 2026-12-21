@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Save } from 'lucide-react';
 import { createPolicy, fetchPolicyById, updatePolicy } from '@/services/policyService';
 import { fetchLinkableUsers, fetchStaffList } from '@/services/staffService';
@@ -12,19 +12,22 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 
 const POLICY_CODE_REGEX = /^[A-Z0-9-]{3,32}$/;
 
 export function PolicyFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
+  const [searchParams] = useSearchParams();
+  const isGuidanceParam = searchParams.get('tab') === 'guidance';
   const navigate = useNavigate();
   const { user, hasPermission, isDemoMode } = useAuth();
 
   const [form, setForm] = useState({
     policyCode: '',
     title: '',
-    category: '',
+    category: isGuidanceParam ? 'Guidance & Toolkit' : '',
     status: 'DRAFT',
     effectiveDate: '',
     reviewDate: '',
@@ -35,6 +38,7 @@ export function PolicyFormPage() {
     expectedVersion: 1,
   });
 
+  const [pendingDocs, setPendingDocs] = useState([]);
   const [owners, setOwners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -102,6 +106,8 @@ export function PolicyFormPage() {
     setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
+  const isGuidance = isGuidanceParam || form.category === 'Guidance & Toolkit';
+
   const validateClient = () => {
     const errs = {};
     if (!isEdit && !POLICY_CODE_REGEX.test(form.policyCode.trim().toUpperCase())) {
@@ -115,8 +121,12 @@ export function PolicyFormPage() {
     }
     if (!form.reviewDate) errs.reviewDate = 'Review date is required.';
     if (!form.ownerId) errs.ownerId = 'Policy owner is required.';
-    if (!form.contentText.trim() || form.contentText.trim().length < 10) {
-      errs.contentText = 'Policy content must be at least 10 characters.';
+    if (!isEdit) {
+      if (isGuidance && pendingDocs.length === 0) {
+        errs.policyDocument = 'Please attach a PDF or DOCX document for Guidance & Toolkit.';
+      } else if (!isGuidance && pendingDocs.length === 0 && form.contentText.trim().length < 10) {
+        errs.policyDocument = 'Please attach a policy document or enter a summary of at least 10 characters.';
+      }
     }
     if (isEdit && (!form.changeReason.trim() || form.changeReason.trim().length < 5)) {
       errs.changeReason = 'Change reason (at least 5 characters) is required.';
@@ -161,11 +171,28 @@ export function PolicyFormPage() {
         });
       }
 
+      let uploadWarning = '';
+      if (pendingDocs.length > 0) {
+        const res = await uploadPendingFiles({
+          files: pendingDocs,
+          entityType: 'POLICY',
+          entityId: saved.id,
+          category: 'POLICY_DOCUMENT',
+          titlePrefix: saved.title,
+        });
+        if (!res.ok) {
+          uploadWarning = `Saved, but the photo/file could not be uploaded: ${res.error}. You can add it on this page.`;
+        }
+      }
+
       navigate(`/policies/${saved.id}`, {
         state: {
           successMessage: isEdit
             ? `Policy updated to version v${saved.currentVersion}.`
-            : 'Policy created.',
+            : isGuidance
+              ? 'Guidance & Toolkit item created.'
+              : 'Policy created.',
+          ...(uploadWarning ? { warningMessage: uploadWarning } : {}),
         },
       });
     } catch (err) {
@@ -180,11 +207,19 @@ export function PolicyFormPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isEdit ? `Edit Policy (v${form.expectedVersion})` : 'Create Policy'}
+        title={
+          isEdit
+            ? `Edit ${isGuidance ? 'Guidance' : 'Policy'} (v${form.expectedVersion})`
+            : isGuidance
+              ? 'Add Guidance & Toolkit'
+              : 'Create Policy'
+        }
         description={
           isEdit
             ? 'Saving changes creates a new immutable policy version and increments currentVersion.'
-            : 'Create a new controlled policy document with initial version v1.'
+            : isGuidance
+              ? 'Upload a guidance or toolkit document (PDF or DOCX).'
+              : 'Create a new controlled policy document with initial version v1.'
         }
         actions={
           <Button variant="outline" size="sm" asChild>
@@ -245,7 +280,7 @@ export function PolicyFormPage() {
                     id="category"
                     value={form.category}
                     onChange={handleChange('category')}
-                    disabled={submitting}
+                    disabled={submitting || isGuidanceParam}
                     placeholder="Clinical Governance"
                   />
                 </FormField>
@@ -320,18 +355,33 @@ export function PolicyFormPage() {
                 </FormField>
               </div>
 
+              <PendingFilePicker
+                id="policyDocument"
+                label="Policy document"
+                accept="documents"
+                files={pendingDocs}
+                onChange={(next) => {
+                  setPendingDocs(next);
+                  setFieldErrors((prev) => ({ ...prev, policyDocument: undefined }));
+                }}
+                disabled={submitting}
+                required={!isEdit && isGuidance}
+                error={fieldErrors.policyDocument}
+                helperText="Upload a PDF or DOCX document."
+              />
+
               <FormField
                 id="contentText"
-                label="Full Policy Content"
-                required
+                label="Summary (Optional)"
                 error={fieldErrors.contentText}
               >
                 <Textarea
                   id="contentText"
-                  rows={8}
+                  rows={3}
                   value={form.contentText}
                   onChange={handleChange('contentText')}
                   disabled={submitting}
+                  placeholder="Optional short summary of this policy or guidance..."
                 />
               </FormField>
 

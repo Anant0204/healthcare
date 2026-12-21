@@ -11,6 +11,7 @@ import {
   familyLoginSchema,
   familyProfileUpdateSchema,
   familyResetPasswordSchema,
+  familyDocIdParamSchema,
   itemIdParamSchema,
   serviceUserIdParamSchema,
 } from '../validators/familyValidators.js';
@@ -71,6 +72,12 @@ router.get(
   validateRequest({ params: serviceUserIdParamSchema }),
   requireFamilyLinkAccess('DOCUMENTS'),
   familyController.getFamilyDocuments
+);
+router.get(
+  '/service-users/:serviceUserId/documents/:docId/url',
+  validateRequest({ params: familyDocIdParamSchema }),
+  requireFamilyLinkAccess('DOCUMENTS'),
+  familyController.getFamilyDocumentUrl
 );
 
 router.get(

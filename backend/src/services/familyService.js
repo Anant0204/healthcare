@@ -9,6 +9,7 @@ import {
   assertAssignedServiceUserAccess,
   getAssignedServiceUserFilter,
 } from '../utils/assignmentAccess.js';
+import { FILE_EXTENSIONS, resolveStorage, uploadBufferToStorage } from './attachmentService.js';
 import {
   signFamilyAccessToken,
   signFamilyRefreshToken,
@@ -690,6 +691,179 @@ export async function listFamilyDocuments(serviceUserId) {
     orderBy: { publishedAt: 'desc' },
     take: 30,
   });
+}
+
+function getFamilyDocResourceType(mimeType) {
+  return mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ? 'raw'
+    : 'image';
+}
+
+const FAMILY_DOC_SAFE_SELECT = {
+  id: true,
+  serviceUserId: true,
+  title: true,
+  category: true,
+  description: true,
+  originalFilename: true,
+  mimeType: true,
+  sizeBytes: true,
+  checksumSha256: true,
+  storageProvider: true,
+  status: true,
+  uploadedById: true,
+  publishedAt: true,
+  withdrawnAt: true,
+  createdAt: true,
+};
+
+export async function staffUploadFamilyDocument({ serviceUserId, body, file, actor, customStorage }) {
+  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+
+  const su = await prisma.serviceUser.findUnique({
+    where: { id: serviceUserId },
+    select: { id: true },
+  });
+  if (!su) {
+    throw new AppError('Service user not found.', 404, 'NOT_FOUND');
+  }
+
+  const root = env.CLOUDINARY_FOLDER_ROOT || 'beaumont-connect';
+  const stage = env.NODE_ENV || 'development';
+  const folder = `${root}/${stage}/service-users/${serviceUserId}/family-documents`;
+  const uploaded = await uploadBufferToStorage(file, folder, customStorage);
+
+  return prisma.familySharedDocument.create({
+    data: {
+      serviceUserId,
+      title: body.title,
+      category: body.category || 'GENERAL',
+      description: body.description ?? null,
+      originalFilename: uploaded.originalFilename,
+      mimeType: uploaded.mimeType,
+      sizeBytes: uploaded.sizeBytes,
+      storageProvider: 'CLOUDINARY',
+      storageKey: uploaded.storageKey,
+      checksumSha256: uploaded.checksumSha256,
+      status: 'DRAFT',
+      uploadedById: actor.id,
+    },
+    select: FAMILY_DOC_SAFE_SELECT,
+  });
+}
+
+export async function staffListFamilyDocuments(serviceUserId, actor) {
+  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+  return prisma.familySharedDocument.findMany({
+    where: { serviceUserId },
+    select: FAMILY_DOC_SAFE_SELECT,
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
+export async function staffPublishFamilyDocument(id, actor) {
+  const doc = await prisma.familySharedDocument.findUnique({
+    where: { id },
+    select: { id: true, serviceUserId: true, status: true },
+  });
+  if (!doc) {
+    throw new AppError('Document not found.', 404, 'NOT_FOUND');
+  }
+  await assertAssignedServiceUserAccess(doc.serviceUserId, actor, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.familySharedDocument.update({
+      where: { id },
+      data: {
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+      },
+      select: FAMILY_DOC_SAFE_SELECT,
+    });
+    await logFamilyAudit(tx, {
+      serviceUserId: doc.serviceUserId,
+      actorType: 'STAFF',
+      actorUserId: actor.id,
+      action: 'FAMILY_DOCUMENT_PUBLISHED',
+      entityType: 'FamilySharedDocument',
+      entityId: doc.id,
+    });
+    return updated;
+  });
+}
+
+export async function staffWithdrawFamilyDocument(id, actor) {
+  const doc = await prisma.familySharedDocument.findUnique({
+    where: { id },
+    select: { id: true, serviceUserId: true, status: true },
+  });
+  if (!doc) {
+    throw new AppError('Document not found.', 404, 'NOT_FOUND');
+  }
+  await assertAssignedServiceUserAccess(doc.serviceUserId, actor, prisma);
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.familySharedDocument.update({
+      where: { id },
+      data: {
+        status: 'WITHDRAWN',
+        withdrawnAt: new Date(),
+        withdrawnById: actor.id,
+      },
+      select: FAMILY_DOC_SAFE_SELECT,
+    });
+    await logFamilyAudit(tx, {
+      serviceUserId: doc.serviceUserId,
+      actorType: 'STAFF',
+      actorUserId: actor.id,
+      action: 'FAMILY_DOCUMENT_WITHDRAWN',
+      entityType: 'FamilySharedDocument',
+      entityId: doc.id,
+    });
+    return updated;
+  });
+}
+
+export async function staffGetFamilyDocumentUrl(id, actor, customStorage) {
+  const doc = await prisma.familySharedDocument.findUnique({
+    where: { id },
+    select: { id: true, serviceUserId: true, storageKey: true, mimeType: true },
+  });
+  if (!doc) {
+    throw new AppError('Document not found.', 404, 'NOT_FOUND');
+  }
+  await assertAssignedServiceUserAccess(doc.serviceUserId, actor, prisma);
+
+  const storage = resolveStorage(customStorage);
+  const resourceType = getFamilyDocResourceType(doc.mimeType);
+  const format = resourceType === 'raw' ? '' : FILE_EXTENSIONS[doc.mimeType] || '';
+  return storage.signedUrl(doc.storageKey, resourceType, 300, format);
+}
+
+export async function familyGetDocumentUrl({ serviceUserId, docId, familyAccountId, customStorage }) {
+  const doc = await prisma.familySharedDocument.findFirst({
+    where: { id: docId, serviceUserId, status: 'PUBLISHED' },
+    select: { id: true, serviceUserId: true, storageKey: true, mimeType: true },
+  });
+  if (!doc) {
+    throw new AppError('Document not found.', 404, 'NOT_FOUND');
+  }
+
+  const storage = resolveStorage(customStorage);
+  const resourceType = getFamilyDocResourceType(doc.mimeType);
+  const format = resourceType === 'raw' ? '' : FILE_EXTENSIONS[doc.mimeType] || '';
+  const signed = await storage.signedUrl(doc.storageKey, resourceType, 300, format);
+
+  await logFamilyAudit(prisma, {
+    serviceUserId,
+    familyAccountId,
+    actorType: 'FAMILY',
+    action: 'FAMILY_DOCUMENT_OPENED',
+    entityType: 'FamilySharedDocument',
+    entityId: doc.id,
+  });
+
+  return signed;
 }
 
 export async function listFamilyConversations(linkId) {

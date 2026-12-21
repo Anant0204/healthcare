@@ -10,6 +10,7 @@ import {
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -51,6 +52,7 @@ export function StaffFormPage() {
   const [loading, setLoading] = useState(true);
   const [savedStatus, setSavedStatus] = useState('');
   const [confirmingTermination, setConfirmingTermination] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -193,8 +195,24 @@ export function StaffFormPage() {
           ...basePayload,
         });
       }
+      let uploadWarning = '';
+      if (!isEdit && pendingPhotos.length > 0) {
+        const res = await uploadPendingFiles({
+          files: pendingPhotos,
+          entityType: 'STAFF_PROFILE',
+          entityId: saved.id,
+          category: 'PROFILE_PHOTO',
+          titlePrefix: `${saved.firstName} ${saved.lastName} Photo`,
+        });
+        if (!res.ok) {
+          uploadWarning = `Saved, but the photo/file could not be uploaded: ${res.error}. You can add it on this page.`;
+        }
+      }
       navigate(`/staff-records/${saved.id}`, {
-        state: { successMessage: isEdit ? 'Staff profile updated.' : 'Staff profile created.' },
+        state: {
+          successMessage: isEdit ? 'Staff profile updated.' : 'Staff profile created.',
+          ...(uploadWarning ? { warningMessage: uploadWarning } : {}),
+        },
       });
     } catch (err) {
       const mapped = extractFieldErrors(err);
@@ -412,6 +430,18 @@ export function StaffFormPage() {
                   />
                 </FormField>
               </div>
+
+              {!isEdit && (
+                <PendingFilePicker
+                  id="staff-pending-photo"
+                  label="Add photo"
+                  accept="images"
+                  files={pendingPhotos}
+                  onChange={setPendingPhotos}
+                  disabled={submitting || isDemoMode}
+                  helperText="Optional. JPG, PNG, or WEBP."
+                />
+              )}
 
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
                 <Button variant="outline" type="button" asChild>

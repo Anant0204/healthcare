@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/forms/FormField';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 
 const INITIAL_FORM = {
   referenceCode: '',
@@ -43,6 +44,7 @@ export function ServiceUserFormPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [pendingPhotos, setPendingPhotos] = useState([]);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -116,12 +118,27 @@ export function ServiceUserFormPage() {
         ? await updateServiceUser(id, payload)
         : await createServiceUser(payload);
 
+      let uploadWarning = '';
+      if (!isEdit && pendingPhotos.length > 0) {
+        const res = await uploadPendingFiles({
+          files: pendingPhotos,
+          entityType: 'SERVICE_USER',
+          entityId: saved.id,
+          category: 'PROFILE_PHOTO',
+          titlePrefix: `${saved.firstName} ${saved.lastName} Photo`,
+        });
+        if (!res.ok) {
+          uploadWarning = `Saved, but the photo/file could not be uploaded: ${res.error}. You can add it on this page.`;
+        }
+      }
+
       navigate(`/service-users/${saved.id}`, {
         replace: true,
         state: {
           flash: isEdit
             ? 'Service user details updated successfully.'
             : 'Service user created successfully.',
+          ...(uploadWarning ? { warningMessage: uploadWarning } : {}),
         },
       });
     } catch (err) {
@@ -360,6 +377,26 @@ export function ServiceUserFormPage() {
               </FormField>
             </CardContent>
           </Card>
+
+          {!isEdit && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Profile Photo</CardTitle>
+                <CardDescription>Optional photo for the service user profile.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <PendingFilePicker
+                  id="su-pending-photo"
+                  label="Add photo"
+                  accept="images"
+                  files={pendingPhotos}
+                  onChange={setPendingPhotos}
+                  disabled={isDemoMode || submitting}
+                  helperText="Optional. JPG, PNG, or WEBP."
+                />
+              </CardContent>
+            </Card>
+          )}
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={isDemoMode || submitting}>

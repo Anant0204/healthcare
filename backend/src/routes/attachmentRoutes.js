@@ -4,6 +4,7 @@ import { env } from '../config/env.js';
 import {
   getAttachments,
   getAttachmentUrl,
+  getProfilePhotos,
   postAttachment,
   removeAttachment,
 } from '../controllers/attachmentController.js';
@@ -13,6 +14,7 @@ import { AppError } from '../utils/AppError.js';
 import {
   attachmentIdParamSchema,
   listAttachmentsQuerySchema,
+  profilePhotosQuerySchema,
   uploadAttachmentBodySchema,
 } from '../validators/attachmentValidators.js';
 
@@ -61,6 +63,12 @@ router.get(
   '/',
   validateRequest({ query: listAttachmentsQuerySchema }),
   getAttachments
+);
+
+router.get(
+  '/profile-photos',
+  validateRequest({ query: profilePhotosQuerySchema }),
+  getProfilePhotos
 );
 
 router.get(

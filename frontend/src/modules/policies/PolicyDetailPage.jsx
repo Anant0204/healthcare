@@ -20,6 +20,7 @@ import { fetchLinkableUsers, fetchStaffList } from '@/services/staffService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
+import { getAttachmentUrl, listAttachments } from '@/services/attachmentService';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -44,8 +45,9 @@ export function PolicyDetailPage() {
   const [staffList, setStaffList] = useState([]);
   const [unlinkedUsers, setUnlinkedUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(location.state?.warningMessage || '');
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
+  const [primaryDoc, setPrimaryDoc] = useState(null);
 
   // Status transition
   const [nextStatus, setNextStatus] = useState('');
@@ -64,19 +66,21 @@ export function PolicyDetailPage() {
 
   const loadPolicy = async () => {
     setLoading(true);
-    setError('');
+    setError((prev) => prev);
     try {
       const canViewStaff = hasPermission('staff_records:view') || hasPermission('hr:view');
       const canManageStaff = hasPermission('staff_records:manage');
-      const [polData, staffRes, linkable] = await Promise.all([
+      const [polData, staffRes, linkable, docList] = await Promise.all([
         fetchPolicyById(id),
         canManage && canViewStaff ? fetchStaffList({ page: 1, limit: 50 }) : Promise.resolve(null),
         canManage && canManageStaff ? fetchLinkableUsers() : Promise.resolve([]),
+        listAttachments('POLICY', id).catch(() => []),
       ]);
       setPolicy(polData);
       setNextStatus(polData.status);
       setStaffList(staffRes?.items || []);
       setUnlinkedUsers(linkable || []);
+      setPrimaryDoc(docList?.[0] || null);
     } catch (err) {
       setError(err.message || 'Unable to load policy details.');
     } finally {
@@ -276,19 +280,59 @@ export function PolicyDetailPage() {
         <div className="h-48 animate-pulse rounded-xl bg-slate-100" />
       ) : policy ? (
         <>
+          <AttachmentsPanel
+            entityType="POLICY"
+            entityId={policy.id}
+            title={policy.category === 'Guidance & Toolkit' ? 'Guidance Documents' : 'Policy Documents'}
+            defaultCategory="POLICY_DOCUMENT"
+            categories={[
+              { value: 'POLICY_DOCUMENT', label: 'Policy Document' },
+              { value: 'GENERAL', label: 'General' },
+            ]}
+            canEdit={canManage && !isDemoMode}
+          />
+
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle>Current Policy Content (v{policy.currentVersion})</CardTitle>
-                <CardDescription>
-                  Owner: {policy.owner ? `${policy.owner.firstName} ${policy.owner.lastName}` : '--'}{' '}
-                  • Effective: {formatDate(policy.effectiveDate)} • Review:{' '}
-                  {formatDate(policy.reviewDate)}
-                </CardDescription>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+                <div>
+                  <CardTitle>
+                    {policy.category === 'Guidance & Toolkit'
+                      ? `Guidance Summary (v${policy.currentVersion})`
+                      : `Current Policy Summary (v${policy.currentVersion})`}
+                  </CardTitle>
+                  <CardDescription>
+                    Owner: {policy.owner ? `${policy.owner.firstName} ${policy.owner.lastName}` : '--'}{' '}
+                    • Effective: {formatDate(policy.effectiveDate)} • Review:{' '}
+                    {formatDate(policy.reviewDate)}
+                  </CardDescription>
+                </div>
+                {primaryDoc && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={async () => {
+                      const tab = window.open('', '_blank', 'noopener,noreferrer');
+                      try {
+                        const res = await getAttachmentUrl(primaryDoc.id);
+                        if (res?.url && tab) {
+                          tab.location.href = res.url;
+                        } else if (tab) {
+                          tab.close();
+                        }
+                      } catch (err) {
+                        if (tab) tab.close();
+                        setError(err?.message || 'Unable to open document.');
+                      }
+                    }}
+                  >
+                    Open document
+                  </Button>
+                )}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-sm text-slate-800 whitespace-pre-wrap">
-                  {latestVersion?.contentText || 'No content available.'}
+                  {latestVersion?.contentText || 'See attached document above.'}
                 </div>
                 {latestVersion?.externalDocumentUrl && (
                   <p className="text-xs text-slate-600">
@@ -513,18 +557,6 @@ export function PolicyDetailPage() {
               ))}
             </CardContent>
           </Card>
-
-          <AttachmentsPanel
-            entityType="POLICY"
-            entityId={policy.id}
-            title="Policy Documents"
-            defaultCategory="POLICY_DOCUMENT"
-            categories={[
-              { value: 'POLICY_DOCUMENT', label: 'Policy Document' },
-              { value: 'GENERAL', label: 'General' },
-            ]}
-            canEdit={canManage && !isDemoMode}
-          />
         </>
       ) : null}
 

@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2, RefreshCw, KeyRound } from 'lucide-react';
+import { HeartHandshake, Plus, ShieldCheck, AlertCircle, CheckCircle2, RefreshCw, KeyRound, ExternalLink, Upload, Loader2 } from 'lucide-react';
 import {
   staffCreateCareUpdate,
   staffCreateFamilyLink,
   staffCreateFamilyResetLink,
   staffFetchFamilyLinks,
+  staffGetFamilyDocumentUrl,
+  staffListFamilyDocuments,
+  staffPublishFamilyDocument,
   staffRecordConsent,
   staffResendFamilyInvite,
   staffUpdatePermissions,
+  staffUploadFamilyDocument,
+  staffWithdrawFamilyDocument,
 } from '@/services/familyPortalService';
 import {
   FAMILY_RELATIONSHIP_OPTIONS,
@@ -30,7 +35,7 @@ const FAMILY_MODULES = [
   'CARE_PLANS',
   'ACTIVITIES',
   'MESSAGES',
-  // TODO: Re-enable DOCUMENTS permission toggle once file upload/storage (S3/R2) is integrated.
+  'DOCUMENTS',
   'FEEDBACK',
   'CONCERNS',
   'NOTIFICATIONS',
@@ -60,6 +65,12 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     relationshipType: 'NEXT_OF_KIN',
   });
   const [updateForm, setUpdateForm] = useState({ title: '', summaryText: '', wellbeingMood: '' });
+  const [sharedDocs, setSharedDocs] = useState([]);
+  const [docFile, setDocFile] = useState(null);
+  const [docTitle, setDocTitle] = useState('');
+  const [docCategory, setDocCategory] = useState('CARE_REPORT');
+  const [docUploading, setDocUploading] = useState(false);
+  const [docStorageDisabled, setDocStorageDisabled] = useState(false);
 
   const loadLinks = async () => {
     try {
@@ -70,8 +81,20 @@ export function ServiceUserFamilySection({ serviceUserId }) {
     }
   };
 
+  const loadSharedDocs = async () => {
+    try {
+      const res = await staffListFamilyDocuments(serviceUserId);
+      setSharedDocs(res.data?.items || []);
+    } catch {
+      // Ignore if not available
+    }
+  };
+
   useEffect(() => {
-    if (serviceUserId) loadLinks();
+    if (serviceUserId) {
+      loadLinks();
+      loadSharedDocs();
+    }
   }, [serviceUserId]);
 
   const handleInvite = async (e) => {
@@ -347,6 +370,189 @@ export function ServiceUserFamilySection({ serviceUserId }) {
             <Button type="submit" variant="secondary" disabled={isDemoMode}>Publish Family Update</Button>
           </form>
         )}
+
+        <div className="space-y-3 border-t border-slate-200 pt-4">
+          <p className="text-sm font-semibold text-navy-900">Documents shared with family</p>
+          {docStorageDisabled && (
+            <p className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              File uploads are not set up yet.
+            </p>
+          )}
+          {canEdit && !docStorageDisabled && (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!docFile || isDemoMode || docUploading) return;
+                setDocUploading(true);
+                setError('');
+                setSuccess('');
+                try {
+                  const fd = new FormData();
+                  fd.append('file', docFile);
+                  fd.append('title', (docTitle || docFile.name).trim());
+                  fd.append('category', docCategory);
+                  await staffUploadFamilyDocument(serviceUserId, fd);
+                  setDocFile(null);
+                  setDocTitle('');
+                  setSuccess('Document uploaded as DRAFT. Publish it when ready for family.');
+                  await loadSharedDocs();
+                } catch (err) {
+                  if (err?.code === 'STORAGE_NOT_CONFIGURED') {
+                    setDocStorageDisabled(true);
+                  } else {
+                    setError(err.message || 'Unable to upload family document.');
+                  }
+                } finally {
+                  setDocUploading(false);
+                }
+              }}
+              className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:grid-cols-4 sm:items-end"
+            >
+              <FormField id="fdoc-file" label="Document (PDF, DOCX, Image)" required>
+                <Input
+                  id="fdoc-file"
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,.pdf,.docx"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    setDocFile(f);
+                    if (f && !docTitle) setDocTitle(f.name.replace(/\.[^/.]+$/, ''));
+                  }}
+                  disabled={isDemoMode || docUploading}
+                />
+              </FormField>
+              <FormField id="fdoc-title" label="Title" required>
+                <Input
+                  id="fdoc-title"
+                  value={docTitle}
+                  onChange={(e) => setDocTitle(e.target.value)}
+                  placeholder="Document title"
+                  disabled={isDemoMode || docUploading}
+                  required
+                />
+              </FormField>
+              <FormField id="fdoc-cat" label="Category">
+                <Select
+                  id="fdoc-cat"
+                  value={docCategory}
+                  onChange={(e) => setDocCategory(e.target.value)}
+                  disabled={isDemoMode || docUploading}
+                >
+                  <option value="CARE_REPORT">Care Report</option>
+                  <option value="LETTER">Letter</option>
+                  <option value="CONSENT">Consent Form</option>
+                  <option value="GENERAL">General</option>
+                </Select>
+              </FormField>
+              <Button type="submit" size="sm" disabled={!docFile || isDemoMode || docUploading}>
+                {docUploading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Uploading...</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4" />
+                    <span>Upload Draft</span>
+                  </>
+                )}
+              </Button>
+            </form>
+          )}
+
+          {sharedDocs.length === 0 ? (
+            <p className="text-sm text-slate-500">No family documents uploaded yet.</p>
+          ) : (
+            <div className="space-y-2">
+              {sharedDocs.map((doc) => (
+                <div
+                  key={doc.id}
+                  className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-medium text-navy-900">{doc.title}</p>
+                      <Badge
+                        variant={
+                          doc.status === 'PUBLISHED'
+                            ? 'teal'
+                            : doc.status === 'WITHDRAWN'
+                              ? 'danger'
+                              : 'neutral'
+                        }
+                      >
+                        {doc.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {doc.category} · {doc.originalFilename}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        const tab = window.open('', '_blank', 'noopener,noreferrer');
+                        try {
+                          const res = await staffGetFamilyDocumentUrl(doc.id);
+                          const url = res?.data?.url;
+                          if (url && tab) tab.location.href = url;
+                          else if (tab) tab.close();
+                        } catch (err) {
+                          if (tab) tab.close();
+                          setError(err.message || 'Unable to open document.');
+                        }
+                      }}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>View</span>
+                    </Button>
+                    {canEdit && !isDemoMode && doc.status === 'DRAFT' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={async () => {
+                          setError('');
+                          try {
+                            await staffPublishFamilyDocument(doc.id);
+                            setSuccess('Document published to family portal.');
+                            await loadSharedDocs();
+                          } catch (err) {
+                            setError(err.message || 'Unable to publish document.');
+                          }
+                        }}
+                      >
+                        Publish
+                      </Button>
+                    )}
+                    {canEdit && !isDemoMode && doc.status === 'PUBLISHED' && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                        onClick={async () => {
+                          setError('');
+                          try {
+                            await staffWithdrawFamilyDocument(doc.id);
+                            setSuccess('Document withdrawn from family portal.');
+                            await loadSharedDocs();
+                          } catch (err) {
+                            setError(err.message || 'Unable to withdraw document.');
+                          }
+                        }}
+                      >
+                        Withdraw
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </CardContent>
     </Card>
   );

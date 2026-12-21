@@ -1,6 +1,9 @@
 import { Router } from 'express';
+import multer from 'multer';
+import { env } from '../config/env.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
+import { AppError } from '../utils/AppError.js';
 import * as familyController from '../controllers/familyController.js';
 import {
   createCarePlanShareSchema,
@@ -14,9 +17,35 @@ import {
   serviceUserIdParamSchema,
   staffListFamilyLinksQuerySchema,
   updateFamilyPermissionsSchema,
+  uploadFamilyDocBodySchema,
 } from '../validators/familyValidators.js';
 
 const router = Router();
+
+const maxBytes = (env.UPLOAD_MAX_FILE_MB || 10) * 1024 * 1024;
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { files: 1, fileSize: maxBytes },
+});
+
+function handleSingleFileUpload(req, res, next) {
+  upload.single('file')(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return next(
+          new AppError(
+            `File exceeds the maximum allowed size of ${env.UPLOAD_MAX_FILE_MB || 10} MB.`,
+            400,
+            'FILE_TOO_LARGE'
+          )
+        );
+      }
+      return next(new AppError(err.message || 'Invalid file upload.', 400, 'UPLOAD_ERROR'));
+    }
+    return next(err);
+  });
+}
 
 router.use(authenticate, rejectDemoWrites);
 
@@ -93,6 +122,37 @@ router.patch(
   requirePermissions('service_users:edit'),
   validateRequest({ params: itemIdParamSchema, body: respondFamilyFeedbackSchema }),
   familyController.patchStaffFeedback
+);
+router.post(
+  '/service-users/:serviceUserId/documents',
+  requirePermissions('service_users:edit'),
+  handleSingleFileUpload,
+  validateRequest({ params: serviceUserIdParamSchema, body: uploadFamilyDocBodySchema }),
+  familyController.postStaffFamilyDocument
+);
+router.get(
+  '/service-users/:serviceUserId/documents',
+  requirePermissions('service_users:view'),
+  validateRequest({ params: serviceUserIdParamSchema }),
+  familyController.getStaffFamilyDocuments
+);
+router.patch(
+  '/documents/:id/publish',
+  requirePermissions('service_users:edit'),
+  validateRequest({ params: itemIdParamSchema }),
+  familyController.patchStaffPublishFamilyDocument
+);
+router.patch(
+  '/documents/:id/withdraw',
+  requirePermissions('service_users:edit'),
+  validateRequest({ params: itemIdParamSchema }),
+  familyController.patchStaffWithdrawFamilyDocument
+);
+router.get(
+  '/documents/:id/url',
+  requirePermissions('service_users:view'),
+  validateRequest({ params: itemIdParamSchema }),
+  familyController.getStaffFamilyDocumentUrl
 );
 
 export default router;

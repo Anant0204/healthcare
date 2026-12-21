@@ -46,3 +46,22 @@ export const listAttachmentsQuerySchema = z.object({
 export const attachmentIdParamSchema = z.object({
   id: z.string().uuid('Invalid attachment ID.'),
 });
+
+const uuidSchema = z.string().uuid();
+
+export const profilePhotosQuerySchema = z.object({
+  entityType: z.enum(['STAFF_PROFILE', 'SERVICE_USER']),
+  ids: z
+    .string()
+    .trim()
+    .min(1, 'At least one id is required.')
+    .transform((val) =>
+      [...new Set(val.split(',').map((s) => s.trim()).filter(Boolean))]
+    )
+    .refine((arr) => arr.length >= 1 && arr.length <= 50, {
+      message: 'Provide between 1 and 50 ids.',
+    })
+    .refine((arr) => arr.every((id) => uuidSchema.safeParse(id).success), {
+      message: 'All ids must be valid UUIDs.',
+    }),
+});

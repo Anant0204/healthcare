@@ -39,7 +39,7 @@ export function ServiceUserDetailPage() {
   const [serviceUser, setServiceUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(location.state?.warningMessage || '');
   const [success, setSuccess] = useState(location.state?.flash || '');
 
   useEffect(() => {

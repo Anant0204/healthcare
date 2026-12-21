@@ -16,6 +16,7 @@ import {
   ClipboardList,
   Loader2,
   ArrowLeft,
+  FileText,
 } from 'lucide-react';
 import {
   createFamilyConcern,
@@ -28,6 +29,8 @@ import {
   fetchFamilyConcerns,
   fetchFamilyConversations,
   fetchFamilyDashboard,
+  fetchFamilyDocuments,
+  fetchFamilyDocumentUrl,
   fetchFamilyFeedback,
   fetchFamilyMessages,
   fetchFamilyNotifications,
@@ -52,7 +55,7 @@ const NAV_ITEMS = [
   { id: 'care-plans', label: 'Care Plans', icon: HeartHandshake, perm: 'CARE_PLANS' },
   { id: 'activities', label: 'Activities', icon: Sparkles, perm: 'ACTIVITIES' },
   { id: 'messages', label: 'Messages', icon: MessageSquare, perm: 'MESSAGES' },
-  // TODO: Re-enable once Cloudinary (private/authenticated delivery, backend-signed URLs) storage is integrated.
+  { id: 'documents', label: 'Documents', icon: FileText, perm: 'DOCUMENTS' },
   { id: 'feedback', label: 'Feedback', icon: ThumbsUp, perm: 'FEEDBACK' },
   { id: 'concerns', label: 'Concerns', icon: HelpCircle, perm: 'CONCERNS' },
   { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -105,7 +108,15 @@ const DASHBOARD_SECTION_CARDS = [
     circleClass: 'bg-cyan-600 text-white',
     ringClass: 'group-hover:ring-cyan-100',
   },
-  // TODO: Re-enable once Cloudinary (private/authenticated delivery, backend-signed URLs) storage is integrated.
+  {
+    id: 'documents',
+    title: 'Documents',
+    description: 'Shared care reports & letters',
+    icon: FileText,
+    perm: 'DOCUMENTS',
+    circleClass: 'bg-slate-700 text-white',
+    ringClass: 'group-hover:ring-slate-200',
+  },
   {
     id: 'feedback',
     title: 'Feedback',
@@ -285,7 +296,7 @@ export function FamilyPortalPage() {
       else if (tab === 'care-plans') res = await fetchFamilyCarePlans(suId);
       else if (tab === 'appointments') res = await fetchFamilyAppointments(suId);
       else if (tab === 'activities') res = await fetchFamilyActivities(suId);
-      // TODO: Re-enable once Cloudinary (private/authenticated delivery, backend-signed URLs) storage is integrated.
+      else if (tab === 'documents') res = await fetchFamilyDocuments(suId);
       else if (tab === 'messages') res = await fetchFamilyConversations(suId);
       else if (tab === 'feedback') res = await fetchFamilyFeedback(suId);
       else if (tab === 'concerns') res = await fetchFamilyConcerns(suId);
@@ -565,7 +576,8 @@ export function FamilyPortalPage() {
           {(activeTab === 'updates' ||
             activeTab === 'care-plans' ||
             activeTab === 'appointments' ||
-            activeTab === 'activities') && (
+            activeTab === 'activities' ||
+            activeTab === 'documents') && (
             <FamilySharedRecordsTab
               title={currentTabMeta?.label}
               currentLink={currentLink}
@@ -573,6 +585,25 @@ export function FamilyPortalPage() {
               tabData={tabData}
               formatDate={formatDate}
               formatDateTime={formatDateTime}
+              onOpenDocument={
+                activeTab === 'documents'
+                  ? async (doc) => {
+                      const tab = window.open('', '_blank', 'noopener,noreferrer');
+                      try {
+                        const res = await fetchFamilyDocumentUrl(selectedSuId, doc.id);
+                        const url = res?.data?.url;
+                        if (url && tab) {
+                          tab.location.href = url;
+                        } else if (tab) {
+                          tab.close();
+                        }
+                      } catch (err) {
+                        if (tab) tab.close();
+                        setError(err.message || 'Unable to open document.');
+                      }
+                    }
+                  : undefined
+              }
             />
           )}
 

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Loader2 } from 'lucide-react';
+import { ExternalLink, Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 export function FamilySharedRecordsTab({
   title,
@@ -10,6 +11,7 @@ export function FamilySharedRecordsTab({
   tabData,
   formatDate,
   formatDateTime,
+  onOpenDocument,
 }) {
   return (
     <Card className="border-slate-200 bg-white shadow-xs">
@@ -39,9 +41,22 @@ export function FamilySharedRecordsTab({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-navy-900">{item.title || item.originalFilename}</p>
-                <Badge variant="teal">
-                  {item.category || item.appointmentType || item.status || 'Shared'}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant="teal">
+                    {item.category || item.appointmentType || item.status || 'Shared'}
+                  </Badge>
+                  {onOpenDocument && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => onOpenDocument(item)}
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Open</span>
+                    </Button>
+                  )}
+                </div>
               </div>
               <p className="text-sm text-slate-700 whitespace-pre-line">
                 {item.summaryText ||

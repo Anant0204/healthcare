@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { cloudinaryStorage, isStorageConfigured } from '../config/cloudinary.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
-import { assertAssignedServiceUserAccess } from '../utils/assignmentAccess.js';
+import { assertAssignedServiceUserAccess, getAssignedServiceUserFilter } from '../utils/assignmentAccess.js';
 
 const FILE_SIGNATURES = {
   'image/jpeg': {
@@ -161,7 +161,7 @@ function assertHasAnyPermission(actor, requiredPerms) {
   }
 }
 
-function validateFileTypeAndMagicBytes(file) {
+export function validateFileTypeAndMagicBytes(file) {
   if (!file || !file.buffer || file.buffer.length === 0) {
     throw new AppError('A non-empty file is required.', 400, 'FILE_REQUIRED');
   }
@@ -186,7 +186,7 @@ function validateFileTypeAndMagicBytes(file) {
   return rule.resourceType;
 }
 
-const FILE_EXTENSIONS = {
+export const FILE_EXTENSIONS = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
@@ -194,7 +194,7 @@ const FILE_EXTENSIONS = {
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
 };
 
-function buildFolderPath(entityType, serviceUserId, staffProfileId) {
+export function buildFolderPath(entityType, serviceUserId, staffProfileId) {
   const root = env.CLOUDINARY_FOLDER_ROOT || 'beaumont-connect';
   const stage = env.NODE_ENV || 'development';
   const typeSegment = entityType.toLowerCase();
@@ -230,7 +230,7 @@ function serializeAttachment(row) {
   };
 }
 
-function resolveStorage(customStorage) {
+export function resolveStorage(customStorage) {
   if (customStorage) {
     return customStorage;
   }
@@ -240,24 +240,10 @@ function resolveStorage(customStorage) {
   return cloudinaryStorage;
 }
 
-export async function uploadAttachment(body, file, actor, prisma, customStorage) {
-  const config = ENTITY_CONFIG[body.entityType];
-  if (!config) {
-    throw new AppError('Unsupported entity type.', 400, 'INVALID_ENTITY_TYPE');
-  }
-
-  assertHasAnyPermission(actor, config.writePerms);
-  const { serviceUserId, staffProfileId } = await config.loadParent(body.entityId, prisma);
-
-  if (serviceUserId) {
-    await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
-  }
-
+export async function uploadBufferToStorage(file, folder, customStorage) {
   const storage = resolveStorage(customStorage);
   const resourceType = validateFileTypeAndMagicBytes(file);
   const checksumSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
-  const folder = buildFolderPath(body.entityType, serviceUserId, staffProfileId);
-  // Raw files keep their extension in the id so downloads get a usable file name.
   const extension = FILE_EXTENSIONS[file.mimetype];
   const publicId =
     resourceType === 'raw' ? `${crypto.randomUUID()}.${extension}` : crypto.randomUUID();
@@ -281,6 +267,32 @@ export async function uploadAttachment(body, file, actor, prisma, customStorage)
     throw new AppError('File storage is unavailable. Please try again later.', 502, 'STORAGE_UPLOAD_FAILED');
   }
 
+  return {
+    checksumSha256,
+    storageKey: uploaded.storageKey,
+    resourceType: uploaded.resourceType || resourceType,
+    sizeBytes: file.size ?? file.buffer.length,
+    originalFilename: file.originalname || 'upload',
+    mimeType: file.mimetype,
+  };
+}
+
+export async function uploadAttachment(body, file, actor, prisma, customStorage) {
+  const config = ENTITY_CONFIG[body.entityType];
+  if (!config) {
+    throw new AppError('Unsupported entity type.', 400, 'INVALID_ENTITY_TYPE');
+  }
+
+  assertHasAnyPermission(actor, config.writePerms);
+  const { serviceUserId, staffProfileId } = await config.loadParent(body.entityId, prisma);
+
+  if (serviceUserId) {
+    await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+  }
+
+  const folder = buildFolderPath(body.entityType, serviceUserId, staffProfileId);
+  const uploaded = await uploadBufferToStorage(file, folder, customStorage);
+
   const created = await prisma.attachment.create({
     data: {
       entityType: body.entityType,
@@ -290,13 +302,13 @@ export async function uploadAttachment(body, file, actor, prisma, customStorage)
       category: body.category,
       title: body.title,
       description: body.description,
-      originalFilename: file.originalname || 'upload',
-      mimeType: file.mimetype,
-      sizeBytes: file.size ?? file.buffer.length,
-      checksumSha256,
+      originalFilename: uploaded.originalFilename,
+      mimeType: uploaded.mimeType,
+      sizeBytes: uploaded.sizeBytes,
+      checksumSha256: uploaded.checksumSha256,
       storageProvider: 'CLOUDINARY',
       storageKey: uploaded.storageKey,
-      resourceType: uploaded.resourceType || resourceType,
+      resourceType: uploaded.resourceType,
       uploadedById: actor.id,
     },
     include: {
@@ -307,6 +319,60 @@ export async function uploadAttachment(body, file, actor, prisma, customStorage)
   });
 
   return serializeAttachment(created);
+}
+
+export async function getProfilePhotosBatch(query, actor, prisma, customStorage) {
+  const config = ENTITY_CONFIG[query.entityType];
+  if (!config) {
+    throw new AppError('Unsupported entity type.', 400, 'INVALID_ENTITY_TYPE');
+  }
+
+  assertHasAnyPermission(actor, config.viewPerms);
+
+  let targetIds = query.ids;
+  if (query.entityType === 'SERVICE_USER') {
+    const allowedIds = await getAssignedServiceUserFilter(actor, prisma);
+    if (allowedIds !== null) {
+      const allowedSet = new Set(allowedIds);
+      targetIds = targetIds.filter((id) => allowedSet.has(id));
+    }
+  }
+
+  if (targetIds.length === 0) {
+    return {};
+  }
+
+  const rows = await prisma.attachment.findMany({
+    where: {
+      entityType: query.entityType,
+      entityId: { in: targetIds },
+      category: 'PROFILE_PHOTO',
+      deletedAt: null,
+    },
+    orderBy: { createdAt: 'desc' },
+    distinct: ['entityId'],
+    select: {
+      entityId: true,
+      storageKey: true,
+      resourceType: true,
+      mimeType: true,
+    },
+  });
+
+  if (rows.length === 0) {
+    return {};
+  }
+
+  const storage = resolveStorage(customStorage);
+  const entries = await Promise.all(
+    rows.map(async (row) => {
+      const format = row.resourceType === 'raw' ? '' : FILE_EXTENSIONS[row.mimeType] || '';
+      const signed = await storage.signedUrl(row.storageKey, row.resourceType, 300, format);
+      return [row.entityId, signed];
+    })
+  );
+
+  return Object.fromEntries(entries);
 }
 
 export async function listAttachments(query, actor, prisma) {

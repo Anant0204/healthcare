@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -29,6 +29,10 @@ function getPolicyStatusVariant(status) {
 }
 
 export function PoliciesListPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'guidance' ? 'guidance' : 'policies';
+  const isGuidanceTab = activeTab === 'guidance';
+
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('policies:manage');
   const hasFullView = hasPermission('policies:view') || canManage;
@@ -51,21 +55,26 @@ export function PoliciesListPage() {
       setLoading(true);
       setError('');
       try {
+        const tabFilter = isGuidanceTab
+          ? { category: 'Guidance & Toolkit' }
+          : { excludeCategory: 'Guidance & Toolkit' };
+
         const requests = [
           fetchPolicies({
             page,
             limit: 10,
             status: hasFullView ? statusFilter : '',
-            category: categoryQuery,
+            category: isGuidanceTab ? 'Guidance & Toolkit' : categoryQuery,
+            ...(!isGuidanceTab ? { excludeCategory: 'Guidance & Toolkit' } : {}),
             search: searchQuery,
           }),
         ];
         if (hasFullView) {
           requests.push(
-            fetchPolicies({ page: 1, limit: 1 }),
-            fetchPolicies({ page: 1, limit: 1, status: 'ACTIVE' }),
-            fetchPolicies({ page: 1, limit: 1, status: 'UNDER_REVIEW' }),
-            fetchPolicies({ page: 1, limit: 1, status: 'DRAFT' })
+            fetchPolicies({ page: 1, limit: 1, ...tabFilter }),
+            fetchPolicies({ page: 1, limit: 1, status: 'ACTIVE', ...tabFilter }),
+            fetchPolicies({ page: 1, limit: 1, status: 'UNDER_REVIEW', ...tabFilter }),
+            fetchPolicies({ page: 1, limit: 1, status: 'DRAFT', ...tabFilter })
           );
         }
 
@@ -99,7 +108,7 @@ export function PoliciesListPage() {
     return () => {
       active = false;
     };
-  }, [page, searchQuery, categoryQuery, statusFilter, hasFullView]);
+  }, [page, searchQuery, categoryQuery, statusFilter, hasFullView, isGuidanceTab]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -175,14 +184,39 @@ export function PoliciesListPage() {
           canManage &&
           !isDemoMode && (
             <Button asChild>
-              <Link to="/policies/new">
+              <Link to={isGuidanceTab ? '/policies/new?tab=guidance' : '/policies/new'}>
                 <Plus className="h-4 w-4" />
-                <span>Create Policy</span>
+                <span>{isGuidanceTab ? 'Add Guidance' : 'Create Policy'}</span>
               </Link>
             </Button>
           )
         }
       />
+
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+        <Button
+          type="button"
+          variant={activeTab === 'policies' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => {
+            setPage(1);
+            setSearchParams({});
+          }}
+        >
+          Policies
+        </Button>
+        <Button
+          type="button"
+          variant={activeTab === 'guidance' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => {
+            setPage(1);
+            setSearchParams({ tab: 'guidance' });
+          }}
+        >
+          Guidance &amp; Toolkit
+        </Button>
+      </div>
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>

@@ -32,3 +32,13 @@ export async function deleteAttachment(id) {
   });
   return res?.data?.attachment;
 }
+
+export async function getProfilePhotos(entityType, ids) {
+  if (!ids?.length) return {};
+  const params = new URLSearchParams({
+    entityType,
+    ids: ids.slice(0, 50).join(','),
+  });
+  const res = await apiRequest(`/attachments/profile-photos?${params.toString()}`);
+  return res?.data?.photos || {};
+}

@@ -115,6 +115,51 @@ export const getFamilyDocuments = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { items } });
 });
 
+export const getFamilyDocumentUrl = asyncHandler(async (req, res) => {
+  const data = await familyService.familyGetDocumentUrl({
+    serviceUserId: req.params.serviceUserId,
+    docId: req.params.docId,
+    familyAccountId: req.familyAccount.id,
+    customStorage: req.app.locals.storage,
+  });
+  res.json({ success: true, data });
+});
+
+export const postStaffFamilyDocument = asyncHandler(async (req, res) => {
+  const item = await familyService.staffUploadFamilyDocument({
+    serviceUserId: req.params.serviceUserId,
+    body: req.body,
+    file: req.file,
+    actor: req.user,
+    customStorage: req.app.locals.storage,
+  });
+  res.status(201).json({ success: true, data: { item } });
+});
+
+export const getStaffFamilyDocuments = asyncHandler(async (req, res) => {
+  const items = await familyService.staffListFamilyDocuments(req.params.serviceUserId, req.user);
+  res.json({ success: true, data: { items } });
+});
+
+export const patchStaffPublishFamilyDocument = asyncHandler(async (req, res) => {
+  const item = await familyService.staffPublishFamilyDocument(req.params.id, req.user);
+  res.json({ success: true, data: { item } });
+});
+
+export const patchStaffWithdrawFamilyDocument = asyncHandler(async (req, res) => {
+  const item = await familyService.staffWithdrawFamilyDocument(req.params.id, req.user);
+  res.json({ success: true, data: { item } });
+});
+
+export const getStaffFamilyDocumentUrl = asyncHandler(async (req, res) => {
+  const data = await familyService.staffGetFamilyDocumentUrl(
+    req.params.id,
+    req.user,
+    req.app.locals.storage
+  );
+  res.json({ success: true, data });
+});
+
 export const getFamilyConversations = asyncHandler(async (req, res) => {
   const items = await familyService.listFamilyConversations(req.familyLink.id);
   res.json({ success: true, data: { items } });

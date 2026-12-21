@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
 export function DailyCareNoteFormPage() {
@@ -33,6 +34,7 @@ export function DailyCareNoteFormPage() {
   });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingPhotos, setPendingPhotos] = useState([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -83,9 +85,26 @@ export function DailyCareNoteFormPage() {
         activityAt: new Date(form.activityAt).toISOString(),
         escalationNotes: form.escalationNotes || null,
       });
+
+      let uploadWarning = '';
+      if (pendingPhotos.length > 0) {
+        const res = await uploadPendingFiles({
+          files: pendingPhotos,
+          entityType: 'DAILY_CARE_NOTE',
+          entityId: saved.id,
+          category: 'PHOTO',
+        });
+        if (!res.ok) {
+          uploadWarning = `Saved, but the photo/file could not be uploaded: ${res.error}. You can add it on this page.`;
+        }
+      }
+
       navigate(`/daily-care-notes/${saved.id}`, {
         replace: true,
-        state: { flash: 'Daily care note recorded.' },
+        state: {
+          flash: 'Daily care note recorded.',
+          ...(uploadWarning ? { warningMessage: uploadWarning } : {}),
+        },
       });
     } catch (err) {
       setError(err.message || 'Failed to record daily care note.');
@@ -232,6 +251,18 @@ export function DailyCareNoteFormPage() {
                   />
                 </FormField>
               )}
+
+              <PendingFilePicker
+                id="dcn-pending-photos"
+                label="Add photos"
+                accept="images"
+                multiple
+                maxFiles={5}
+                files={pendingPhotos}
+                onChange={setPendingPhotos}
+                disabled={isDemoMode || submitting}
+                helperText="Optional. Up to 5 images (JPG, PNG, or WEBP)."
+              />
             </CardContent>
           </Card>
 

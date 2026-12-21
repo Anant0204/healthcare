@@ -25,6 +25,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { ProfilePhoto } from '@/components/attachments/ProfilePhoto';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
+import { listAttachments } from '@/services/attachmentService';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -69,7 +71,7 @@ export function StaffDetailPage() {
   const [linkingUser, setLinkingUser] = useState(false);
 
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(location.state?.warningMessage || '');
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
 
   const [showDocForm, setShowDocForm] = useState(false);
@@ -77,6 +79,8 @@ export function StaffDetailPage() {
   const [docForm, setDocForm] = useState(EMPTY_DOC_FORM);
   const [docFieldErrors, setDocFieldErrors] = useState({});
   const [docSubmitting, setDocSubmitting] = useState(false);
+  const [docPendingFiles, setDocPendingFiles] = useState([]);
+  const [docFileCounts, setDocFileCounts] = useState({});
   const [archiveConfirmDoc, setArchiveConfirmDoc] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -84,7 +88,7 @@ export function StaffDetailPage() {
 
   const loadData = async () => {
     setLoading(true);
-    setError('');
+    setError((prev) => prev);
     try {
       const [staffData, linkable] = await Promise.all([
         fetchStaffById(id),
@@ -92,6 +96,21 @@ export function StaffDetailPage() {
       ]);
       setStaff(staffData);
       setLinkableUsers(linkable || []);
+      if (staffData?.documents?.length) {
+        const countEntries = await Promise.all(
+          staffData.documents.map(async (d) => {
+            try {
+              const list = await listAttachments('STAFF_DOCUMENT', d.id);
+              return [d.id, list.length];
+            } catch {
+              return [d.id, 0];
+            }
+          })
+        );
+        setDocFileCounts(Object.fromEntries(countEntries));
+      } else {
+        setDocFileCounts({});
+      }
     } catch (err) {
       setError(err.message || 'Unable to load staff profile.');
     } finally {
@@ -188,12 +207,28 @@ export function StaffDetailPage() {
         await updateStaffDocument(id, editingDocId, payload);
         setSuccessMsg('Staff document updated.');
       } else {
-        await createStaffDocument(id, payload);
+        const createdDoc = await createStaffDocument(id, payload);
+        const docId = createdDoc?.id || createdDoc?.document?.id;
+        if (docId && docPendingFiles.length > 0) {
+          const res = await uploadPendingFiles({
+            files: docPendingFiles,
+            entityType: 'STAFF_DOCUMENT',
+            entityId: docId,
+            category: 'GENERAL',
+            titlePrefix: payload.title,
+          });
+          if (!res.ok) {
+            setError(
+              `Saved, but the photo/file could not be uploaded: ${res.error}. You can add it on this page.`
+            );
+          }
+        }
         setSuccessMsg('Staff document added.');
       }
       setShowDocForm(false);
       setEditingDocId(null);
       setDocForm(EMPTY_DOC_FORM);
+      setDocPendingFiles([]);
       await loadData();
     } catch (err) {
       const mapped = extractFieldErrors(err);
@@ -248,7 +283,9 @@ export function StaffDetailPage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setSelectedDocForFiles(row)}>
             <FileText className="h-3.5 w-3.5" />
-            <span>Files</span>
+            <span>
+              Files{(docFileCounts[row.id] || 0) > 0 ? ` (${docFileCounts[row.id]})` : ''}
+            </span>
           </Button>
           {canManage && !isDemoMode ? (
             <>
@@ -569,6 +606,17 @@ export function StaffDetailPage() {
                       onChange={(e) => setDocForm((p) => ({ ...p, notes: e.target.value }))}
                     />
                   </FormField>
+                  {!editingDocId && (
+                    <PendingFilePicker
+                      id="docPendingFile"
+                      label="Attach Document (Optional)"
+                      accept="all"
+                      files={docPendingFiles}
+                      onChange={setDocPendingFiles}
+                      disabled={docSubmitting}
+                      helperText="Optional. JPG, PNG, WEBP, PDF, or DOCX."
+                    />
+                  )}
                   <div className="flex justify-end gap-2">
                     <Button
                       type="button"

@@ -22,7 +22,7 @@ export function DailyCareNoteDetailPage() {
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(location.state?.warningMessage || '');
   const [success, setSuccess] = useState(location.state?.flash || '');
 
   useEffect(() => {

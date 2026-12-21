@@ -14,7 +14,7 @@ function sha256(text) {
 
 export async function listPolicies(query, actor, prisma) {
   requireDb(prisma);
-  const { page = 1, limit = 10, status, category, search = '' } = query;
+  const { page = 1, limit = 10, status, category, excludeCategory, search = '' } = query;
   const perms = new Set(actor?.permissions || []);
   const hasFullView = perms.has('policies:view') || perms.has('policies:manage');
 
@@ -25,7 +25,16 @@ export async function listPolicies(query, actor, prisma) {
     where.status = status;
   }
 
-  if (category) where.category = { contains: category, mode: 'insensitive' };
+  if (category && excludeCategory) {
+    where.AND = [
+      { category: { contains: category, mode: 'insensitive' } },
+      { category: { not: excludeCategory } },
+    ];
+  } else if (category) {
+    where.category = { contains: category, mode: 'insensitive' };
+  } else if (excludeCategory) {
+    where.category = { not: excludeCategory };
+  }
   if (search) {
     where.OR = [
       { policyCode: { contains: search, mode: 'insensitive' } },

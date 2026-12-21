@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost, apiPut } from './apiClient';
+import { apiGet, apiPatch, apiPost, apiPut, apiRequest } from './apiClient';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 let familyAccessToken = null;
@@ -93,6 +93,8 @@ export const fetchFamilyCarePlans = (suId) => familyRequest(`/family/service-use
 export const fetchFamilyAppointments = (suId) => familyRequest(`/family/service-users/${suId}/appointments`);
 export const fetchFamilyActivities = (suId) => familyRequest(`/family/service-users/${suId}/activities`);
 export const fetchFamilyDocuments = (suId) => familyRequest(`/family/service-users/${suId}/documents`);
+export const fetchFamilyDocumentUrl = (suId, docId) =>
+  familyRequest(`/family/service-users/${suId}/documents/${docId}/url`);
 export const fetchFamilyConversations = (suId) => familyRequest(`/family/service-users/${suId}/conversations`);
 export const createFamilyConversation = (suId, body) =>
   familyRequest(`/family/service-users/${suId}/conversations`, { method: 'POST', body: JSON.stringify(body) });
@@ -129,3 +131,13 @@ export const staffFetchConversation = (convId) => apiGet(`/staff/family/conversa
 export const staffReplyConversation = (convId, body) => apiPost(`/staff/family/conversations/${convId}/messages`, body);
 export const staffFetchFamilyFeedback = () => apiGet('/staff/family/feedback');
 export const staffRespondFamilyFeedback = (id, body) => apiPatch(`/staff/family/feedback/${id}`, body);
+export const staffListFamilyDocuments = (suId) => apiGet(`/staff/family/service-users/${suId}/documents`);
+export const staffUploadFamilyDocument = (suId, formData) =>
+  apiRequest(
+    `/staff/family/service-users/${suId}/documents`,
+    { method: 'POST', body: formData },
+    { timeoutMs: 120000 }
+  );
+export const staffPublishFamilyDocument = (id) => apiPatch(`/staff/family/documents/${id}/publish`);
+export const staffWithdrawFamilyDocument = (id) => apiPatch(`/staff/family/documents/${id}/withdraw`);
+export const staffGetFamilyDocumentUrl = (id) => apiGet(`/staff/family/documents/${id}/url`);

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { fetchServiceUsers } from '@/services/serviceUserService';
+import { getProfilePhotos } from '@/services/attachmentService';
+import { Avatar } from '@/components/attachments/Avatar';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -22,6 +24,7 @@ export function ServiceUsersListPage() {
   const canCreate = hasPermission('service_users:create');
 
   const [items, setItems] = useState([]);
+  const [photos, setPhotos] = useState({});
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -45,6 +48,14 @@ export function ServiceUsersListPage() {
         if (active) {
           setItems(data.items);
           setPagination(data.pagination);
+          const ids = (data.items || []).map((r) => r.id);
+          if (ids.length > 0) {
+            getProfilePhotos('SERVICE_USER', ids)
+              .then((map) => active && setPhotos(map))
+              .catch(() => active && setPhotos({}));
+          } else {
+            setPhotos({});
+          }
         }
       } catch (err) {
         if (active) {
@@ -80,13 +91,16 @@ export function ServiceUsersListPage() {
       key: 'name',
       header: 'Full Name',
       render: (row) => (
-        <div>
-          <p className="font-medium text-navy-900">
-            {row.firstName} {row.lastName}
-          </p>
-          {row.preferredName && (
-            <p className="text-xs text-slate-500">Known as: {row.preferredName}</p>
-          )}
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Avatar src={photos[row.id]?.url} name={`${row.firstName} ${row.lastName}`} />
+          <div className="min-w-0">
+            <p className="truncate font-medium text-navy-900">
+              {row.firstName} {row.lastName}
+            </p>
+            {row.preferredName && (
+              <p className="truncate text-xs text-slate-500">Known as: {row.preferredName}</p>
+            )}
+          </div>
         </div>
       ),
     },

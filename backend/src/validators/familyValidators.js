@@ -192,3 +192,20 @@ export const respondFamilyFeedbackSchema = z.object({
   status: z.enum(['OPEN', 'IN_REVIEW', 'RESPONDED', 'CLOSED']),
   staffResponse: optionalNullableString(4000),
 });
+
+export const familyDocIdParamSchema = z.object({
+  serviceUserId: z.string().uuid('Valid serviceUserId is required.'),
+  docId: z.string().uuid('Valid docId is required.'),
+});
+
+export const uploadFamilyDocBodySchema = z.object({
+  title: z.string().trim().min(1, 'Title is required.').max(200),
+  category: z.string().trim().min(1).max(80).default('GENERAL'),
+  description: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .nullable()
+    .transform((v) => (v === '' || v === undefined ? null : v)),
+});
