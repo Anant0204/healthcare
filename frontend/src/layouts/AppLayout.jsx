@@ -21,7 +21,7 @@ export function AppLayout() {
             <Eye className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
             <p className="min-w-0 break-words">
               <span className="font-semibold">DEMO MODE (Read-Only):</span>{' '}
-              You are exploring Beaumont Ridge with a restricted demonstration account. Administrative changes are disabled and no real patient, staff, or medication records are exposed.
+              You are exploring Beaumont Connect with a restricted demonstration account. Administrative changes are disabled and no real patient, staff, or medication records are exposed.
             </p>
           </div>
         )}

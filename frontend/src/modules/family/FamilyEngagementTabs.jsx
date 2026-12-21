@@ -25,7 +25,7 @@ export function FamilyFeedbackTab({
         <CardDescription>
           {isConcerns
             ? 'Your concerns are logged securely for management review and follow-up.'
-            : 'Share compliments or suggestions with the Beaumont Ridge team.'}
+            : 'Share compliments or suggestions with the Beaumont Connect team.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

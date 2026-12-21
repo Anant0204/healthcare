@@ -4,7 +4,7 @@ import { disconnectPrisma } from './config/prisma.js';
 import { attachForumSocket } from './realtime/forumSocket.js';
 
 const server = app.listen(env.PORT, () => {
-  console.log(`Beaumont Ridge API running on port ${env.PORT} (${env.NODE_ENV})`);
+  console.log(`Beaumont Connect API running on port ${env.PORT} (${env.NODE_ENV})`);
 });
 
 const io = attachForumSocket(server, app);

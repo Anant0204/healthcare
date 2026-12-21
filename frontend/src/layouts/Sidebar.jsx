@@ -39,10 +39,10 @@ function SidebarContent({ collapsed, onNavigate }) {
           {!collapsed && (
             <div className="min-w-0 leading-tight">
               <p className="truncate text-sm font-bold tracking-wide text-white uppercase">
-                Beaumont Ridge
+                Beaumont
               </p>
               <p className="truncate text-[10px] tracking-[0.16em] text-sky-300 uppercase">
-                Care Group
+                Connect
               </p>
             </div>
           )}

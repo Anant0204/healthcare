@@ -43,7 +43,7 @@ if (env.NODE_ENV !== 'test') {
 app.get('/', (_req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Beaumont Ridge Complex Care Management System API',
+    message: 'Beaumont Connect API',
     health: '/api/health',
   });
 });

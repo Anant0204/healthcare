@@ -151,10 +151,10 @@ export function LoginPage() {
         <div className="flex flex-col items-center text-center space-y-2">
           <BeaumontLogo size={56} variant="light" className="drop-shadow-xs" />
           <h1 className="text-2xl font-bold tracking-wider text-navy-900 uppercase">
-            Beaumont Ridge
+            Beaumont
           </h1>
           <p className="text-xs font-medium tracking-[0.22em] text-slate-600 uppercase">
-            Care Group
+            Connect
           </p>
         </div>
 
@@ -187,7 +187,7 @@ export function LoginPage() {
                     id="login-email"
                     type="email"
                     autoComplete="email"
-                    placeholder="name@beaumontridge.org"
+                    placeholder="name@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="pl-9"
