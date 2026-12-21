@@ -123,6 +123,7 @@ model User {
   createdAudits        AuditRecord[]  @relation("AuditCreatedBy")
   updatedAudits        AuditRecord[]  @relation("AuditUpdatedBy")
   createdAuditFindings AuditFinding[] @relation("AuditFindingCreatedBy")
+  financeEntries FinanceEntry[] @relation("FinanceEntryCreatedBy")
   // Group 3B — Audit Builder
   createdAuditTemplates AuditTemplate[] @relation("AuditTemplateCreatedBy")
   updatedAuditTemplates AuditTemplate[] @relation("AuditTemplateUpdatedBy")
@@ -229,6 +230,7 @@ model ServiceUser {
   medicationRecords     MedicationRecord[]
   marAdministrations    MedicationAdministration[]
   diagnoses             ServiceUserDiagnosis[]
+  financeEntries FinanceEntry[]
   stockCounts           MedicationStockCount[]
   medicationReviews     MedicationReview[]
   complianceRecords     ComplianceRecord[]
@@ -1179,6 +1181,22 @@ model AuditAnswer {
 
   @@index([auditId, sectionOrder, questionOrder])
   @@map("audit_answers")
+}
+
+model FinanceEntry {
+  id            String       @id @default(uuid())
+  serviceUserId String?
+  serviceUser   ServiceUser? @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  entryDate     DateTime     @db.Date
+  description   String
+  type          String
+  amount        Decimal      @db.Decimal(10, 2)
+  createdById   String
+  createdBy     User         @relation("FinanceEntryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt     DateTime     @default(now())
+
+  @@index([serviceUserId, entryDate])
+  @@map("finance_entries")
 }
 
 model AuditRecord {

@@ -111,6 +111,7 @@ const KeyWorkerReportDetailPage = lazyNamed(
   () => import('@/modules/keyWorkerReports/KeyWorkerReportDetailPage'),
   'KeyWorkerReportDetailPage'
 );
+const FinancePage = lazyNamed(() => import('@/modules/finance/FinancePage'), 'FinancePage');
 const RecruitmentListPage = lazyNamed(
   () => import('@/modules/recruitment/RecruitmentListPage'),
   'RecruitmentListPage'
@@ -206,6 +207,7 @@ export function AppRoutes() {
     'supervisions',
     'my-supervisions',
     'key-worker-reports',
+    'finance',
   ]);
   const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
     (mod) => !implementedIds.has(mod.id)
@@ -315,6 +317,14 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="daily_care_notes:view">
               <KeyWorkerReportDetailPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/finance"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <FinancePage />
             </PermissionRoute>
           }
         />
