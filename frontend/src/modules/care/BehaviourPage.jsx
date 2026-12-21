@@ -107,7 +107,7 @@ export function BehaviourPage() {
         title="Behaviour Monitoring"
         description="Structured ABC charts (Antecedent, Behaviour, Consequence) and de-escalation tracking."
         badge={<Badge variant="teal">ABC Charts</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add ABC Record"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add ABC Record"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -122,7 +122,7 @@ export function BehaviourPage() {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New ABC Behaviour Record">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New ABC Behaviour Record">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><LineChart className="h-4 w-4 text-fuchsia-600" /><span>Record ABC Behaviour Entry</span></CardTitle></CardHeader>
         <CardContent>
@@ -141,14 +141,14 @@ export function BehaviourPage() {
               </FormField>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <FormField id="bh-a" label="Antecedent (What happened before)" required>
-                <Textarea id="bh-a" rows={2} value={form.antecedent} onChange={(e) => setForm({ ...form, antecedent: e.target.value })} required />
+              <FormField id="bh-a" label="Antecedent (What happened before)" hint="At least 3 characters" required>
+                <Textarea id="bh-a" rows={2} value={form.antecedent} onChange={(e) => setForm({ ...form, antecedent: e.target.value })} minLength={3} maxLength={2000} required />
               </FormField>
-              <FormField id="bh-b" label="Behaviour (Observed action)" required>
-                <Textarea id="bh-b" rows={2} value={form.behaviour} onChange={(e) => setForm({ ...form, behaviour: e.target.value })} required />
+              <FormField id="bh-b" label="Behaviour (Observed action)" hint="At least 3 characters" required>
+                <Textarea id="bh-b" rows={2} value={form.behaviour} onChange={(e) => setForm({ ...form, behaviour: e.target.value })} minLength={3} maxLength={2000} required />
               </FormField>
-              <FormField id="bh-c" label="Consequence (What happened after)" required>
-                <Textarea id="bh-c" rows={2} value={form.consequence} onChange={(e) => setForm({ ...form, consequence: e.target.value })} required />
+              <FormField id="bh-c" label="Consequence (What happened after)" hint="At least 3 characters" required>
+                <Textarea id="bh-c" rows={2} value={form.consequence} onChange={(e) => setForm({ ...form, consequence: e.target.value })} minLength={3} maxLength={2000} required />
               </FormField>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

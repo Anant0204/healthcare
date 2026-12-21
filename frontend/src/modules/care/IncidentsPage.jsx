@@ -175,7 +175,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
         title={cfg.title}
         description={cfg.description}
         badge={<Badge variant="danger">Governance</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Report"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Report"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -248,7 +248,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Report">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Report">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-600" /><span>Submit {cfg.title}</span></CardTitle></CardHeader>
         <CardContent>
@@ -275,15 +275,15 @@ export function IncidentsPage({ mode = 'incidents' }) {
               </FormField>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField id="inc-title" label="Incident Title" required>
-                <Input id="inc-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+              <FormField id="inc-title" label="Incident Title" hint="At least 3 characters" required>
+                <Input id="inc-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} minLength={3} maxLength={150} required />
               </FormField>
               <FormField id="inc-ref" label="Safeguarding / External Referral Ref">
                 <Input id="inc-ref" value={form.safeguardingReferralRef} onChange={(e) => setForm({ ...form, safeguardingReferralRef: e.target.value })} />
               </FormField>
             </div>
-            <FormField id="inc-desc" label="Detailed Description" required>
-              <Textarea id="inc-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required />
+            <FormField id="inc-desc" label="Detailed Description" hint="At least 5 characters" required>
+              <Textarea id="inc-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} minLength={5} maxLength={4000} required />
             </FormField>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField id="inc-imm" label="Immediate Action Taken">

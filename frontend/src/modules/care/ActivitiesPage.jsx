@@ -134,7 +134,7 @@ export function ActivitiesPage() {
         title="Activities & Social Engagement"
         description="Record activities, social events, engagement levels, and control Family Portal sharing."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Activity"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Activity"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -149,17 +149,17 @@ export function ActivitiesPage() {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Activity">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Activity">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-amber-500" /><span>Record Activity / Social Event</span></CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <FormField id="act-title" label="Activity Title" required>
-                <Input id="act-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Afternoon garden walk" required />
+              <FormField id="act-title" label="Activity Title" hint="At least 2 characters" required>
+                <Input id="act-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Afternoon garden walk" minLength={2} maxLength={150} required />
               </FormField>
-              <FormField id="act-cat" label="Category" required>
-                <Input id="act-cat" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} required />
+              <FormField id="act-cat" label="Category" hint="At least 2 characters" required>
+                <Input id="act-cat" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} minLength={2} maxLength={80} required />
               </FormField>
               <FormField id="act-eng" label="Engagement">
                 <Select id="act-eng" value={form.engagementLevel} onChange={(e) => setForm({ ...form, engagementLevel: e.target.value })}>

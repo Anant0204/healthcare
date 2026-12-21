@@ -125,7 +125,7 @@ export function DailyChecksPage() {
         title="Tasks & Daily Checks"
         description="Daily tasks, routine safety & care checks, and outstanding task completion."
         badge={<Badge variant="teal">Daily Checks</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Task"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Task"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -140,7 +140,7 @@ export function DailyChecksPage() {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Daily Check Task">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Daily Check Task">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><CheckSquare className="h-4 w-4 text-sky-500" /><span>Add Daily Task / Check</span></CardTitle></CardHeader>
         <CardContent>
@@ -157,11 +157,11 @@ export function DailyChecksPage() {
                   <option value="NIGHT">Night</option>
                 </Select>
               </FormField>
-              <FormField id="dc-cat" label="Category" required>
-                <Input id="dc-cat" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} required />
+              <FormField id="dc-cat" label="Category" hint="At least 2 characters" required>
+                <Input id="dc-cat" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} minLength={2} maxLength={80} required />
               </FormField>
-              <FormField id="dc-title" label="Task / Check Title" required>
-                <Input id="dc-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Room safety & call bell check" required />
+              <FormField id="dc-title" label="Task / Check Title" hint="At least 2 characters" required>
+                <Input id="dc-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Room safety & call bell check" minLength={2} maxLength={150} required />
               </FormField>
             </div>
             <FormField id="dc-notes" label="Notes">

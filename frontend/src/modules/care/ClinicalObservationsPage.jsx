@@ -200,7 +200,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         title={cfg.title}
         description={cfg.description}
         badge={<Badge variant="teal">Clinical Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Observation"><div className="flex items-center gap-2">
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Observation"><div className="flex items-center gap-2">
             {mode === 'clinical' && (
               <Button variant="outline" size="sm" asChild>
                 <Link to="/care/appointments">Clinical Appointments</Link>
@@ -291,7 +291,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Observation">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Observation">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -313,8 +313,8 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
               <FormField id="co-time" label="Recorded At" required>
                 <Input id="co-time" type="datetime-local" value={form.recordedAt} onChange={(e) => setForm({ ...form, recordedAt: e.target.value })} required />
               </FormField>
-              <FormField id="co-title" label="Summary Title" required>
-                <Input id="co-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Morning observations" required />
+              <FormField id="co-title" label="Summary Title" hint="At least 2 characters" required>
+                <Input id="co-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Morning observations" minLength={2} maxLength={150} required />
               </FormField>
               <FormField id="co-temp" label="Temp (°C)">
                 <Input id="co-temp" type="number" step="0.1" value={form.temperatureC} onChange={(e) => setForm({ ...form, temperatureC: e.target.value })} placeholder="36.8" />
@@ -333,8 +333,8 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
               </FormField>
             </div>
 
-            <FormField id="co-notes" label="Observation Notes" required>
-              <Textarea id="co-notes" rows={3} value={form.observationNotes} onChange={(e) => setForm({ ...form, observationNotes: e.target.value })} required />
+            <FormField id="co-notes" label="Observation Notes" hint="At least 3 characters" required>
+              <Textarea id="co-notes" rows={3} value={form.observationNotes} onChange={(e) => setForm({ ...form, observationNotes: e.target.value })} minLength={3} maxLength={4000} required />
             </FormField>
 
             <label className="inline-flex items-center gap-2 text-sm text-slate-700">

@@ -122,7 +122,7 @@ export function PersonalCarePage() {
         title="Personal Care"
         description="Personal care records, hygiene support, daily living activities, and independence monitoring."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Record"><Button variant="outline" size="sm" asChild>
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Record"><Button variant="outline" size="sm" asChild>
             <Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link>
           </Button></CareHeaderActions>}
       />
@@ -181,7 +181,7 @@ export function PersonalCarePage() {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Personal Care Record">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Personal Care Record">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><Bath className="h-4 w-4 text-cyan-600" /><span>Record Personal Care Support</span></CardTitle>
@@ -210,8 +210,8 @@ export function PersonalCarePage() {
               <FormField id="pc-ind" label="Independence Monitoring Notes">
                 <Textarea id="pc-ind" rows={2} value={form.independenceNotes} onChange={(e) => setForm({ ...form, independenceNotes: e.target.value })} />
               </FormField>
-              <FormField id="pc-notes" label="Support & Hygiene Notes" required>
-                <Textarea id="pc-notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} required />
+              <FormField id="pc-notes" label="Support & Hygiene Notes" hint="At least 3 characters" required>
+                <Textarea id="pc-notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} minLength={3} maxLength={2000} required />
               </FormField>
             </div>
             <label className="inline-flex items-center gap-2 text-sm text-slate-700">

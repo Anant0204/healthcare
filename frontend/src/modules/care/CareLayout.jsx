@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Plus, X } from 'lucide-react';
+import { AlertCircle, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
@@ -45,7 +45,7 @@ export function CareServiceUserBar({ serviceUsers, selectedId, onSelect, allowAl
   );
 }
 
-export function CareEntrySheet({ open, onClose, title = 'New Entry', children }) {
+export function CareEntrySheet({ open, onClose, title = 'New Entry', error = '', children }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
@@ -77,7 +77,15 @@ export function CareEntrySheet({ open, onClose, title = 'New Entry', children })
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">{children}</div>
+        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+          {error && (
+            <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{error}</span>
+            </div>
+          )}
+          {children}
+        </div>
       </div>
     </div>
   );

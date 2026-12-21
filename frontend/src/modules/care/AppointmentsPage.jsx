@@ -139,7 +139,7 @@ export function AppointmentsPage() {
         title="Health Visits & Appointments"
         description="Manage health visits, clinical appointments, outcomes, and authorised Family Portal visibility."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Appointment"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Appointment"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -154,17 +154,17 @@ export function AppointmentsPage() {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Appointment">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Appointment">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><CalendarClock className="h-4 w-4 text-indigo-600" /><span>Schedule Appointment / Health Visit</span></CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <FormField id="ap-title" label="Title" required>
-                <Input id="ap-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Dental Checkup" required />
+              <FormField id="ap-title" label="Title" hint="At least 2 characters" required>
+                <Input id="ap-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Dental Checkup" minLength={2} maxLength={150} required />
               </FormField>
-              <FormField id="ap-type" label="Appointment Type" required>
-                <Input id="ap-type" value={form.appointmentType} onChange={(e) => setForm({ ...form, appointmentType: e.target.value })} required />
+              <FormField id="ap-type" label="Appointment Type" hint="At least 2 characters" required>
+                <Input id="ap-type" value={form.appointmentType} onChange={(e) => setForm({ ...form, appointmentType: e.target.value })} minLength={2} maxLength={80} required />
               </FormField>
               <FormField id="ap-time" label="Starts At" required>
                 <Input id="ap-time" type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required />

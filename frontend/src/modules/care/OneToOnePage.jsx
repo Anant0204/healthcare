@@ -107,7 +107,7 @@ export function OneToOnePage() {
         title="One-to-One Support"
         description="Dedicated 1:1 support sessions, duration tracking, goals, and progress notes."
         badge={<Badge variant="teal">Support Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Session"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Session"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -122,7 +122,7 @@ export function OneToOnePage() {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New One-to-One Session">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New One-to-One Session">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><Users className="h-4 w-4 text-lime-600" /><span>Record One-to-One Session</span></CardTitle></CardHeader>
         <CardContent>
@@ -134,12 +134,12 @@ export function OneToOnePage() {
               <FormField id="oo-dur" label="Duration (minutes)" required>
                 <Input id="oo-dur" type="number" min="1" max="720" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} required />
               </FormField>
-              <FormField id="oo-focus" label="Support Focus" required>
-                <Input id="oo-focus" value={form.supportFocus} onChange={(e) => setForm({ ...form, supportFocus: e.target.value })} placeholder="e.g. Community access & budgeting" required />
+              <FormField id="oo-focus" label="Support Focus" hint="At least 3 characters" required>
+                <Input id="oo-focus" value={form.supportFocus} onChange={(e) => setForm({ ...form, supportFocus: e.target.value })} placeholder="e.g. Community access & budgeting" minLength={3} maxLength={200} required />
               </FormField>
             </div>
-            <FormField id="oo-sum" label="Session Summary" required>
-              <Textarea id="oo-sum" rows={2} value={form.sessionSummary} onChange={(e) => setForm({ ...form, sessionSummary: e.target.value })} required />
+            <FormField id="oo-sum" label="Session Summary" hint="At least 5 characters" required>
+              <Textarea id="oo-sum" rows={2} value={form.sessionSummary} onChange={(e) => setForm({ ...form, sessionSummary: e.target.value })} minLength={5} maxLength={4000} required />
             </FormField>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField id="oo-prog" label="Progress Notes">

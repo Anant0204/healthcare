@@ -112,7 +112,7 @@ export function HandoverPage() {
         title="Daily Handover"
         description="Incoming & outgoing handovers, important updates, outstanding tasks, risks & concerns, and shift summaries."
         badge={<Badge variant="teal">Shift Continuity</Badge>}
-        actions={<CareHeaderActions onAdd={() => setFormOpen(true)} addLabel="Add Handover"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Handover"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -178,7 +178,7 @@ export function HandoverPage() {
         </CardContent>
       </Card>
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} title="New Shift Handover">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Shift Handover">
       <Card>
         <CardHeader><CardTitle className="flex items-center gap-2"><ArrowLeftRight className="h-4 w-4 text-teal-600" /><span>Record Shift Handover</span></CardTitle></CardHeader>
         <CardContent>
@@ -202,8 +202,8 @@ export function HandoverPage() {
                 </Select>
               </FormField>
             </div>
-            <FormField id="ho-sum" label="Shift Summary" required>
-              <Textarea id="ho-sum" rows={2} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} required />
+            <FormField id="ho-sum" label="Shift Summary" hint="At least 5 characters" required>
+              <Textarea id="ho-sum" rows={2} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} minLength={5} maxLength={4000} required />
             </FormField>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <FormField id="ho-upd" label="Important Updates">

@@ -1,5 +1,26 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE_URL = import.meta.env?.VITE_API_BASE_URL || '/api';
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
+
+export function formatApiErrorMessage(data, status) {
+  if (
+    data?.error?.code === 'VALIDATION_ERROR' &&
+    Array.isArray(data?.error?.details) &&
+    data.error.details.length > 0
+  ) {
+    const messages = [];
+    for (const item of data.error.details) {
+      const msg = typeof item?.message === 'string' ? item.message.trim() : '';
+      if (msg && !messages.includes(msg)) {
+        messages.push(msg);
+        if (messages.length === 3) break;
+      }
+    }
+    if (messages.length > 0) {
+      return messages.join(' ');
+    }
+  }
+  return data?.error?.message || `Request failed with status ${status}`;
+}
 
 let inMemoryAccessToken = null;
 let refreshPromise = null;
@@ -76,10 +97,15 @@ async function performRefresh() {
   return refreshPromise;
 }
 
-export async function apiRequest(path, options = {}, { skipAuthRefresh = false } = {}) {
+export async function apiRequest(
+  path,
+  options = {},
+  { skipAuthRefresh = false, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS } = {}
+) {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const headers = {
     Accept: 'application/json',
-    ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
     ...(options.headers || {}),
   };
 
@@ -88,11 +114,15 @@ export async function apiRequest(path, options = {}, { skipAuthRefresh = false }
     headers.Authorization = `Bearer ${inMemoryAccessToken}`;
   }
 
-  const response = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
-    ...options,
-    headers,
-    credentials: 'include',
-  });
+  const response = await fetchWithTimeout(
+    `${API_BASE_URL}${path}`,
+    {
+      ...options,
+      headers,
+      credentials: 'include',
+    },
+    timeoutMs
+  );
 
   const data = await response.json().catch(() => null);
 
@@ -100,7 +130,7 @@ export async function apiRequest(path, options = {}, { skipAuthRefresh = false }
     if (data?.error?.code === 'TOKEN_EXPIRED') {
       try {
         await performRefresh();
-        return apiRequest(path, options, { skipAuthRefresh: true });
+        return apiRequest(path, options, { skipAuthRefresh: true, timeoutMs });
       } catch {
         setAccessToken(null);
         if (onUnauthorizedCallback) {
@@ -127,9 +157,7 @@ export async function apiRequest(path, options = {}, { skipAuthRefresh = false }
   }
 
   if (!response.ok) {
-    const error = new Error(
-      data?.error?.message || `Request failed with status ${response.status}`
-    );
+    const error = new Error(formatApiErrorMessage(data, response.status));
     error.status = response.status;
     error.code = data?.error?.code;
     error.details = data?.error?.details;
