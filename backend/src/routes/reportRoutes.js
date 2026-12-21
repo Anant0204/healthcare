@@ -1,13 +1,34 @@
 import { Router } from 'express';
 import {
   downloadReportCsv,
+  getFluidIntake,
   getReportByKey,
   getReportsOverview,
   makeCategoryReportHandler,
 } from '../controllers/reportController.js';
+import { AppError } from '../utils/AppError.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
-import { reportKeyParamSchema, reportQuerySchema } from '../validators/reportValidators.js';
+import {
+  fluidIntakeQuerySchema,
+  reportKeyParamSchema,
+  reportQuerySchema,
+} from '../validators/reportValidators.js';
+
+const requireAnyCareViewPerm = (req, _res, next) => {
+  const perms = new Set(req.user?.permissions || []);
+  const allowed = [
+    'daily_care_notes:view',
+    'care_plans:view',
+    'risk_assessments:view',
+    'medication_records:view',
+    'service_users:view',
+  ];
+  if (allowed.some((p) => perms.has(p))) {
+    return next();
+  }
+  return next(new AppError('You do not have permission to access this report.', 403, 'FORBIDDEN'));
+};
 
 const router = Router();
 
@@ -119,6 +140,13 @@ router.get(
     'action-plan-status',
     'overdue-action-plans',
   ])
+);
+
+router.get(
+  '/fluid-intake',
+  requireAnyCareViewPerm,
+  validateRequest({ query: fluidIntakeQuerySchema }),
+  getFluidIntake
 );
 
 router.get(

@@ -30,13 +30,27 @@ function getComplianceBadgeVariant(status) {
   return 'neutral';
 }
 
-export function ComplianceListPage() {
+const GROUP_TABS = [
+  { key: 'ALL', label: 'All' },
+  { key: 'Complaints', label: 'Complaints' },
+  { key: 'Meeting Minutes', label: 'Meeting Minutes' },
+  { key: 'Organisational Framework', label: 'Organisational Framework' },
+  { key: 'OTHER', label: 'Other' },
+];
+
+export function ComplianceListPage({
+  fixedCategory = '',
+  title = 'Compliance Management',
+  description = 'Monitor organizational, staff, and service-user statutory compliance.',
+  addLabel = 'Add Compliance Record',
+}) {
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('compliance:manage');
 
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [stats, setStats] = useState({ total: 0, compliant: 0, dueSoon: 0, attention: 0 });
+  const [activeGroup, setActiveGroup] = useState('ALL');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState('');
@@ -46,11 +60,20 @@ export function ComplianceListPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setPage(1);
+    setActiveGroup('ALL');
+  }, [fixedCategory]);
+
+  const effectiveCategory = fixedCategory || (activeGroup !== 'ALL' && activeGroup !== 'OTHER' ? activeGroup : '');
+  const effectiveOther = !fixedCategory && activeGroup === 'OTHER';
+
+  useEffect(() => {
     let active = true;
     async function load() {
       setLoading(true);
       setError('');
       try {
+        const catFilter = { category: effectiveCategory, other: effectiveOther };
         const [listRes, allRes, compRes, dueRes, overRes, nonCompRes] = await Promise.all([
           fetchComplianceRecords({
             page,
@@ -58,12 +81,13 @@ export function ComplianceListPage() {
             scope: scopeFilter,
             status: statusFilter,
             search: searchQuery,
+            ...catFilter,
           }),
-          fetchComplianceRecords({ page: 1, limit: 1 }),
-          fetchComplianceRecords({ page: 1, limit: 1, status: 'COMPLIANT' }),
-          fetchComplianceRecords({ page: 1, limit: 1, status: 'DUE_SOON' }),
-          fetchComplianceRecords({ page: 1, limit: 1, status: 'OVERDUE' }),
-          fetchComplianceRecords({ page: 1, limit: 1, status: 'NON_COMPLIANT' }),
+          fetchComplianceRecords({ page: 1, limit: 1, ...catFilter }),
+          fetchComplianceRecords({ page: 1, limit: 1, status: 'COMPLIANT', ...catFilter }),
+          fetchComplianceRecords({ page: 1, limit: 1, status: 'DUE_SOON', ...catFilter }),
+          fetchComplianceRecords({ page: 1, limit: 1, status: 'OVERDUE', ...catFilter }),
+          fetchComplianceRecords({ page: 1, limit: 1, status: 'NON_COMPLIANT', ...catFilter }),
         ]);
 
         if (!active) return;
@@ -86,7 +110,7 @@ export function ComplianceListPage() {
     return () => {
       active = false;
     };
-  }, [page, searchQuery, scopeFilter, statusFilter]);
+  }, [page, searchQuery, scopeFilter, statusFilter, effectiveCategory, effectiveOther]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -167,24 +191,49 @@ export function ComplianceListPage() {
     },
   ];
 
+  const newRecordPath = fixedCategory
+    ? `/compliance/new?category=${encodeURIComponent(fixedCategory)}`
+    : '/compliance/new';
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Compliance Management"
-        description="Monitor organizational, staff, and service-user statutory compliance."
+        title={title}
+        description={description}
         badge={<Badge variant="teal">{stats.compliant} Compliant</Badge>}
         actions={
           canManage &&
           !isDemoMode && (
             <Button asChild>
-              <Link to="/compliance/new">
+              <Link to={newRecordPath}>
                 <Plus className="h-4 w-4" />
-                <span>Add Compliance Record</span>
+                <span>{addLabel}</span>
               </Link>
             </Button>
           )
         }
       />
+
+      {!fixedCategory && (
+        <div role="tablist" aria-label="Compliance categories" className="flex flex-wrap gap-2">
+          {GROUP_TABS.map((tab) => (
+            <Button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={activeGroup === tab.key}
+              size="sm"
+              variant={activeGroup === tab.key ? 'default' : 'outline'}
+              onClick={() => {
+                setActiveGroup(tab.key);
+                setPage(1);
+              }}
+            >
+              {tab.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>

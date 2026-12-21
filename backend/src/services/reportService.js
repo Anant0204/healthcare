@@ -1,5 +1,8 @@
 import { AppError } from '../utils/AppError.js';
-import { getAssignedServiceUserFilter } from '../utils/assignmentAccess.js';
+import {
+  assertAssignedServiceUserAccess,
+  getAssignedServiceUserFilter,
+} from '../utils/assignmentAccess.js';
 
 const MAX_EXPORT_ROWS = 2000;
 
@@ -1579,6 +1582,103 @@ export async function exportReportCsv(reportKey, query, actor, prisma) {
   return {
     filename,
     csvContent: `\uFEFF${lines.join('\r\n')}`,
+  };
+}
+
+const LONDON_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/London',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+function toLondonDateKey(date) {
+  return LONDON_DATE_FMT.format(date);
+}
+
+function addDaysToKey(dateKey, deltaDays) {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+function daysBetweenInclusive(fromKey, toKey) {
+  const [fy, fm, fd] = fromKey.split('-').map(Number);
+  const [ty, tm, td] = toKey.split('-').map(Number);
+  const start = Date.UTC(fy, fm - 1, fd);
+  const end = Date.UTC(ty, tm - 1, td);
+  return Math.floor((end - start) / 86400000) + 1;
+}
+
+export async function getFluidIntakeReport({ serviceUserId, from, to }, actor, prisma) {
+  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+
+  const todayKey = toLondonDateKey(new Date());
+  const resolvedTo = to || todayKey;
+  const resolvedFrom = from || addDaysToKey(resolvedTo, -13);
+
+  if (resolvedFrom > resolvedTo) {
+    throw new AppError('Date from must be on or before Date to.', 400, 'VALIDATION_ERROR');
+  }
+
+  const totalDays = daysBetweenInclusive(resolvedFrom, resolvedTo);
+  if (totalDays > 92) {
+    throw new AppError('Date range cannot exceed 92 days.', 400, 'VALIDATION_ERROR');
+  }
+
+  const [fy, fm, fd] = resolvedFrom.split('-').map(Number);
+  const [ty, tm, td] = resolvedTo.split('-').map(Number);
+  const queryStart = new Date(Date.UTC(fy, fm - 1, fd - 1, 0, 0, 0));
+  const queryEnd = new Date(Date.UTC(ty, tm - 1, td + 1, 23, 59, 59, 999));
+
+  const records = await prisma.foodNutritionRecord.findMany({
+    where: {
+      serviceUserId,
+      fluidMl: { gt: 0 },
+      recordedAt: {
+        gte: queryStart,
+        lte: queryEnd,
+      },
+    },
+    select: {
+      fluidMl: true,
+      recordedAt: true,
+    },
+    orderBy: { recordedAt: 'asc' },
+  });
+
+  const byDay = new Map();
+  for (const rec of records) {
+    const key = toLondonDateKey(new Date(rec.recordedAt));
+    if (key < resolvedFrom || key > resolvedTo) continue;
+    const prev = byDay.get(key) || { totalMl: 0, entries: 0 };
+    prev.totalMl += rec.fluidMl || 0;
+    prev.entries += 1;
+    byDay.set(key, prev);
+  }
+
+  const days = [];
+  let totalMl = 0;
+  for (let i = 0; i < totalDays; i += 1) {
+    const date = addDaysToKey(resolvedFrom, i);
+    const bucket = byDay.get(date) || { totalMl: 0, entries: 0 };
+    totalMl += bucket.totalMl;
+    days.push({
+      date,
+      totalMl: bucket.totalMl,
+      entries: bucket.entries,
+    });
+  }
+
+  const averageMl = days.length > 0 ? Math.round(totalMl / days.length) : 0;
+
+  return {
+    serviceUserId,
+    from: resolvedFrom,
+    to: resolvedTo,
+    days,
+    averageMl,
+    totalMl,
   };
 }
 

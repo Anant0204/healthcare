@@ -9,6 +9,7 @@ export async function fetchActionPlans({
   ownerId = '',
   serviceUserId = '',
   search = '',
+  sort = '',
 } = {}) {
   const params = new URLSearchParams();
   params.set('page', String(page));
@@ -19,6 +20,7 @@ export async function fetchActionPlans({
   if (ownerId) params.set('ownerId', ownerId);
   if (serviceUserId) params.set('serviceUserId', serviceUserId);
   if (search.trim()) params.set('search', search.trim());
+  if (sort) params.set('sort', sort);
 
   const res = await apiGet(`/action-plans?${params.toString()}`);
   return res.data;

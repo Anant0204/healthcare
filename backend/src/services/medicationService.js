@@ -226,7 +226,7 @@ export async function updateMedicationStatus(id, status, actorId, prisma) {
 }
 
 export async function listAdministrations(
-  { page, limit, serviceUserId, medicationRecordId, outcome, dateFrom, dateTo },
+  { page, limit, serviceUserId, medicationRecordId, outcome, from, to, dateFrom, dateTo },
   actor,
   prisma
 ) {
@@ -239,12 +239,23 @@ export async function listAdministrations(
     return { items: [], pagination: { page, limit, total: 0, totalPages: 1 } };
   }
 
+  const effectiveFrom = from || dateFrom;
+  const effectiveTo = to || dateTo;
   const range = {};
-  if (dateFrom) range.gte = new Date(dateFrom);
-  if (dateTo) {
-    const end = new Date(dateTo);
+  if (effectiveFrom) range.gte = new Date(effectiveFrom);
+  if (effectiveTo) {
+    const end = new Date(effectiveTo);
     end.setUTCHours(23, 59, 59, 999);
     range.lte = end;
+  }
+  if (range.gte && range.lte) {
+    if (range.gte > range.lte) {
+      throw new AppError('From date must be on or before To date.', 400, 'VALIDATION_ERROR');
+    }
+    const diffDays = Math.ceil((range.lte.getTime() - range.gte.getTime()) / 86400000);
+    if (diffDays > 32) {
+      throw new AppError('Date range cannot exceed 31 days.', 400, 'VALIDATION_ERROR');
+    }
   }
 
   const baseWhere = {

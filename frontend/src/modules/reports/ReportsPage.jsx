@@ -13,13 +13,16 @@ import {
 } from 'lucide-react';
 import {
   downloadReportCsv,
+  fetchFluidIntakeReport,
   fetchGeneratedReport,
   fetchReportCatalog,
 } from '@/services/reportService';
 import { fetchStaffList } from '@/services/staffService';
 import { fetchServiceUsers } from '@/services/serviceUserService';
+import { fetchAuthorisedServiceUsers } from '@/services/careService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { LineChart } from '@/components/charts/LineChart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -69,6 +72,22 @@ export function ReportsPage() {
   const [reportError, setReportError] = useState('');
   const [exporting, setExporting] = useState(false);
 
+  const canViewFluidIntake =
+    hasPermission('daily_care_notes:view') ||
+    hasPermission('care_plans:view') ||
+    hasPermission('risk_assessments:view') ||
+    hasPermission('medication_records:view') ||
+    hasPermission('service_users:view');
+
+  const [fluidServiceUsers, setFluidServiceUsers] = useState([]);
+  const [fluidSuId, setFluidSuId] = useState('');
+  const [fluidRange, setFluidRange] = useState('14');
+  const [fluidCustomFrom, setFluidCustomFrom] = useState('');
+  const [fluidCustomTo, setFluidCustomTo] = useState('');
+  const [fluidData, setFluidData] = useState(null);
+  const [fluidLoading, setFluidLoading] = useState(false);
+  const [fluidError, setFluidError] = useState('');
+
   useEffect(() => {
     let active = true;
     async function init() {
@@ -78,10 +97,11 @@ export function ReportsPage() {
         const canViewStaff = hasPermission('staff_records:view');
         const canViewUsers = hasPermission('service_users:view');
 
-        const [reports, staffRes, suRes] = await Promise.all([
+        const [reports, staffRes, suRes, authSuList] = await Promise.all([
           fetchReportCatalog(),
           canViewStaff ? fetchStaffList({ page: 1, limit: 50 }) : Promise.resolve(null),
           canViewUsers ? fetchServiceUsers({ page: 1, limit: 50 }) : Promise.resolve(null),
+          canViewFluidIntake ? fetchAuthorisedServiceUsers().catch(() => []) : Promise.resolve([]),
         ]);
 
         if (!active) return;
@@ -89,6 +109,11 @@ export function ReportsPage() {
         setCatalog(reports);
         setStaffOptions(staffRes?.items || []);
         setServiceUserOptions(suRes?.items || []);
+        const fluidList = authSuList?.length ? authSuList : suRes?.items || [];
+        setFluidServiceUsers(fluidList);
+        if (fluidList.length > 0) {
+          setFluidSuId((prev) => prev || fluidList[0].id);
+        }
 
         if (reports.length > 0) {
           const firstCat =
@@ -109,6 +134,42 @@ export function ReportsPage() {
       active = false;
     };
   }, [hasPermission]);
+
+  useEffect(() => {
+    if (!canViewFluidIntake || !fluidSuId) return;
+    let active = true;
+    async function loadFluid() {
+      let from;
+      let to;
+      if (fluidRange === 'custom') {
+        if (!fluidCustomFrom || !fluidCustomTo) return;
+        from = fluidCustomFrom;
+        to = fluidCustomTo;
+      } else {
+        const days = Number(fluidRange) || 14;
+        const end = new Date();
+        const start = new Date(end);
+        start.setUTCDate(start.getUTCDate() - (days - 1));
+        from = start.toISOString().slice(0, 10);
+        to = end.toISOString().slice(0, 10);
+      }
+
+      setFluidLoading(true);
+      setFluidError('');
+      try {
+        const res = await fetchFluidIntakeReport({ serviceUserId: fluidSuId, from, to });
+        if (active) setFluidData(res);
+      } catch (err) {
+        if (active) setFluidError(err.message || 'Unable to load fluid intake report.');
+      } finally {
+        if (active) setFluidLoading(false);
+      }
+    }
+    loadFluid();
+    return () => {
+      active = false;
+    };
+  }, [canViewFluidIntake, fluidSuId, fluidRange, fluidCustomFrom, fluidCustomTo]);
 
   const visibleCategories = useMemo(
     () => CATEGORY_ORDER.filter((cat) => catalog.some((r) => r.category === cat.id)),
@@ -265,6 +326,106 @@ export function ReportsPage() {
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{catalogError}</span>
         </div>
+      )}
+
+      {canViewFluidIntake && (
+        <Card>
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle>Fluid Intake</CardTitle>
+              <CardDescription>Daily fluid intake in millilitres (ml) by service user</CardDescription>
+            </div>
+            {fluidData && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="teal">
+                  Average: {Number(fluidData.averageMl || 0).toLocaleString()} ml/day
+                </Badge>
+                <Badge variant="neutral">
+                  Total: {Number(fluidData.totalMl || 0).toLocaleString()} ml
+                </Badge>
+              </div>
+            )}
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <FormField label="Service User" htmlFor="fluid-service-user">
+                <Select
+                  id="fluid-service-user"
+                  value={fluidSuId}
+                  onChange={(e) => setFluidSuId(e.target.value)}
+                >
+                  {fluidServiceUsers.length === 0 ? (
+                    <option value="">No service users available</option>
+                  ) : (
+                    fluidServiceUsers.map((su) => (
+                      <option key={su.id} value={su.id}>
+                        {su.firstName} {su.lastName}
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </FormField>
+
+              <div className="md:col-span-2 space-y-2">
+                <span className="block text-xs font-medium text-slate-700">Date Range</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {[
+                    { value: '7', label: '7 days' },
+                    { value: '14', label: '14 days' },
+                    { value: '30', label: '30 days' },
+                    { value: 'custom', label: 'Custom' },
+                  ].map((opt) => (
+                    <Button
+                      key={opt.value}
+                      type="button"
+                      size="sm"
+                      variant={fluidRange === opt.value ? 'default' : 'outline'}
+                      onClick={() => setFluidRange(opt.value)}
+                    >
+                      {opt.label}
+                    </Button>
+                  ))}
+                </div>
+                {fluidRange === 'custom' && (
+                  <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
+                    <Input
+                      type="date"
+                      value={fluidCustomFrom}
+                      onChange={(e) => setFluidCustomFrom(e.target.value)}
+                      aria-label="Fluid intake from date"
+                    />
+                    <Input
+                      type="date"
+                      value={fluidCustomTo}
+                      onChange={(e) => setFluidCustomTo(e.target.value)}
+                      aria-label="Fluid intake to date"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {fluidError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{fluidError}</span>
+              </div>
+            )}
+
+            {fluidLoading ? (
+              <div className="h-56 animate-pulse rounded-lg bg-slate-100" />
+            ) : !fluidData || fluidData.totalMl === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center text-sm text-slate-600">
+                No fluid recorded in this period
+              </div>
+            ) : (
+              <LineChart data={fluidData.days} ariaLabel="Fluid intake line graph" />
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Category Navigation */}

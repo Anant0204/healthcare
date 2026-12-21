@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, Save } from 'lucide-react';
 import {
   createComplianceRecord,
@@ -19,17 +19,28 @@ import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 
 const COMPLIANCE_REF_REGEX = /^[A-Z0-9-]{3,32}$/;
+const FIXED_COMPLIANCE_CATEGORIES = [
+  'Complaints',
+  'Meeting Minutes',
+  'Organisational Framework',
+];
 
 export function ComplianceFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const presetCategory = searchParams.get('category') || '';
+  const initialCategory = FIXED_COMPLIANCE_CATEGORIES.includes(presetCategory)
+    ? presetCategory
+    : 'Complaints';
   const { user, hasPermission, isDemoMode } = useAuth();
 
+  const [categoryMode, setCategoryMode] = useState(initialCategory);
   const [form, setForm] = useState({
     complianceRef: '',
     scope: 'ORGANIZATION',
-    category: '',
+    category: initialCategory,
     title: '',
     description: '',
     status: 'COMPLIANT',
@@ -84,10 +95,12 @@ export function ComplianceFormPage() {
 
         if (existing) {
           setExpectedUpdatedAt(existing.updatedAt || null);
+          const existingCat = existing.category || '';
+          setCategoryMode(FIXED_COMPLIANCE_CATEGORIES.includes(existingCat) ? existingCat : 'Other');
           setForm({
             complianceRef: existing.complianceRef || '',
             scope: existing.scope || 'ORGANIZATION',
-            category: existing.category || '',
+            category: existingCat,
             title: existing.title || '',
             description: existing.description || '',
             status: existing.status || 'COMPLIANT',
@@ -299,13 +312,38 @@ export function ComplianceFormPage() {
                 )}
 
                 <FormField id="category" label="Category" required error={fieldErrors.category}>
-                  <Input
-                    id="category"
-                    value={form.category}
-                    onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
-                    disabled={submitting}
-                    placeholder="CQC Regulation / Fire Safety"
-                  />
+                  <div className="space-y-2">
+                    <Select
+                      id="category"
+                      value={categoryMode}
+                      onChange={(e) => {
+                        const mode = e.target.value;
+                        setCategoryMode(mode);
+                        setForm((p) => ({
+                          ...p,
+                          category: mode === 'Other' ? (FIXED_COMPLIANCE_CATEGORIES.includes(p.category) ? '' : p.category) : mode,
+                        }));
+                      }}
+                      disabled={submitting}
+                    >
+                      {FIXED_COMPLIANCE_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                      <option value="Other">Other</option>
+                    </Select>
+                    {categoryMode === 'Other' && (
+                      <Input
+                        id="category-other"
+                        aria-label="Custom category"
+                        value={form.category}
+                        onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
+                        disabled={submitting}
+                        placeholder="Enter custom category (e.g. Fire Safety)"
+                      />
+                    )}
+                  </div>
                 </FormField>
 
                 <FormField id="title" label="Title" required error={fieldErrors.title}>

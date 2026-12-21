@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -30,11 +30,12 @@ export function StaffRecordsListPage() {
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('staff_records:manage');
 
+  const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || '');
   const [departmentInput, setDepartmentInput] = useState('');
   const [departmentQuery, setDepartmentQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -202,8 +203,15 @@ export function StaffRecordsListPage() {
               <Select
                 value={statusFilter}
                 onChange={(e) => {
-                  setStatusFilter(e.target.value);
+                  const next = e.target.value;
+                  setStatusFilter(next);
                   setPage(1);
+                  setSearchParams((prev) => {
+                    const p = new URLSearchParams(prev);
+                    if (next) p.set('status', next);
+                    else p.delete('status');
+                    return p;
+                  });
                 }}
                 aria-label="Filter by employment status"
               >
