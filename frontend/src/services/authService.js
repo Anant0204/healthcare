@@ -1,4 +1,4 @@
-import { apiGet, apiPost, setAccessToken } from './apiClient';
+import { apiGet, apiPost, refreshAccessToken, setAccessToken } from './apiClient';
 
 export async function login({ email, password }) {
   const res = await apiPost('/auth/login', { email, password }, { skipAuthRefresh: true });
@@ -13,9 +13,7 @@ export async function loginDemo(role) {
 }
 
 export async function refreshSession() {
-  const res = await apiPost('/auth/refresh', undefined, { skipAuthRefresh: true });
-  setAccessToken(res.data.accessToken);
-  return res.data;
+  return refreshAccessToken();
 }
 
 export async function logout() {

@@ -7,6 +7,36 @@ export function setFamilyAccessToken(token) {
   familyAccessToken = token || null;
 }
 
+// Family refresh tokens are single-use. Two refreshes at once (React StrictMode running an effect
+// twice, a reload racing a 401 retry, or two tabs) look like token reuse and end the session, so all
+// callers share one in-flight refresh and tabs take turns.
+let familyRefreshPromise = null;
+function sharedFamilyRefresh() {
+  if (!familyRefreshPromise) {
+    const run = async () => {
+      const res = await fetch(`${API_BASE_URL}/family/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { Accept: 'application/json' },
+      });
+      const payload = await res.json().catch(() => null);
+      if (!res.ok || !payload?.data?.accessToken) {
+        const err = new Error(payload?.error?.message || `Request failed (${res.status})`);
+        err.status = res.status;
+        err.code = payload?.error?.code;
+        throw err;
+      }
+      setFamilyAccessToken(payload.data.accessToken);
+      return payload.data;
+    };
+    familyRefreshPromise = (navigator.locks ? navigator.locks.request('family-auth-refresh', run) : run())
+      .finally(() => {
+        familyRefreshPromise = null;
+      });
+  }
+  return familyRefreshPromise;
+}
+
 export async function familyRequest(path, options = {}) {
   const headers = {
     Accept: 'application/json',
@@ -25,15 +55,9 @@ export async function familyRequest(path, options = {}) {
   let data = await response.json().catch(() => null);
 
   if (response.status === 401 && data?.error?.code === 'TOKEN_EXPIRED') {
-    const refreshRes = await fetch(`${API_BASE_URL}/family/auth/refresh`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    });
-    const refreshData = await refreshRes.json().catch(() => null);
-    if (refreshRes.ok && refreshData?.data?.accessToken) {
-      setFamilyAccessToken(refreshData.data.accessToken);
-      headers.Authorization = `Bearer ${refreshData.data.accessToken}`;
+    const refreshData = await sharedFamilyRefresh().catch(() => null);
+    if (refreshData?.accessToken) {
+      headers.Authorization = `Bearer ${refreshData.accessToken}`;
       response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers, credentials: 'include' });
       data = await response.json().catch(() => null);
     }
@@ -70,9 +94,7 @@ export const familyResetPassword = (body) =>
   familyRequest('/family/auth/reset-password', { method: 'POST', body: JSON.stringify(body) });
 
 export async function familyRefresh() {
-  const res = await familyRequest('/family/auth/refresh', { method: 'POST' });
-  setFamilyAccessToken(res.data.accessToken);
-  return res.data;
+  return sharedFamilyRefresh();
 }
 
 export async function familyLogout() {

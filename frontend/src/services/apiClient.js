@@ -97,6 +97,15 @@ async function performRefresh() {
   return refreshPromise;
 }
 
+/**
+ * Shared, de-duplicated refresh. Use this instead of calling /auth/refresh directly: two refreshes
+ * with the same single-use cookie (e.g. React StrictMode running an effect twice, or a page reload
+ * racing a 401 retry) would be treated as token reuse and end the session.
+ */
+export function refreshAccessToken() {
+  return performRefresh();
+}
+
 export async function apiRequest(
   path,
   options = {},
