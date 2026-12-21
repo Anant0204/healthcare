@@ -159,6 +159,10 @@ const ActionPlansListPage = lazyNamed(
   () => import('@/modules/actionPlans/ActionPlansListPage'),
   'ActionPlansListPage'
 );
+const MaintenancePage = lazyNamed(
+  () => import('@/modules/maintenance/MaintenancePage'),
+  'MaintenancePage'
+);
 const ActionPlanFormPage = lazyNamed(
   () => import('@/modules/actionPlans/ActionPlanFormPage'),
   'ActionPlanFormPage'
@@ -195,6 +199,7 @@ export function AppRoutes() {
     'compliance',
     'audits',
     'action-plans',
+    'maintenance',
     'service-users',
     'care-plans',
     'risk-assessments',
@@ -570,6 +575,14 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="action_plans:manage">
               <ActionPlanFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/maintenance"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <MaintenancePage />
             </PermissionRoute>
           }
         />

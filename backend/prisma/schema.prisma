@@ -87,6 +87,7 @@ model User {
 
   // Phase 4 — HR, Staff Records, Recruitment & Training
   staffProfile           StaffProfile?          @relation("StaffProfileUser")
+  maintenanceRequests    MaintenanceRequest[]   @relation("MaintenanceReportedBy")
   // Group 3A — Supervision & Key Worker
   supervisedSessions        StaffSupervision[] @relation("SupervisionSupervisor")
   acknowledgedSupervisions  StaffSupervision[] @relation("SupervisionAcknowledgedBy")
@@ -2088,4 +2089,22 @@ model KeyWorkerReport {
   @@index([keyWorkerId])
   @@index([status])
   @@map("key_worker_reports")
+}
+
+model MaintenanceRequest {
+  id              String    @id @default(uuid())
+  title           String
+  location        String?
+  description     String
+  priority        String    @default("MEDIUM")
+  status          String    @default("OPEN")
+  completionNotes String?
+  completedAt     DateTime?
+  reportedById    String
+  reportedBy      User      @relation("MaintenanceReportedBy", fields: [reportedById], references: [id], onDelete: Restrict)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+  @@map("maintenance_requests")
 }
