@@ -752,6 +752,17 @@ export function StaffDetailPage() {
             entityType="STAFF_PROFILE"
             entityId={staff.id}
             title="Documents & Evidence"
+            excludeCategories={['PROFILE_PHOTO', 'RISK_ASSESSMENT']}
+            canEdit={canManage && !isDemoMode}
+          />
+
+          <AttachmentsPanel
+            entityType="STAFF_PROFILE"
+            entityId={staff.id}
+            title="Risk Assessments"
+            defaultCategory="RISK_ASSESSMENT"
+            categories={[{ value: 'RISK_ASSESSMENT', label: 'Risk Assessment' }]}
+            onlyCategories={['RISK_ASSESSMENT']}
             canEdit={canManage && !isDemoMode}
           />
         </>

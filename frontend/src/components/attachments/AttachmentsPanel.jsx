@@ -62,6 +62,8 @@ export function AttachmentsPanel({
   accept = 'all',
   categories = DEFAULT_CATEGORIES,
   defaultCategory,
+  onlyCategories,
+  excludeCategories,
 }) {
   const [items, setItems] = useState([]);
   const [thumbs, setThumbs] = useState({});
@@ -84,7 +86,12 @@ export function AttachmentsPanel({
     setLoading(true);
     setError('');
     try {
-      const list = await listAttachments(entityType, entityId);
+      const all = await listAttachments(entityType, entityId);
+      const list = (all || []).filter(
+        (item) =>
+          (!onlyCategories || onlyCategories.includes(item.category)) &&
+          (!excludeCategories || !excludeCategories.includes(item.category))
+      );
       setItems(list);
       const imageItems = list.filter((item) => item.mimeType?.startsWith('image/'));
       if (imageItems.length > 0) {
@@ -111,7 +118,8 @@ export function AttachmentsPanel({
     } finally {
       setLoading(false);
     }
-  }, [entityType, entityId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entityType, entityId, onlyCategories?.join(','), excludeCategories?.join(',')]);
 
   useEffect(() => {
     load();

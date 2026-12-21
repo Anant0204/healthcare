@@ -611,6 +611,27 @@ export function ServiceUserDetailPage() {
         entityId={serviceUser.id}
         title="Documents"
         accept="documents"
+        excludeCategories={['PROFILE_PHOTO', 'PHOTO', 'BODY_MAP', 'CONSENT_FORM']}
+        canEdit={canEdit && !isDemoMode}
+      />
+
+      <AttachmentsPanel
+        entityType="SERVICE_USER"
+        entityId={serviceUser.id}
+        title="Body Maps"
+        defaultCategory="BODY_MAP"
+        categories={[{ value: 'BODY_MAP', label: 'Body Map' }]}
+        onlyCategories={['BODY_MAP']}
+        canEdit={canEdit && !isDemoMode}
+      />
+
+      <AttachmentsPanel
+        entityType="SERVICE_USER"
+        entityId={serviceUser.id}
+        title="Consent Forms"
+        defaultCategory="CONSENT_FORM"
+        categories={[{ value: 'CONSENT_FORM', label: 'Consent Form' }]}
+        onlyCategories={['CONSENT_FORM']}
         canEdit={canEdit && !isDemoMode}
       />
 
@@ -620,10 +641,8 @@ export function ServiceUserDetailPage() {
         title="Photos"
         accept="images"
         defaultCategory="PHOTO"
-        categories={[
-          { value: 'PHOTO', label: 'Photo' },
-          { value: 'GENERAL', label: 'General' },
-        ]}
+        categories={[{ value: 'PHOTO', label: 'Photo' }]}
+        onlyCategories={['PHOTO']}
         canEdit={canEdit && !isDemoMode}
       />
     </div>

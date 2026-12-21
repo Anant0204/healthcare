@@ -17,6 +17,8 @@ import {
   MessagesSquare,
   MessageSquareHeart,
   Activity,
+  Wrench,
+  Wallet,
 } from 'lucide-react';
 
 /**
@@ -233,6 +235,22 @@ export const MAIN_SIDEBAR_MENUS = [
         icon: ListChecks,
         permission: 'action_plans:view',
         description: 'Corrective and preventive action tracking across services.',
+      },
+      {
+        id: 'maintenance',
+        name: 'Maintenance',
+        path: '/maintenance',
+        icon: Wrench,
+        permission: 'compliance:view',
+        description: 'Maintenance requests and log.',
+      },
+      {
+        id: 'finance',
+        name: 'Finance',
+        path: '/finance',
+        icon: Wallet,
+        permission: 'compliance:view',
+        description: 'Finance log with running totals for the service and clients.',
       },
     ],
   },
