@@ -18,6 +18,12 @@ export const createForumTopicSchema = z.object({
     .min(3, 'Title must be at least 3 characters.')
     .max(150, 'Title must be 150 characters or fewer.'),
   body: messageBodySchema,
+  allowedDepartments: z
+    .array(z.string().trim().min(1).max(100))
+    .max(50)
+    .optional()
+    .default([])
+    .transform((arr) => [...new Set(arr)]),
 });
 
 export const forumTopicParamSchema = z.object({

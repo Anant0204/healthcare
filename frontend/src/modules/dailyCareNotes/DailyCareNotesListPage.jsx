@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, AlertTriangle, ExternalLink } from 'lucide-react';
 import { fetchDailyCareNotes, fetchOtherCareRecords } from '@/services/dailyCareNoteService';
 import { fetchAuthorisedServiceUsers } from '@/services/careService';
@@ -16,11 +16,16 @@ export function DailyCareNotesListPage() {
   const { hasPermission, isDemoMode } = useAuth();
   const canCreate = hasPermission('daily_care_notes:create');
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialSuId = searchParams.get('serviceUserId') || '';
+
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [serviceUserFilter, setServiceUserFilter] = useState(initialSuId);
   const [concernsOnly, setConcernsOnly] = useState(false);
+  const [groupByServiceUser, setGroupByServiceUser] = useState(true);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,7 +45,8 @@ export function DailyCareNotesListPage() {
       try {
         const data = await fetchDailyCareNotes({
           page,
-          limit: 10,
+          limit: groupByServiceUser ? 50 : 10,
+          serviceUserId: serviceUserFilter,
           concernsOnly,
           search: searchQuery,
         });
@@ -58,7 +64,19 @@ export function DailyCareNotesListPage() {
     return () => {
       active = false;
     };
-  }, [page, searchQuery, concernsOnly]);
+  }, [page, searchQuery, concernsOnly, serviceUserFilter, groupByServiceUser]);
+
+  const groupedNotes = items.reduce((acc, note) => {
+    const suId = note.serviceUserId || note.serviceUser?.id || 'unknown';
+    if (!acc[suId]) {
+      acc[suId] = {
+        serviceUser: note.serviceUser,
+        notes: [],
+      };
+    }
+    acc[suId].notes.push(note);
+    return acc;
+  }, {});
 
   useEffect(() => {
     let active = true;
@@ -184,7 +202,7 @@ export function DailyCareNotesListPage() {
           <CardDescription>Search note text or category, or filter by concerns/escalations.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <form onSubmit={handleSearch} className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
@@ -193,6 +211,31 @@ export function DailyCareNotesListPage() {
                 placeholder="Search care notes..."
                 className="pl-9"
               />
+            </div>
+
+            <div className="w-full lg:w-56">
+              <Select
+                value={serviceUserFilter}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setServiceUserFilter(next);
+                  setPage(1);
+                  setSearchParams((prev) => {
+                    const p = new URLSearchParams(prev);
+                    if (next) p.set('serviceUserId', next);
+                    else p.delete('serviceUserId');
+                    return p;
+                  });
+                }}
+                aria-label="Filter by service user"
+              >
+                <option value="">All Service Users</option>
+                {serviceUsers.map((su) => (
+                  <option key={su.id} value={su.id}>
+                    {su.firstName} {su.lastName} ({su.referenceCode})
+                  </option>
+                ))}
+              </Select>
             </div>
 
             <label className="flex items-center gap-2 text-sm text-navy-800 cursor-pointer shrink-0">
@@ -212,10 +255,46 @@ export function DailyCareNotesListPage() {
             <Button type="submit" variant="secondary" className="shrink-0">
               Search
             </Button>
+
+            <Button
+              type="button"
+              variant={groupByServiceUser ? 'default' : 'outline'}
+              className="shrink-0"
+              onClick={() => {
+                setGroupByServiceUser((prev) => !prev);
+                setPage(1);
+              }}
+            >
+              {groupByServiceUser ? 'Group by service user: On' : 'Flat list'}
+            </Button>
           </form>
 
           {loading ? (
             <p className="py-6 text-center text-sm text-slate-500">Loading daily care notes...</p>
+          ) : groupByServiceUser ? (
+            items.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                No daily care notes found.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {Object.entries(groupedNotes).map(([suId, group]) => (
+                  <div key={suId} className="rounded-xl border border-slate-200 overflow-hidden">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-4 py-3">
+                      <p className="font-semibold text-navy-900">
+                        {group.serviceUser
+                          ? `${group.serviceUser.firstName} ${group.serviceUser.lastName} (${group.serviceUser.referenceCode})`
+                          : 'Service User'}
+                      </p>
+                      <Badge variant="teal">{group.notes.length} notes</Badge>
+                    </div>
+                    <div className="p-3">
+                      <ResponsiveTable columns={columns} data={group.notes} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           ) : (
             <ResponsiveTable
               columns={columns}

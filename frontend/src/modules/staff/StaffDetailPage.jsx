@@ -460,6 +460,70 @@ export function StaffDetailPage() {
               </CardContent>
             </Card>
 
+            <Card className="lg:col-span-2">
+              <CardHeader>
+                <CardTitle>Next of Kin</CardTitle>
+                <CardDescription>Emergency family contact details.</CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Name</p>
+                  <p className="text-navy-900">{staff.nextOfKinName || '--'}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Relationship</p>
+                  <p className="text-navy-900">{staff.nextOfKinRelationship || '--'}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Phone</p>
+                  <p className="text-navy-900">{staff.nextOfKinPhone || '--'}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Email</p>
+                  <p className="text-navy-900">{staff.nextOfKinEmail || '--'}</p>
+                </div>
+                <div className="sm:col-span-2">
+                  <p className="text-xs font-medium uppercase text-slate-500">Address</p>
+                  <p className="text-navy-900 whitespace-pre-line">{staff.nextOfKinAddress || '--'}</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Health, Disability &amp; Allergies</CardTitle>
+                <CardDescription>Sensitive personal data.</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                {!canManage || staff.healthRestricted ? (
+                  <Badge variant="neutral">Restricted</Badge>
+                ) : (
+                  <>
+                    <div>
+                      <p className="text-xs font-medium uppercase text-slate-500">
+                        Disability / Health Notes
+                      </p>
+                      <p className="text-navy-900 whitespace-pre-line">
+                        {staff.disabilityNotes || '--'}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium uppercase text-slate-500">Allergies</p>
+                      <p className="text-navy-900 whitespace-pre-line">{staff.allergies || '--'}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium uppercase text-slate-500">
+                        Reasonable Adjustments
+                      </p>
+                      <p className="text-navy-900 whitespace-pre-line">
+                        {staff.reasonableAdjustments || '--'}
+                      </p>
+                    </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">

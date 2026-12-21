@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  getForumDepartments,
   getForumMessages,
   getForumTopics,
   postForumMessage,
@@ -23,6 +24,7 @@ const router = Router();
 // Open to every signed-in staff member, so there is deliberately no requirePermissions here.
 router.use(authenticate, forumRateLimiter, rejectDemoWrites);
 
+router.get('/departments', getForumDepartments);
 router.get('/topics', validateRequest({ query: listForumTopicsQuerySchema }), getForumTopics);
 router.post('/topics', validateRequest({ body: createForumTopicSchema }), postForumTopic);
 router.get(

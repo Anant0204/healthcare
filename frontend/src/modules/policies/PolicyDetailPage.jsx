@@ -14,6 +14,7 @@ import {
   acknowledgePolicy,
   deletePolicy,
   fetchPolicyById,
+  fetchPolicyReadStatus,
   updatePolicyStatus,
 } from '@/services/policyService';
 import { fetchLinkableUsers, fetchStaffList } from '@/services/staffService';
@@ -44,6 +45,7 @@ export function PolicyDetailPage() {
   const [policy, setPolicy] = useState(null);
   const [staffList, setStaffList] = useState([]);
   const [unlinkedUsers, setUnlinkedUsers] = useState([]);
+  const [readStatus, setReadStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(location.state?.warningMessage || '');
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
@@ -70,17 +72,19 @@ export function PolicyDetailPage() {
     try {
       const canViewStaff = hasPermission('staff_records:view') || hasPermission('hr:view');
       const canManageStaff = hasPermission('staff_records:manage');
-      const [polData, staffRes, linkable, docList] = await Promise.all([
+      const [polData, staffRes, linkable, docList, readData] = await Promise.all([
         fetchPolicyById(id),
         canManage && canViewStaff ? fetchStaffList({ page: 1, limit: 50 }) : Promise.resolve(null),
         canManage && canManageStaff ? fetchLinkableUsers() : Promise.resolve([]),
         listAttachments('POLICY', id).catch(() => []),
+        canManage ? fetchPolicyReadStatus(id).catch(() => null) : Promise.resolve(null),
       ]);
       setPolicy(polData);
       setNextStatus(polData.status);
       setStaffList(staffRes?.items || []);
       setUnlinkedUsers(linkable || []);
       setPrimaryDoc(docList?.[0] || null);
+      setReadStatus(readData);
     } catch (err) {
       setError(err.message || 'Unable to load policy details.');
     } finally {
@@ -410,14 +414,16 @@ export function PolicyDetailPage() {
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-base">
                       <FileCheck2 className="h-4 w-4 text-teal-700" />
-                      <span>Self-Service Acknowledgement</span>
+                      <span>Read &amp; Acknowledge</span>
                     </CardTitle>
                     <CardDescription>
                       Confirm you have read and understood v{policy.currentVersion}.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    {confirmSelfAck ? (
+                  <CardContent className="space-y-3">
+                    {latestAcks.some((a) => !a.isSuperseded) ? (
+                      <Badge variant="teal">You have read this version</Badge>
+                    ) : confirmSelfAck ? (
                       <div className="space-y-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-xs text-teal-900">
                         <p>Record your personal acknowledgement for v{policy.currentVersion}?</p>
                         <div className="flex gap-2">
@@ -439,7 +445,7 @@ export function PolicyDetailPage() {
                         className="w-full"
                         onClick={() => setConfirmSelfAck(true)}
                       >
-                        Acknowledge Policy (Self-Service)
+                        I have read this policy
                       </Button>
                     )}
                   </CardContent>
@@ -447,6 +453,69 @@ export function PolicyDetailPage() {
               )}
             </div>
           </div>
+
+          {canManage && readStatus && (
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  Read &amp; acknowledged (v{readStatus.versionNumber})
+                </CardTitle>
+                <CardDescription>
+                  {readStatus.acknowledged.length} of {readStatus.totalStaffCount} active staff with login have read this version.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase text-teal-700">
+                    Acknowledged ({readStatus.acknowledged.length})
+                  </p>
+                  {readStatus.acknowledged.length === 0 ? (
+                    <p className="text-sm text-slate-500">No staff have acknowledged this version yet.</p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                      {readStatus.acknowledged.map((a) => (
+                        <div
+                          key={a.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                        >
+                          <span className="font-medium text-navy-900">
+                            {a.name}
+                            {a.employeeCode ? ` (${a.employeeCode})` : ''}
+                          </span>
+                          <span className="text-slate-500">
+                            {new Date(a.acknowledgedAt).toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase text-amber-700">
+                    Not yet acknowledged ({readStatus.notYet.length})
+                  </p>
+                  {readStatus.notYet.length === 0 ? (
+                    <p className="text-sm text-slate-500">All active staff have read this version.</p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                      {readStatus.notYet.map((s) => (
+                        <div
+                          key={s.staffId}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                        >
+                          <span className="font-medium text-navy-900">
+                            {s.name}
+                            {s.employeeCode ? ` (${s.employeeCode})` : ''}
+                          </span>
+                          <span className="text-slate-500">{s.department || 'Staff'}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
           {/* Admin-Recorded Acknowledgement & History */}
           <Card>

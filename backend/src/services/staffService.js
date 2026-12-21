@@ -23,6 +23,16 @@ function requireDb(prisma) {
   }
 }
 
+function redactStaffHealthFields(staff, actor) {
+  if (!staff) return staff;
+  const canManage = actor?.permissions?.includes('staff_records:manage');
+  if (canManage) {
+    return { ...staff, healthRestricted: false };
+  }
+  const { disabilityNotes, allergies, reasonableAdjustments, ...rest } = staff;
+  return { ...rest, healthRestricted: true };
+}
+
 export async function listLinkableUsers(prisma) {
   requireDb(prisma);
   return prisma.user.findMany({
@@ -32,7 +42,7 @@ export async function listLinkableUsers(prisma) {
   });
 }
 
-export async function listStaffProfiles(query, prisma) {
+export async function listStaffProfiles(query, prisma, actor) {
   requireDb(prisma);
   const { page = 1, limit = 10, employmentStatus, department, search = '' } = query;
   const where = {};
@@ -62,7 +72,7 @@ export async function listStaffProfiles(query, prisma) {
   ]);
 
   return {
-    items,
+    items: items.map((item) => redactStaffHealthFields(item, actor)),
     pagination: {
       page,
       limit,
@@ -72,7 +82,7 @@ export async function listStaffProfiles(query, prisma) {
   };
 }
 
-export async function getStaffProfileById(id, prisma) {
+export async function getStaffProfileById(id, prisma, actor) {
   requireDb(prisma);
   const staff = await prisma.staffProfile.findUnique({
     where: { id },
@@ -89,7 +99,7 @@ export async function getStaffProfileById(id, prisma) {
   if (!staff) {
     throw new AppError('Staff profile not found.', 404, 'STAFF_NOT_FOUND');
   }
-  return staff;
+  return redactStaffHealthFields(staff, actor);
 }
 
 export async function createStaffProfile(data, actor, prisma) {
@@ -130,6 +140,14 @@ export async function createStaffProfile(data, actor, prisma) {
           employmentStatus: data.employmentStatus ?? 'ACTIVE',
           startDate: data.startDate,
           endDate: data.endDate ?? null,
+          nextOfKinName: data.nextOfKinName ?? null,
+          nextOfKinRelationship: data.nextOfKinRelationship ?? null,
+          nextOfKinPhone: data.nextOfKinPhone ?? null,
+          nextOfKinEmail: data.nextOfKinEmail ?? null,
+          nextOfKinAddress: data.nextOfKinAddress ?? null,
+          disabilityNotes: data.disabilityNotes ?? null,
+          allergies: data.allergies ?? null,
+          reasonableAdjustments: data.reasonableAdjustments ?? null,
           createdById: actor.id,
         },
         include: STAFF_INCLUDE,
@@ -212,6 +230,14 @@ export async function updateStaffProfile(id, data, actor, prisma) {
           ...(data.employmentStatus !== undefined ? { employmentStatus: data.employmentStatus } : {}),
           ...(data.startDate !== undefined ? { startDate: data.startDate } : {}),
           ...(data.endDate !== undefined ? { endDate: data.endDate } : {}),
+          ...(data.nextOfKinName !== undefined ? { nextOfKinName: data.nextOfKinName } : {}),
+          ...(data.nextOfKinRelationship !== undefined ? { nextOfKinRelationship: data.nextOfKinRelationship } : {}),
+          ...(data.nextOfKinPhone !== undefined ? { nextOfKinPhone: data.nextOfKinPhone } : {}),
+          ...(data.nextOfKinEmail !== undefined ? { nextOfKinEmail: data.nextOfKinEmail } : {}),
+          ...(data.nextOfKinAddress !== undefined ? { nextOfKinAddress: data.nextOfKinAddress } : {}),
+          ...(data.disabilityNotes !== undefined ? { disabilityNotes: data.disabilityNotes } : {}),
+          ...(data.allergies !== undefined ? { allergies: data.allergies } : {}),
+          ...(data.reasonableAdjustments !== undefined ? { reasonableAdjustments: data.reasonableAdjustments } : {}),
           updatedById: actor.id,
         },
       });

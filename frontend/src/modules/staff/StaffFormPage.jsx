@@ -16,6 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 
 const EMPLOYEE_CODE_REGEX = /^[A-Z0-9-]{3,32}$/;
@@ -44,6 +45,14 @@ export function StaffFormPage() {
     employmentStatus: 'ACTIVE',
     startDate: '',
     endDate: '',
+    nextOfKinName: '',
+    nextOfKinRelationship: '',
+    nextOfKinPhone: '',
+    nextOfKinEmail: '',
+    nextOfKinAddress: '',
+    disabilityNotes: '',
+    allergies: '',
+    reasonableAdjustments: '',
   });
 
   const [linkableUsers, setLinkableUsers] = useState([]);
@@ -87,6 +96,14 @@ export function StaffFormPage() {
             employmentStatus: existingStaff.employmentStatus || 'ACTIVE',
             startDate: toDateInput(existingStaff.startDate),
             endDate: toDateInput(existingStaff.endDate),
+            nextOfKinName: existingStaff.nextOfKinName || '',
+            nextOfKinRelationship: existingStaff.nextOfKinRelationship || '',
+            nextOfKinPhone: existingStaff.nextOfKinPhone || '',
+            nextOfKinEmail: existingStaff.nextOfKinEmail || '',
+            nextOfKinAddress: existingStaff.nextOfKinAddress || '',
+            disabilityNotes: existingStaff.disabilityNotes || '',
+            allergies: existingStaff.allergies || '',
+            reasonableAdjustments: existingStaff.reasonableAdjustments || '',
           });
         }
       } catch (err) {
@@ -181,6 +198,14 @@ export function StaffFormPage() {
         employmentStatus: form.employmentStatus,
         startDate: form.startDate,
         endDate: form.endDate || null,
+        nextOfKinName: form.nextOfKinName.trim() || null,
+        nextOfKinRelationship: form.nextOfKinRelationship.trim() || null,
+        nextOfKinPhone: form.nextOfKinPhone.trim() || null,
+        nextOfKinEmail: form.nextOfKinEmail.trim() || null,
+        nextOfKinAddress: form.nextOfKinAddress.trim() || null,
+        disabilityNotes: form.disabilityNotes.trim() || null,
+        allergies: form.allergies.trim() || null,
+        reasonableAdjustments: form.reasonableAdjustments.trim() || null,
       };
 
       let saved;
@@ -442,6 +467,108 @@ export function StaffFormPage() {
                   helperText="Optional. JPG, PNG, or WEBP."
                 />
               )}
+
+              <div className="space-y-4 border-t border-slate-200 pt-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-navy-900">Next of Kin</h3>
+                  <p className="text-xs text-slate-500">Optional emergency family contact details.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <FormField id="nextOfKinName" label="Name" error={fieldErrors.nextOfKinName}>
+                    <Input
+                      id="nextOfKinName"
+                      value={form.nextOfKinName}
+                      onChange={handleChange('nextOfKinName')}
+                      disabled={submitting}
+                    />
+                  </FormField>
+                  <FormField
+                    id="nextOfKinRelationship"
+                    label="Relationship"
+                    error={fieldErrors.nextOfKinRelationship}
+                  >
+                    <Input
+                      id="nextOfKinRelationship"
+                      value={form.nextOfKinRelationship}
+                      onChange={handleChange('nextOfKinRelationship')}
+                      disabled={submitting}
+                      placeholder="e.g. Spouse, Parent"
+                    />
+                  </FormField>
+                  <FormField id="nextOfKinPhone" label="Phone" error={fieldErrors.nextOfKinPhone}>
+                    <Input
+                      id="nextOfKinPhone"
+                      value={form.nextOfKinPhone}
+                      onChange={handleChange('nextOfKinPhone')}
+                      disabled={submitting}
+                    />
+                  </FormField>
+                  <FormField id="nextOfKinEmail" label="Email" error={fieldErrors.nextOfKinEmail}>
+                    <Input
+                      id="nextOfKinEmail"
+                      type="email"
+                      value={form.nextOfKinEmail}
+                      onChange={handleChange('nextOfKinEmail')}
+                      disabled={submitting}
+                    />
+                  </FormField>
+                </div>
+                <FormField id="nextOfKinAddress" label="Address" error={fieldErrors.nextOfKinAddress}>
+                  <Textarea
+                    id="nextOfKinAddress"
+                    rows={2}
+                    value={form.nextOfKinAddress}
+                    onChange={handleChange('nextOfKinAddress')}
+                    disabled={submitting}
+                  />
+                </FormField>
+              </div>
+
+              <div className="space-y-4 border-t border-slate-200 pt-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-navy-900">
+                    Health, Disability &amp; Allergies
+                  </h3>
+                  <p className="text-xs text-amber-700">
+                    Sensitive personal data — visible only to staff administrators with manage permissions.
+                  </p>
+                </div>
+                <FormField
+                  id="disabilityNotes"
+                  label="Disability / Health Notes"
+                  error={fieldErrors.disabilityNotes}
+                >
+                  <Textarea
+                    id="disabilityNotes"
+                    rows={2}
+                    value={form.disabilityNotes}
+                    onChange={handleChange('disabilityNotes')}
+                    disabled={submitting}
+                  />
+                </FormField>
+                <FormField id="allergies" label="Allergies" error={fieldErrors.allergies}>
+                  <Textarea
+                    id="allergies"
+                    rows={2}
+                    value={form.allergies}
+                    onChange={handleChange('allergies')}
+                    disabled={submitting}
+                  />
+                </FormField>
+                <FormField
+                  id="reasonableAdjustments"
+                  label="Reasonable Adjustments"
+                  error={fieldErrors.reasonableAdjustments}
+                >
+                  <Textarea
+                    id="reasonableAdjustments"
+                    rows={2}
+                    value={form.reasonableAdjustments}
+                    onChange={handleChange('reasonableAdjustments')}
+                    disabled={submitting}
+                  />
+                </FormField>
+              </div>
 
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
                 <Button variant="outline" type="button" asChild>

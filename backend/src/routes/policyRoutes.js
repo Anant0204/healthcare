@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   getPolicies,
   getPolicy,
+  getPolicyReadStatusHandler,
   patchPolicy,
   patchPolicyStatus,
   postPolicy,
@@ -41,6 +42,12 @@ const requirePolicyAck = (req, res, next) => {
 
 router.get('/', requirePolicyRead, validateRequest({ query: listPoliciesQuerySchema }), getPolicies);
 router.get('/:id', requirePolicyRead, validateRequest({ params: policyIdParamSchema }), getPolicy);
+router.get(
+  '/:id/read-status',
+  requirePermissions('policies:manage'),
+  validateRequest({ params: policyIdParamSchema }),
+  getPolicyReadStatusHandler
+);
 router.post('/', requirePermissions('policies:manage'), validateRequest({ body: createPolicySchema }), postPolicy);
 router.patch(
   '/:id',

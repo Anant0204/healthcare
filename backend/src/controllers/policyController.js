@@ -5,6 +5,7 @@ import {
   createPolicy,
   deletePolicy,
   getPolicyById,
+  getPolicyReadStatus,
   listPolicies,
   updatePolicy,
   updatePolicyStatus,
@@ -20,6 +21,12 @@ export const getPolicy = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const policy = await getPolicyById(req.params.id, req.user, prisma);
   res.status(200).json({ success: true, data: { policy } });
+});
+
+export const getPolicyReadStatusHandler = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await getPolicyReadStatus(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
 });
 
 export const postPolicy = asyncHandler(async (req, res) => {

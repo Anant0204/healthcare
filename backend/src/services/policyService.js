@@ -44,22 +44,58 @@ export async function listPolicies(query, actor, prisma) {
   }
 
   const skip = (page - 1) * limit;
-  const [items, total] = await Promise.all([
+  const actorStaff = actor?.id
+    ? await prisma.staffProfile.findUnique({ where: { userId: actor.id }, select: { id: true } })
+    : null;
+
+  const [items, total, totalStaffCount] = await Promise.all([
     prisma.policyDocument.findMany({
       where,
       include: {
         owner: { select: { id: true, firstName: true, lastName: true } },
         _count: { select: { versions: true } },
+        versions: {
+          orderBy: { versionNumber: 'desc' },
+          take: 1,
+          select: {
+            id: true,
+            versionNumber: true,
+            acknowledgements: {
+              where: { isSuperseded: false },
+              select: { staffId: true, userId: true },
+            },
+          },
+        },
       },
       orderBy: [{ reviewDate: 'asc' }, { updatedAt: 'desc' }],
       skip,
       take: limit,
     }),
     prisma.policyDocument.count({ where }),
+    hasFullView
+      ? prisma.staffProfile.count({
+          where: { employmentStatus: 'ACTIVE', user: { isActive: true } },
+        })
+      : Promise.resolve(0),
   ]);
 
+  const enrichedItems = items.map(({ versions, ...policy }) => {
+    const latest = versions?.[0];
+    const acks = latest?.acknowledgements || [];
+    const hasRead = acks.some(
+      (a) =>
+        (actorStaff?.id && a.staffId === actorStaff.id) ||
+        (actor?.id && a.userId === actor.id)
+    );
+    return {
+      ...policy,
+      hasRead,
+      ...(hasFullView ? { readByCount: acks.length, totalStaffCount } : {}),
+    };
+  });
+
   return {
-    items,
+    items: enrichedItems,
     pagination: {
       page,
       limit,
@@ -116,6 +152,98 @@ export async function getPolicyById(id, actor, prisma) {
   }
 
   return policy;
+}
+
+export async function getPolicyReadStatus(id, prisma) {
+  requireDb(prisma);
+  const policy = await prisma.policyDocument.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      currentVersion: true,
+      versions: {
+        orderBy: { versionNumber: 'desc' },
+        take: 1,
+        select: {
+          id: true,
+          versionNumber: true,
+          acknowledgements: {
+            where: { isSuperseded: false },
+            include: {
+              staff: {
+                select: {
+                  id: true,
+                  employeeCode: true,
+                  firstName: true,
+                  lastName: true,
+                  department: true,
+                  userId: true,
+                },
+              },
+              user: { select: { id: true, firstName: true, lastName: true, email: true } },
+            },
+            orderBy: { acknowledgedAt: 'desc' },
+          },
+        },
+      },
+    },
+  });
+
+  if (!policy) {
+    throw new AppError('Policy document not found.', 404, 'POLICY_NOT_FOUND');
+  }
+
+  const latest = policy.versions?.[0];
+  const acks = latest?.acknowledgements || [];
+
+  const activeStaff = await prisma.staffProfile.findMany({
+    where: { employmentStatus: 'ACTIVE', user: { isActive: true } },
+    select: {
+      id: true,
+      employeeCode: true,
+      firstName: true,
+      lastName: true,
+      department: true,
+      userId: true,
+    },
+    orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
+  });
+
+  const ackStaffIds = new Set(acks.map((a) => a.staffId).filter(Boolean));
+  const ackUserIds = new Set(acks.map((a) => a.userId || a.staff?.userId).filter(Boolean));
+
+  const acknowledged = acks.map((a) => ({
+    id: a.id,
+    staffId: a.staffId,
+    userId: a.userId || a.staff?.userId || null,
+    employeeCode: a.staff?.employeeCode || null,
+    department: a.staff?.department || null,
+    name: a.staff
+      ? `${a.staff.firstName} ${a.staff.lastName}`
+      : a.user
+        ? `${a.user.firstName} ${a.user.lastName}`
+        : 'Staff',
+    acknowledgedAt: a.acknowledgedAt,
+    method: a.acknowledgementMethod,
+  }));
+
+  const notYet = activeStaff
+    .filter((s) => !ackStaffIds.has(s.id) && (!s.userId || !ackUserIds.has(s.userId)))
+    .map((s) => ({
+      staffId: s.id,
+      userId: s.userId,
+      employeeCode: s.employeeCode,
+      department: s.department,
+      name: `${s.firstName} ${s.lastName}`,
+    }));
+
+  return {
+    policyId: policy.id,
+    versionNumber: latest?.versionNumber ?? policy.currentVersion,
+    acknowledged,
+    notYet,
+    totalStaffCount: activeStaff.length,
+  };
 }
 
 export async function createPolicy(data, actorId, prisma) {

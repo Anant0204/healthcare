@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
+import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, ChevronDown } from 'lucide-react';
 import { fetchCarePlans } from '@/services/carePlanService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -45,6 +45,8 @@ export function CarePlansListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [reviewDueOnly, setReviewDueOnly] = useState(false);
+  const [groupByDomain, setGroupByDomain] = useState(true);
+  const [collapsedDomains, setCollapsedDomains] = useState({});
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -57,7 +59,7 @@ export function CarePlansListPage() {
       try {
         const data = await fetchCarePlans({
           page,
-          limit: 10,
+          limit: groupByDomain ? 50 : 10,
           status: statusFilter,
           reviewDueOnly,
           search: searchQuery,
@@ -76,7 +78,18 @@ export function CarePlansListPage() {
     return () => {
       active = false;
     };
-  }, [page, searchQuery, statusFilter, reviewDueOnly]);
+  }, [page, searchQuery, statusFilter, reviewDueOnly, groupByDomain]);
+
+  const groupedByDomain = items.reduce((acc, plan) => {
+    const key = plan.domain?.trim() || 'General';
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(plan);
+    return acc;
+  }, {});
+
+  const toggleDomain = (domain) => {
+    setCollapsedDomains((prev) => ({ ...prev, [domain]: !prev[domain] }));
+  };
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -222,10 +235,61 @@ export function CarePlansListPage() {
             <Button type="submit" variant="secondary" className="shrink-0">
               Search
             </Button>
+
+            <Button
+              type="button"
+              variant={groupByDomain ? 'default' : 'outline'}
+              className="shrink-0"
+              onClick={() => {
+                setGroupByDomain((prev) => !prev);
+                setPage(1);
+              }}
+            >
+              {groupByDomain ? 'Group by domain: On' : 'Flat list'}
+            </Button>
           </form>
 
           {loading ? (
             <p className="py-6 text-center text-sm text-slate-500">Loading care plans...</p>
+          ) : groupByDomain ? (
+            items.length === 0 ? (
+              <p className="py-6 text-center text-sm text-slate-500">
+                No care plans match your current filters.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {Object.entries(groupedByDomain)
+                  .sort(([a], [b]) => a.localeCompare(b))
+                  .map(([domain, domainPlans]) => {
+                    const isCollapsed = Boolean(collapsedDomains[domain]);
+                    return (
+                      <div key={domain} className="rounded-xl border border-slate-200 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => toggleDomain(domain)}
+                          className="flex w-full items-center justify-between gap-2 bg-slate-50 px-4 py-3 text-left hover:bg-slate-100"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <ChevronDown
+                              className={`h-4 w-4 text-slate-500 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
+                            />
+                            <span className="truncate font-semibold text-navy-900">{domain}</span>
+                            <Badge variant="teal">{domainPlans.length}</Badge>
+                          </div>
+                          <span className="text-xs text-slate-500 shrink-0">
+                            {isCollapsed ? 'Show' : 'Hide'}
+                          </span>
+                        </button>
+                        {!isCollapsed && (
+                          <div className="p-3">
+                            <ResponsiveTable columns={columns} data={domainPlans} />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+            )
           ) : (
             <ResponsiveTable
               columns={columns}

@@ -666,26 +666,34 @@ enum TrainingStatus {
 }
 
 model StaffProfile {
-  id               String           @id @default(uuid())
-  employeeCode     String           @unique
-  userId           String?          @unique
-  user             User?            @relation("StaffProfileUser", fields: [userId], references: [id], onDelete: SetNull)
-  firstName        String
-  lastName         String
-  email            String           @unique
-  phone            String?
-  jobTitle         String
-  department       String?
-  employmentType   String?
-  employmentStatus EmploymentStatus @default(ACTIVE)
-  startDate        DateTime         @db.Date
-  endDate          DateTime?        @db.Date
-  createdById      String
-  createdBy        User             @relation("StaffProfileCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedById      String?
-  updatedBy        User?            @relation("StaffProfileUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id                    String           @id @default(uuid())
+  employeeCode          String           @unique
+  userId                String?          @unique
+  user                  User?            @relation("StaffProfileUser", fields: [userId], references: [id], onDelete: SetNull)
+  firstName             String
+  lastName              String
+  email                 String           @unique
+  phone                 String?
+  jobTitle              String
+  department            String?
+  employmentType        String?
+  employmentStatus      EmploymentStatus @default(ACTIVE)
+  startDate             DateTime         @db.Date
+  endDate               DateTime?        @db.Date
+  nextOfKinName         String?
+  nextOfKinRelationship String?
+  nextOfKinPhone        String?
+  nextOfKinEmail        String?
+  nextOfKinAddress      String?
+  disabilityNotes       String?
+  allergies             String?
+  reasonableAdjustments String?
+  createdById           String
+  createdBy             User             @relation("StaffProfileCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById           String?
+  updatedBy             User?            @relation("StaffProfileUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
   documents       StaffDocument[]
   trainingRecords TrainingRecord[]
@@ -728,6 +736,10 @@ model RecruitmentVacancy {
   title           String
   department      String?
   description     String
+  payType         String?
+  payMin          Decimal?      @db.Decimal(10, 2)
+  payMax          Decimal?      @db.Decimal(10, 2)
+  requirements    String?
   status          VacancyStatus @default(DRAFT)
   closingDate     DateTime?     @db.Date
   hiringManagerId String
@@ -1079,13 +1091,14 @@ model ActionPlan {
 // Staff Forum
 
 model ForumTopic {
-  id             String         @id @default(uuid())
-  title          String
-  createdById    String
-  createdBy      User           @relation("ForumTopicCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt      DateTime       @default(now())
-  lastActivityAt DateTime       @default(now())
-  messages       ForumMessage[]
+  id                 String         @id @default(uuid())
+  title              String
+  allowedDepartments String[]       @default([])
+  createdById        String
+  createdBy          User           @relation("ForumTopicCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt          DateTime       @default(now())
+  lastActivityAt     DateTime       @default(now())
+  messages           ForumMessage[]
 
   @@index([lastActivityAt])
   @@index([createdById])

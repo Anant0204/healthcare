@@ -26,6 +26,12 @@ export const listStaffQuerySchema = z.object({
   search: z.string().trim().max(100).optional().default(''),
 });
 
+const optionalNullableEmail = (maxLen) =>
+  optionalNullableString(maxLen).refine(
+    (v) => v === null || v === undefined || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v),
+    'Please enter a valid email address.'
+  );
+
 export const createStaffSchema = z
   .object({
     employeeCode: z
@@ -44,6 +50,14 @@ export const createStaffSchema = z
     employmentStatus: z.enum(['ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'TERMINATED']).default('ACTIVE'),
     startDate: dateOnlySchema('Start date'),
     endDate: optionalNullableDate('End date'),
+    nextOfKinName: optionalNullableString(120),
+    nextOfKinRelationship: optionalNullableString(80),
+    nextOfKinPhone: optionalNullableString(30),
+    nextOfKinEmail: optionalNullableEmail(150),
+    nextOfKinAddress: optionalNullableString(300),
+    disabilityNotes: optionalNullableString(2000),
+    allergies: optionalNullableString(2000),
+    reasonableAdjustments: optionalNullableString(2000),
     confirmUserEmailSync: z.boolean().optional().default(false),
   })
   .refine((d) => !d.endDate || d.endDate >= d.startDate, {
@@ -65,6 +79,14 @@ export const updateStaffSchema = z
     employmentStatus: z.enum(['ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'TERMINATED']).optional(),
     startDate: dateOnlySchema('Start date').optional(),
     endDate: optionalNullableDate('End date'),
+    nextOfKinName: optionalNullableString(120),
+    nextOfKinRelationship: optionalNullableString(80),
+    nextOfKinPhone: optionalNullableString(30),
+    nextOfKinEmail: optionalNullableEmail(150),
+    nextOfKinAddress: optionalNullableString(300),
+    disabilityNotes: optionalNullableString(2000),
+    allergies: optionalNullableString(2000),
+    reasonableAdjustments: optionalNullableString(2000),
     confirmUserEmailSync: z.boolean().optional().default(false),
   })
   .refine((d) => !d.endDate || !d.startDate || d.endDate >= d.startDate, {

@@ -14,6 +14,7 @@ import {
   deleteApplicant,
   deleteVacancy,
   fetchVacancyById,
+  formatVacancyPay,
   hireApplicant,
   registerApplicant,
   updateApplicantStage,
@@ -435,7 +436,19 @@ export function VacancyDetailPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {formatVacancyPay(vacancy) && (
+                <div>
+                  <p className="text-xs font-medium uppercase text-slate-500">Pay</p>
+                  <p className="text-sm font-semibold text-teal-700">{formatVacancyPay(vacancy)}</p>
+                </div>
+              )}
               <p className="text-sm text-slate-700 whitespace-pre-line">{vacancy.description}</p>
+              {vacancy.requirements && (
+                <div className="border-t border-slate-100 pt-3">
+                  <p className="text-xs font-medium uppercase text-slate-500 mb-1">Requirements</p>
+                  <p className="text-sm text-slate-700 whitespace-pre-line">{vacancy.requirements}</p>
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 pt-2">
                 {Object.entries(stageCounts).map(([stage, count]) => (
                   <Badge key={stage} variant={getStageBadgeVariant(stage)}>

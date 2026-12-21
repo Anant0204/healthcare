@@ -230,7 +230,16 @@ function ForumConversation({ topicId }) {
       <PageHeader
         title={topic?.title || 'Staff Forum'}
         description={topic ? `Started by ${formatName(topic.createdBy)}` : undefined}
-        badge={<LiveBadge connected={connected} />}
+        badge={
+          <div className="flex flex-wrap items-center gap-2">
+            <LiveBadge connected={connected} />
+            {topic?.allowedDepartments?.length > 0 && (
+              <Badge variant="warning">
+                Departments: {topic.allowedDepartments.join(', ')}
+              </Badge>
+            )}
+          </div>
+        }
         actions={backLink}
       />
       <PrivacyNotice />

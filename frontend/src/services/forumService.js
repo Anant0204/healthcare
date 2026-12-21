@@ -25,3 +25,8 @@ export async function deleteForumMessage(id) {
   const res = await apiDelete(`/forum/messages/${id}`);
   return res.data;
 }
+
+export async function fetchForumDepartments() {
+  const res = await apiGet('/forum/departments');
+  return res.data.departments || [];
+}

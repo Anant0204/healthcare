@@ -15,6 +15,8 @@ const MESSAGE_SELECT = {
 const TOPIC_SELECT = {
   id: true,
   title: true,
+  allowedDepartments: true,
+  createdById: true,
   createdAt: true,
   lastActivityAt: true,
   createdBy: AUTHOR_SELECT,
@@ -30,6 +32,37 @@ function requireDb(prisma) {
   }
 }
 
+export async function getUserDepartment(userId, prisma) {
+  if (!userId) return null;
+  const profile = await prisma.staffProfile.findUnique({
+    where: { userId },
+    select: { department: true },
+  });
+  return profile?.department?.trim() || null;
+}
+
+export function canAccessTopic(topic, actor, userDepartment) {
+  const allowed = topic?.allowedDepartments || [];
+  if (allowed.length === 0) return true;
+  if (actor?.permissions?.includes('users:manage')) return true;
+  const creatorId = topic.createdById || topic.createdBy?.id;
+  if (creatorId && actor?.id && creatorId === actor.id) return true;
+  if (!userDepartment) return false;
+  const deptLower = userDepartment.toLowerCase();
+  return allowed.some((d) => d.trim().toLowerCase() === deptLower);
+}
+
+export async function listForumDepartments(prisma) {
+  requireDb(prisma);
+  const rows = await prisma.staffProfile.findMany({
+    where: { department: { not: null } },
+    select: { department: true },
+    distinct: ['department'],
+    orderBy: { department: 'asc' },
+  });
+  return rows.map((r) => r.department?.trim()).filter(Boolean);
+}
+
 function toTopic({ _count, ...topic }) {
   return { ...topic, replyCount: Math.max(0, _count.messages - 1) };
 }
@@ -43,25 +76,44 @@ export async function findVisibleTopic(id, prisma) {
   return topic ? toTopic(topic) : null;
 }
 
-async function requireVisibleTopic(id, prisma) {
+async function requireVisibleTopic(id, actor, prisma) {
   const topic = await findVisibleTopic(id, prisma);
   if (!topic) {
     throw new AppError('Forum topic not found.', 404, 'FORUM_TOPIC_NOT_FOUND');
   }
+  const userDepartment = await getUserDepartment(actor?.id, prisma);
+  if (!canAccessTopic(topic, actor, userDepartment)) {
+    throw new AppError('You do not have access to this forum topic.', 403, 'FORBIDDEN');
+  }
   return topic;
 }
 
-export async function listTopics({ page, limit }, prisma) {
+export async function listTopics({ page, limit }, actor, prisma) {
   requireDb(prisma);
+  const isModerator = actor?.permissions?.includes('users:manage');
+  let where = VISIBLE_TOPIC;
+
+  if (!isModerator) {
+    const userDepartment = await getUserDepartment(actor?.id, prisma);
+    where = {
+      ...VISIBLE_TOPIC,
+      OR: [
+        { allowedDepartments: { isEmpty: true } },
+        ...(actor?.id ? [{ createdById: actor.id }] : []),
+        ...(userDepartment ? [{ allowedDepartments: { has: userDepartment } }] : []),
+      ],
+    };
+  }
+
   const [items, total] = await Promise.all([
     prisma.forumTopic.findMany({
-      where: VISIBLE_TOPIC,
+      where,
       select: TOPIC_SELECT,
       orderBy: [{ lastActivityAt: 'desc' }, { id: 'desc' }],
       skip: (page - 1) * limit,
       take: limit,
     }),
-    prisma.forumTopic.count({ where: VISIBLE_TOPIC }),
+    prisma.forumTopic.count({ where }),
   ]);
 
   return {
@@ -70,19 +122,24 @@ export async function listTopics({ page, limit }, prisma) {
   };
 }
 
-export async function createTopic({ title, body }, actorId, prisma) {
+export async function createTopic({ title, body, allowedDepartments = [] }, actorId, prisma) {
   requireDb(prisma);
   const topic = await prisma.forumTopic.create({
-    data: { title, createdById: actorId, messages: { create: { body, authorId: actorId } } },
+    data: {
+      title,
+      allowedDepartments,
+      createdById: actorId,
+      messages: { create: { body, authorId: actorId } },
+    },
     select: TOPIC_SELECT,
   });
   return toTopic(topic);
 }
 
 /** Returns one page of messages, oldest first. Without `before` it is the newest page. */
-export async function listMessages(topicId, { before, limit }, prisma) {
+export async function listMessages(topicId, { before, limit }, actor, prisma) {
   requireDb(prisma);
-  const topic = await requireVisibleTopic(topicId, prisma);
+  const topic = await requireVisibleTopic(topicId, actor, prisma);
 
   let olderThan = {};
   if (before) {
@@ -112,9 +169,10 @@ export async function listMessages(topicId, { before, limit }, prisma) {
   return { topic, messages: rows.slice(0, limit).reverse(), hasMore: rows.length > limit };
 }
 
-export async function createMessage(topicId, body, actorId, prisma) {
+export async function createMessage(topicId, body, actor, prisma) {
   requireDb(prisma);
-  await requireVisibleTopic(topicId, prisma);
+  const actorId = typeof actor === 'string' ? actor : actor.id;
+  await requireVisibleTopic(topicId, typeof actor === 'string' ? { id: actor, permissions: [] } : actor, prisma);
 
   const message = await prisma.$transaction(async (tx) => {
     const created = await tx.forumMessage.create({

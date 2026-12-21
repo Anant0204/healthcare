@@ -50,3 +50,8 @@ export async function deletePolicy(id) {
   return res.data;
 }
 
+
+export async function fetchPolicyReadStatus(id) {
+  const res = await apiGet(`/policies/${id}/read-status`);
+  return res.data;
+}

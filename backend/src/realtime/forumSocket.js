@@ -3,6 +3,7 @@ import { corsOptions, isOriginAllowed } from '../config/cors.js';
 import { getPrismaClient } from '../config/prisma.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 import { forumTopicParamSchema } from '../validators/forumValidators.js';
+import { canAccessTopic } from '../services/forumService.js';
 
 const topicRoom = (topicId) => `forum:topic:${topicId}`;
 const userRoom = (userId) => `user:${userId}`;
@@ -25,10 +26,22 @@ export function attachForumSocket(httpServer, app) {
       const prisma = app.locals.prisma || getPrismaClient();
       const user = await prisma.user.findUnique({
         where: { id: decoded.sub },
-        select: { isActive: true },
+        select: {
+          isActive: true,
+          staffProfile: { select: { department: true } },
+          role: {
+            select: {
+              permissions: {
+                select: { permission: { select: { key: true } } },
+              },
+            },
+          },
+        },
       });
       if (!user?.isActive) return next(new Error('UNAUTHORIZED'));
       socket.data.userId = decoded.sub;
+      socket.data.department = user.staffProfile?.department?.trim() || null;
+      socket.data.permissions = (user.role?.permissions || []).map((rp) => rp.permission.key);
       socket.data.expiresAt = decoded.exp * 1000;
       return next();
     } catch {
@@ -46,14 +59,32 @@ export function attachForumSocket(httpServer, app) {
     );
     socket.on('disconnect', () => clearTimeout(expiryTimer));
 
-    socket.on('forum:join', (topicId, ack) => {
+    socket.on('forum:join', async (topicId, ack) => {
       const parsed = forumTopicParamSchema.safeParse({ id: topicId });
-      if (parsed.success) {
-        if (socket.data.topicRoom) socket.leave(socket.data.topicRoom);
-        socket.data.topicRoom = topicRoom(parsed.data.id);
-        socket.join(socket.data.topicRoom);
+      if (!parsed.success) {
+        if (typeof ack === 'function') ack({ ok: false });
+        return;
       }
-      if (typeof ack === 'function') ack({ ok: parsed.success });
+      const prisma = app.locals.prisma || getPrismaClient();
+      const topic = await prisma.forumTopic.findUnique({
+        where: { id: parsed.data.id },
+        select: { id: true, createdById: true, allowedDepartments: true },
+      });
+      const allowed =
+        topic &&
+        canAccessTopic(
+          topic,
+          { id: socket.data.userId, permissions: socket.data.permissions },
+          socket.data.department
+        );
+      if (!allowed) {
+        if (typeof ack === 'function') ack({ ok: false });
+        return;
+      }
+      if (socket.data.topicRoom) socket.leave(socket.data.topicRoom);
+      socket.data.topicRoom = topicRoom(parsed.data.id);
+      socket.join(socket.data.topicRoom);
+      if (typeof ack === 'function') ack({ ok: true });
     });
   });
 
@@ -61,9 +92,23 @@ export function attachForumSocket(httpServer, app) {
   return io;
 }
 
-/** Tells every connected forum user about a topic change. `topic` is null once it is no longer visible. */
+/** Tells connected forum users who can access a topic about a change. */
 export function broadcastTopic(io, topicId, topic) {
-  io?.emit('forum:topic', { topicId, topic });
+  if (!io) return;
+  if (!topic || !topic.allowedDepartments?.length) {
+    io.emit('forum:topic', { topicId, topic });
+    return;
+  }
+  for (const [, socket] of io.sockets.sockets) {
+    const allowed = canAccessTopic(
+      topic,
+      { id: socket.data.userId, permissions: socket.data.permissions },
+      socket.data.department
+    );
+    if (allowed) {
+      socket.emit('forum:topic', { topicId, topic });
+    }
+  }
 }
 
 export function broadcastMessageCreated(io, message) {

@@ -21,13 +21,13 @@ export const getLinkableUsers = asyncHandler(async (req, res) => {
 
 export const getStaffList = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
-  const data = await listStaffProfiles(req.query, prisma);
+  const data = await listStaffProfiles(req.query, prisma, req.user);
   res.status(200).json({ success: true, data });
 });
 
 export const getStaffDetail = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
-  const staff = await getStaffProfileById(req.params.id, prisma);
+  const staff = await getStaffProfileById(req.params.id, prisma, req.user);
   res.status(200).json({ success: true, data: { staff } });
 });
 

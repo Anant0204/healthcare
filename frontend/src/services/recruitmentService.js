@@ -51,3 +51,22 @@ export async function deleteApplicant(applicantId) {
   return res.data;
 }
 
+
+export function formatVacancyPay(vacancy) {
+  if (!vacancy?.payType) return null;
+  const isHourly = vacancy.payType === 'HOURLY';
+  const fmt = (val) => {
+    const num = Number(val);
+    if (Number.isNaN(num)) return null;
+    return isHourly
+      ? `£${num.toFixed(2)}`
+      : `£${num.toLocaleString('en-GB', { maximumFractionDigits: 0 })}`;
+  };
+  const min = vacancy.payMin != null ? fmt(vacancy.payMin) : null;
+  const max = vacancy.payMax != null ? fmt(vacancy.payMax) : null;
+  const suffix = isHourly ? 'per hour' : 'per year';
+  if (min && max && min !== max) return `${min} - ${max} ${suffix}`;
+  if (min) return `${min} ${suffix}`;
+  if (max) return `${max} ${suffix}`;
+  return null;
+}

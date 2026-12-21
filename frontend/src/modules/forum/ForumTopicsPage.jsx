@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, MessagesSquare, Plus } from 'lucide-react';
-import { createForumTopic, fetchForumTopics } from '@/services/forumService';
+import { createForumTopic, fetchForumDepartments, fetchForumTopics } from '@/services/forumService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { FormField } from '@/components/forms/FormField';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,15 +20,33 @@ function NewTopicForm({ onCancel }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [departments, setDepartments] = useState([]);
+  const [selectedDepartments, setSelectedDepartments] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetchForumDepartments()
+      .then((list) => setDepartments(list))
+      .catch(() => setDepartments([]));
+  }, []);
+
+  const toggleDept = (dept) => {
+    setSelectedDepartments((prev) =>
+      prev.includes(dept) ? prev.filter((d) => d !== dept) : [...prev, dept]
+    );
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
     setError('');
     try {
-      const topic = await createForumTopic({ title, body });
+      const topic = await createForumTopic({
+        title,
+        body,
+        allowedDepartments: selectedDepartments,
+      });
       navigate(`/forum/${topic.id}`);
     } catch (err) {
       setError(err.details?.[0]?.message || err.message);
@@ -64,6 +83,30 @@ function NewTopicForm({ onCancel }) {
               required
             />
           </FormField>
+          {departments.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-slate-700">
+                Restrict to departments (optional — leave empty for everyone)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {departments.map((dept) => {
+                  const active = selectedDepartments.includes(dept);
+                  return (
+                    <Button
+                      key={dept}
+                      type="button"
+                      size="sm"
+                      variant={active ? 'default' : 'outline'}
+                      onClick={() => toggleDept(dept)}
+                      disabled={submitting}
+                    >
+                      {dept}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={onCancel} disabled={submitting}>
               Cancel
@@ -177,8 +220,15 @@ export function ForumTopicsPage() {
                   to={`/forum/${topic.id}`}
                   className="flex flex-col gap-1 px-4 py-3 hover:bg-slate-50 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6"
                 >
-                  <div className="min-w-0">
-                    <p className="break-words font-medium text-navy-900">{topic.title}</p>
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="break-words font-medium text-navy-900">{topic.title}</p>
+                      {topic.allowedDepartments?.length > 0 && (
+                        <Badge variant="warning">
+                          Departments: {topic.allowedDepartments.join(', ')}
+                        </Badge>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-500">Started by {formatName(topic.createdBy)}</p>
                   </div>
                   <p className="shrink-0 text-xs text-slate-500">

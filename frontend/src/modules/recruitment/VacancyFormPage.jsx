@@ -26,6 +26,10 @@ export function VacancyFormPage() {
     title: '',
     department: '',
     description: '',
+    payType: '',
+    payMin: '',
+    payMax: '',
+    requirements: '',
     status: 'DRAFT',
     closingDate: '',
     hiringManagerId: user?.id || '',
@@ -76,6 +80,10 @@ export function VacancyFormPage() {
             title: existing.title || '',
             department: existing.department || '',
             description: existing.description || '',
+            payType: existing.payType || '',
+            payMin: existing.payMin != null ? String(existing.payMin) : '',
+            payMax: existing.payMax != null ? String(existing.payMax) : '',
+            requirements: existing.requirements || '',
             status: existing.status || 'DRAFT',
             closingDate: existing.closingDate ? String(existing.closingDate).slice(0, 10) : '',
             hiringManagerId: existing.hiringManagerId || user?.id || '',
@@ -112,6 +120,14 @@ export function VacancyFormPage() {
     if (!form.hiringManagerId) {
       errs.hiringManagerId = 'Hiring manager is required.';
     }
+    const hasMin = form.payMin !== '' && form.payMin !== null;
+    const hasMax = form.payMax !== '' && form.payMax !== null;
+    if ((hasMin || hasMax) && !form.payType) {
+      errs.payType = 'Please select Salary or Hourly.';
+    }
+    if (hasMin && hasMax && Number(form.payMax) < Number(form.payMin)) {
+      errs.payMax = 'Maximum pay must be greater than or equal to minimum pay.';
+    }
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -128,6 +144,10 @@ export function VacancyFormPage() {
         title: form.title.trim(),
         department: form.department.trim() || null,
         description: form.description.trim(),
+        payType: form.payType || null,
+        payMin: form.payMin !== '' ? Number(form.payMin) : null,
+        payMax: form.payMax !== '' ? Number(form.payMax) : null,
+        requirements: form.requirements.trim() || null,
         status: form.status,
         closingDate: form.closingDate || null,
         hiringManagerId: form.hiringManagerId,
@@ -292,6 +312,65 @@ export function VacancyFormPage() {
                   placeholder="Describe responsibilities, shifts, and requirements..."
                 />
               </FormField>
+
+              <div className="space-y-4 border-t border-slate-200 pt-4">
+                <div>
+                  <h3 className="text-sm font-semibold text-navy-900">
+                    Pay &amp; Requirements (Optional)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Specify salary or hourly pay range and key candidate requirements.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <FormField id="payType" label="Pay Type" error={fieldErrors.payType}>
+                    <Select
+                      id="payType"
+                      value={form.payType}
+                      onChange={handleChange('payType')}
+                      disabled={submitting}
+                    >
+                      <option value="">Not specified</option>
+                      <option value="SALARY">Salary (per year)</option>
+                      <option value="HOURLY">Hourly (per hour)</option>
+                    </Select>
+                  </FormField>
+                  <FormField id="payMin" label="Min Pay (£)" error={fieldErrors.payMin}>
+                    <Input
+                      id="payMin"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={form.payMin}
+                      onChange={handleChange('payMin')}
+                      disabled={submitting}
+                      placeholder={form.payType === 'HOURLY' ? '12.50' : '25000'}
+                    />
+                  </FormField>
+                  <FormField id="payMax" label="Max Pay (£)" error={fieldErrors.payMax}>
+                    <Input
+                      id="payMax"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={form.payMax}
+                      onChange={handleChange('payMax')}
+                      disabled={submitting}
+                      placeholder={form.payType === 'HOURLY' ? '15.00' : '28000'}
+                    />
+                  </FormField>
+                </div>
+                <FormField id="requirements" label="Requirements" error={fieldErrors.requirements}>
+                  <Textarea
+                    id="requirements"
+                    rows={3}
+                    value={form.requirements}
+                    onChange={handleChange('requirements')}
+                    disabled={submitting}
+                    placeholder="Qualifications, experience, registration requirements..."
+                  />
+                </FormField>
+              </div>
 
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
                 <Button variant="outline" type="button" asChild>

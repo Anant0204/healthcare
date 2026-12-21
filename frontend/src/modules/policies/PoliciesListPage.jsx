@@ -151,6 +151,20 @@ export function PoliciesListPage() {
       render: (row) => <Badge variant={getPolicyStatusVariant(row.status)}>{row.status}</Badge>,
     },
     {
+      key: 'readStatus',
+      header: hasFullView ? 'Read By' : 'Your Status',
+      render: (row) =>
+        hasFullView ? (
+          <span className="text-xs font-medium text-navy-800">
+            Read by {row.readByCount ?? 0} of {row.totalStaffCount ?? 0}
+          </span>
+        ) : (
+          <Badge variant={row.hasRead ? 'teal' : 'warning'}>
+            {row.hasRead ? 'Read' : 'Not read'}
+          </Badge>
+        ),
+    },
+    {
       key: 'actions',
       header: 'Actions',
       render: (row) => (

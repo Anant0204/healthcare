@@ -13,7 +13,7 @@ import {
   XCircle,
   AlertCircle,
 } from 'lucide-react';
-import { fetchVacancies } from '@/services/recruitmentService';
+import { fetchVacancies, formatVacancyPay } from '@/services/recruitmentService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -121,12 +121,18 @@ export function RecruitmentListPage() {
     {
       key: 'title',
       header: 'Vacancy',
-      render: (row) => (
-        <div>
-          <p className="font-medium text-navy-900">{row.title}</p>
-          <p className="text-xs text-slate-500">{row.department || 'General'}</p>
-        </div>
-      ),
+      render: (row) => {
+        const pay = formatVacancyPay(row);
+        return (
+          <div>
+            <p className="font-medium text-navy-900">{row.title}</p>
+            <p className="text-xs text-slate-500">
+              {row.department || 'General'}
+              {pay ? ` · ${pay}` : ''}
+            </p>
+          </div>
+        );
+      },
     },
     {
       key: 'hiringManager',
