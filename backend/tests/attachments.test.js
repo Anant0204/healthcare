@@ -2,6 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import app from '../src/app.js';
+import { env } from '../src/config/env.js';
 import { getPrismaClient, disconnectPrisma } from '../src/config/prisma.js';
 
 const PNG_BYTES = Buffer.from([
@@ -105,6 +106,13 @@ describe('Attachments API (Local PostgreSQL + Fake Storage)', () => {
         referenceCode: `SU-ATT1-${suffix}`,
         firstName: 'Assigned',
         lastName: 'Resident',
+        dateOfBirth: new Date('1950-01-01'),
+        addressLine1: '1 Test Street',
+        city: 'Leeds',
+        postcode: 'LS1 1AA',
+        emergencyContactName: 'Test Contact',
+        emergencyContactPhone: '07700900000',
+        emergencyContactRel: 'Sibling',
         createdById: adminUserId,
       },
     });
@@ -116,6 +124,13 @@ describe('Attachments API (Local PostgreSQL + Fake Storage)', () => {
         referenceCode: `SU-ATT2-${suffix}`,
         firstName: 'Unassigned',
         lastName: 'Resident',
+        dateOfBirth: new Date('1950-01-01'),
+        addressLine1: '1 Test Street',
+        city: 'Leeds',
+        postcode: 'LS1 1AA',
+        emergencyContactName: 'Test Contact',
+        emergencyContactPhone: '07700900000',
+        emergencyContactRel: 'Sibling',
         createdById: adminUserId,
       },
     });
@@ -135,9 +150,15 @@ describe('Attachments API (Local PostgreSQL + Fake Storage)', () => {
   after(async () => {
     delete app.locals.storage;
 
-    if (createdAttachmentIds.length) {
-      await prisma.attachment.deleteMany({ where: { id: { in: createdAttachmentIds } } });
-    }
+    await prisma.attachment.deleteMany({
+      where: {
+        OR: [
+          { id: { in: createdAttachmentIds } },
+          { serviceUserId: { in: createdServiceUserIds } },
+          { uploadedById: { in: createdUserIds } },
+        ],
+      },
+    });
     if (createdServiceUserIds.length) {
       await prisma.serviceUserAssignment.deleteMany({
         where: { serviceUserId: { in: createdServiceUserIds } },
@@ -172,7 +193,7 @@ describe('Attachments API (Local PostgreSQL + Fake Storage)', () => {
     createdAttachmentIds.push(attachment.id);
 
     assert.equal(attachment.title, 'Care Summary PDF');
-    assert.equal(attachment.resourceType, 'raw');
+    assert.equal(attachment.resourceType, 'image'); // PDFs are delivered inline as Cloudinary 'image'
     assert.equal(attachment.storageKey, undefined);
 
     const listRes = await fetch(
@@ -282,7 +303,11 @@ describe('Attachments API (Local PostgreSQL + Fake Storage)', () => {
 
   it('returns 503 STORAGE_NOT_CONFIGURED when Cloudinary keys are missing', async () => {
     const savedStorage = app.locals.storage;
+    const savedKey = env.CLOUDINARY_API_KEY;
     delete app.locals.storage;
+    // Simulate missing keys even when a developer has real keys in .env,
+    // so this test never uploads to the real Cloudinary account.
+    env.CLOUDINARY_API_KEY = '';
     try {
       const form = new FormData();
       form.append('file', new Blob([PDF_BYTES], { type: 'application/pdf' }), 'doc.pdf');
@@ -300,6 +325,7 @@ describe('Attachments API (Local PostgreSQL + Fake Storage)', () => {
       const body = await res.json();
       assert.equal(body.error.code, 'STORAGE_NOT_CONFIGURED');
     } finally {
+      env.CLOUDINARY_API_KEY = savedKey;
       app.locals.storage = savedStorage;
     }
   });

@@ -29,7 +29,9 @@ const FILE_SIGNATURES = {
       buf.subarray(8, 12).toString('ascii') === 'WEBP',
   },
   'application/pdf': {
-    resourceType: 'raw',
+    // Cloudinary serves PDFs uploaded as 'image' with Content-Type application/pdf,
+    // so "View" opens them in the browser instead of downloading a nameless file.
+    resourceType: 'image',
     label: 'PDF',
     matches: (buf) => buf.length >= 4 && buf.subarray(0, 4).toString('ascii') === '%PDF',
   },
@@ -184,6 +186,14 @@ function validateFileTypeAndMagicBytes(file) {
   return rule.resourceType;
 }
 
+const FILE_EXTENSIONS = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+};
+
 function buildFolderPath(entityType, serviceUserId, staffProfileId) {
   const root = env.CLOUDINARY_FOLDER_ROOT || 'beaumont-connect';
   const stage = env.NODE_ENV || 'development';
@@ -247,13 +257,29 @@ export async function uploadAttachment(body, file, actor, prisma, customStorage)
   const resourceType = validateFileTypeAndMagicBytes(file);
   const checksumSha256 = crypto.createHash('sha256').update(file.buffer).digest('hex');
   const folder = buildFolderPath(body.entityType, serviceUserId, staffProfileId);
-  const publicId = crypto.randomUUID();
+  // Raw files keep their extension in the id so downloads get a usable file name.
+  const extension = FILE_EXTENSIONS[file.mimetype];
+  const publicId =
+    resourceType === 'raw' ? `${crypto.randomUUID()}.${extension}` : crypto.randomUUID();
 
-  const uploaded = await storage.upload(file.buffer, {
-    folder,
-    publicId,
-    resourceType,
-  });
+  let uploaded;
+  try {
+    uploaded = await storage.upload(file.buffer, {
+      folder,
+      publicId,
+      resourceType,
+    });
+  } catch (err) {
+    // Cloudinary rejects damaged files (e.g. "Invalid PDF file"): that is a user error, not a 500.
+    if (/invalid|corrupt|unsupported/i.test(err?.message || '')) {
+      throw new AppError(
+        'The file could not be read. Please check it opens correctly and try again.',
+        400,
+        'INVALID_FILE'
+      );
+    }
+    throw new AppError('File storage is unavailable. Please try again later.', 502, 'STORAGE_UPLOAD_FAILED');
+  }
 
   const created = await prisma.attachment.create({
     data: {
@@ -330,7 +356,8 @@ export async function getAttachmentSignedUrl(attachmentId, actor, prisma, custom
   }
 
   const storage = resolveStorage(customStorage);
-  return storage.signedUrl(row.storageKey, row.resourceType, 300);
+  const format = row.resourceType === 'raw' ? '' : FILE_EXTENSIONS[row.mimeType] || '';
+  return storage.signedUrl(row.storageKey, row.resourceType, 300, format);
 }
 
 export async function softDeleteAttachment(attachmentId, actor, prisma) {

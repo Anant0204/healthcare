@@ -1,13 +1,15 @@
 import { apiRequest } from './apiClient';
 
+// The API wraps every payload as { success, data: { ... } }.
+
 export async function listAttachments(entityType, entityId) {
   const params = new URLSearchParams({ entityType, entityId });
-  const data = await apiRequest(`/attachments?${params.toString()}`);
-  return data?.attachments || [];
+  const res = await apiRequest(`/attachments?${params.toString()}`);
+  return res?.data?.attachments || [];
 }
 
 export async function uploadAttachment(formData) {
-  const data = await apiRequest(
+  const res = await apiRequest(
     '/attachments',
     {
       method: 'POST',
@@ -15,15 +17,18 @@ export async function uploadAttachment(formData) {
     },
     { timeoutMs: 120000 }
   );
-  return data?.attachment;
+  return res?.data?.attachment;
 }
 
+// Returns { url, expiresAt }: a short-lived signed link.
 export async function getAttachmentUrl(id) {
-  return apiRequest(`/attachments/${id}/url`);
+  const res = await apiRequest(`/attachments/${id}/url`);
+  return res?.data || {};
 }
 
 export async function deleteAttachment(id) {
-  return apiRequest(`/attachments/${id}`, {
+  const res = await apiRequest(`/attachments/${id}`, {
     method: 'DELETE',
   });
+  return res?.data?.attachment;
 }

@@ -86,7 +86,7 @@ export function AttachmentsPanel({
     try {
       const list = await listAttachments(entityType, entityId);
       setItems(list);
-      const imageItems = list.filter((item) => item.resourceType === 'image');
+      const imageItems = list.filter((item) => item.mimeType?.startsWith('image/'));
       if (imageItems.length > 0) {
         const entries = await Promise.all(
           imageItems.map(async (item) => {
@@ -153,12 +153,20 @@ export function AttachmentsPanel({
   const handleView = async (item) => {
     setOpeningId(item.id);
     setError('');
+    // Open the tab now, while the click still counts as a user action;
+    // Safari (iPhone/iPad) blocks window.open called after an await.
+    const tab = window.open('', '_blank');
     try {
       const res = await getAttachmentUrl(item.id);
-      if (res?.url) {
+      if (!res?.url) throw new Error('Unable to open file.');
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = res.url;
+      } else {
         window.open(res.url, '_blank', 'noopener,noreferrer');
       }
     } catch (err) {
+      tab?.close();
       if (err?.code === 'STORAGE_NOT_CONFIGURED') {
         setStorageDisabled(true);
       } else {
@@ -317,7 +325,7 @@ export function AttachmentsPanel({
                 className="flex flex-col gap-3 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex items-start gap-3 min-w-0">
-                  {item.resourceType === 'image' && thumbs[item.id] ? (
+                  {item.mimeType?.startsWith('image/') && thumbs[item.id] ? (
                     <img
                       src={thumbs[item.id]}
                       alt={item.title}

@@ -54,16 +54,18 @@ export const cloudinaryStorage = {
     });
   },
 
-  async signedUrl(key, resourceType, ttlSeconds = 300) {
+  async signedUrl(key, resourceType, ttlSeconds = 300, format = '') {
     if (!ensureConfigured()) {
       throw new Error('Cloudinary storage is not configured.');
     }
 
     const expiresAtUnix = Math.floor(Date.now() / 1000) + ttlSeconds;
-    const url = cloudinary.utils.private_download_url(key, '', {
+    const url = cloudinary.utils.private_download_url(key, format, {
       resource_type: resourceType,
       type: 'authenticated',
       expires_at: expiresAtUnix,
+      // Images and PDFs open in the browser; DOCX still downloads.
+      attachment: false,
     });
 
     return {
