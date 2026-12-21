@@ -7,6 +7,8 @@ export async function fetchComplianceRecords({
   status = '',
   staffId = '',
   serviceUserId = '',
+  category = '',
+  other = false,
   search = '',
 } = {}) {
   const params = new URLSearchParams();
@@ -16,6 +18,8 @@ export async function fetchComplianceRecords({
   if (status) params.set('status', status);
   if (staffId) params.set('staffId', staffId);
   if (serviceUserId) params.set('serviceUserId', serviceUserId);
+  if (category) params.set('category', category);
+  if (other) params.set('other', 'true');
   if (search.trim()) params.set('search', search.trim());
 
   const res = await apiGet(`/compliance?${params.toString()}`);

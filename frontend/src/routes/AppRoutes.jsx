@@ -340,6 +340,45 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/compliance/complaints"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <ComplianceListPage
+                fixedCategory="Complaints"
+                title="Complaints"
+                description="Track and resolve service user, family, and operational complaints."
+                addLabel="Add Complaint"
+              />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/compliance/meeting-minutes"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <ComplianceListPage
+                fixedCategory="Meeting Minutes"
+                title="Meeting Minutes"
+                description="Record governance, clinical, and team meeting minutes."
+                addLabel="Add Meeting Minutes"
+              />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/compliance/framework"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <ComplianceListPage
+                fixedCategory="Organisational Framework"
+                title="Organisational Framework"
+                description="Manage governance structures, statutory frameworks, and oversight."
+                addLabel="Add Framework Record"
+              />
+            </PermissionRoute>
+          }
+        />
+        <Route
           path="/compliance/new"
           element={
             <PermissionRoute permission="compliance:manage">

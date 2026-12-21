@@ -13,6 +13,7 @@ import {
   Search,
 } from 'lucide-react';
 import { fetchActionPlans } from '@/services/actionPlanService';
+import { getActionAgeInfo } from '@/utils/actionAge';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -57,9 +58,16 @@ export function ActionPlansListPage() {
   const [sourceFilter, setSourceFilter] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [sortBy, setSortBy] = useState('dueDate_asc');
+  const [now, setNow] = useState(() => new Date());
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -75,6 +83,7 @@ export function ActionPlansListPage() {
             priority: priorityFilter,
             status: statusFilter,
             search: searchQuery,
+            sort: sortBy,
           }),
           fetchActionPlans({ page: 1, limit: 1 }),
           fetchActionPlans({ page: 1, limit: 1, status: 'OPEN' }),
@@ -101,7 +110,7 @@ export function ActionPlansListPage() {
     return () => {
       active = false;
     };
-  }, [page, searchQuery, sourceFilter, priorityFilter, statusFilter]);
+  }, [page, searchQuery, sourceFilter, priorityFilter, statusFilter, sortBy]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -135,12 +144,28 @@ export function ActionPlansListPage() {
     {
       key: 'dueDate',
       header: 'Due Date',
-      render: (row) => (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span>{formatDate(row.dueDate)}</span>
-          {isOverdue(row) && <Badge variant="danger">Overdue</Badge>}
-        </div>
-      ),
+      render: (row) => {
+        const age = getActionAgeInfo(row, now);
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span>{formatDate(row.dueDate)}</span>
+            {age.overdue && <Badge variant="danger">Overdue</Badge>}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'daysOpen',
+      header: 'Days open',
+      render: (row) => {
+        const age = getActionAgeInfo(row, now);
+        return (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Badge variant={age.variant}>{age.label}</Badge>
+            {age.overdue && <Badge variant="danger">Overdue</Badge>}
+          </div>
+        );
+      },
     },
     {
       key: 'priority',
@@ -246,7 +271,7 @@ export function ActionPlansListPage() {
           <CardDescription>Search by reference, title, or description and filter by source/priority/status.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-5">
+          <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-6">
             <div className="relative md:col-span-2">
               <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-slate-400" />
               <Input
@@ -280,6 +305,17 @@ export function ActionPlansListPage() {
               <option value="HIGH">HIGH</option>
               <option value="MEDIUM">MEDIUM</option>
               <option value="LOW">LOW</option>
+            </Select>
+            <Select
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Sort action plans"
+            >
+              <option value="dueDate_asc">Sort: Due Date</option>
+              <option value="createdAt_asc">Sort: Days Open (Oldest First)</option>
             </Select>
             <div className="flex gap-2">
               <Select

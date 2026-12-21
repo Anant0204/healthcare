@@ -9,7 +9,7 @@ function requireDb(prisma) {
 
 export async function listActionPlans(query, prisma) {
   requireDb(prisma);
-  const { page = 1, limit = 10, sourceModule, priority, status, ownerId, serviceUserId, search = '' } = query;
+  const { page = 1, limit = 10, sourceModule, priority, status, ownerId, serviceUserId, search = '', sort = 'dueDate_asc' } = query;
   const where = {};
 
   if (sourceModule) where.sourceModule = sourceModule;
@@ -36,7 +36,7 @@ export async function listActionPlans(query, prisma) {
         complianceRecord: { select: { id: true, complianceRef: true, scope: true } },
         riskControlAction: { select: { id: true, description: true, riskAssessmentId: true } },
       },
-      orderBy: [{ dueDate: 'asc' }, { createdAt: 'desc' }],
+      orderBy: sort === 'createdAt_asc' ? [{ createdAt: 'asc' }] : [{ dueDate: 'asc' }, { createdAt: 'desc' }],
       skip,
       take: limit,
     }),

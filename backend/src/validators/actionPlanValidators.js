@@ -16,6 +16,7 @@ export const listActionPlansQuerySchema = z.object({
   ownerId: z.string().uuid().optional(),
   serviceUserId: z.string().uuid().optional(),
   search: z.string().trim().max(100).optional().default(''),
+  sort: z.enum(['dueDate_asc', 'createdAt_asc']).optional().default('dueDate_asc'),
 });
 
 export const createActionPlanSchema = z.object({

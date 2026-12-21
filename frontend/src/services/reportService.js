@@ -28,6 +28,15 @@ export async function fetchGeneratedReport(reportKey, filters = {}) {
   return res.data;
 }
 
+export async function fetchFluidIntakeReport({ serviceUserId, from, to }) {
+  const params = new URLSearchParams();
+  if (serviceUserId) params.set('serviceUserId', serviceUserId);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  const res = await apiGet(`/reports/fluid-intake?${params.toString()}`);
+  return res.data;
+}
+
 export async function downloadReportCsv(reportKey, filters = {}) {
   const params = buildParams(filters);
   const baseUrl = import.meta.env.VITE_API_BASE_URL || '/api';

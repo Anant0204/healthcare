@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { deleteActionPlan, fetchActionPlanById, updateActionPlan } from '@/services/actionPlanService';
+import { getActionAgeInfo } from '@/utils/actionAge';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
@@ -73,11 +74,7 @@ export function ActionPlanDetailPage() {
     }
   };
 
-  const isOverdue =
-    plan?.dueDate &&
-    plan.status !== 'COMPLETED' &&
-    plan.status !== 'CANCELLED' &&
-    String(plan.dueDate).slice(0, 10) < new Date().toISOString().slice(0, 10);
+  const ageInfo = plan ? getActionAgeInfo(plan) : null;
 
   return (
     <div className="space-y-6">
@@ -88,10 +85,11 @@ export function ActionPlanDetailPage() {
           plan && (
             <div className="flex flex-wrap gap-2">
               <Badge variant="teal">{plan.status}</Badge>
+              {ageInfo && <Badge variant={ageInfo.variant}>{ageInfo.label}</Badge>}
               <Badge variant={plan.priority === 'HIGH' ? 'danger' : 'warning'}>
                 {plan.priority} Priority
               </Badge>
-              {isOverdue && <Badge variant="danger">Overdue</Badge>}
+              {ageInfo?.overdue && <Badge variant="danger">Overdue</Badge>}
             </div>
           )
         }

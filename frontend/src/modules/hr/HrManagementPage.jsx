@@ -176,57 +176,82 @@ export function HrManagementPage() {
 
       {/* Workforce KPI Cards */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-semibold">Total Staff Profiles</CardTitle>
-            <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-navy-900">
-              {loading ? '...' : staffSummary.total}
-            </p>
-            <p className="text-xs text-slate-500">All recorded employees</p>
-          </CardContent>
-        </Card>
+        <Link
+          to="/staff-records"
+          aria-label="View all staff profiles"
+          className="block min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+        >
+          <Card className="h-full transition-colors hover:border-teal-300 hover:bg-slate-50/60">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-semibold">Total Staff Profiles</CardTitle>
+              <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold text-navy-900">
+                {loading ? '...' : staffSummary.total}
+              </p>
+              <p className="text-xs text-slate-500">All recorded employees</p>
+            </CardContent>
+          </Card>
+        </Link>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-semibold">Active Workforce</CardTitle>
-            <UserCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-teal-700">
-              {loading ? '...' : staffSummary.ACTIVE}
-            </p>
-            <p className="text-xs text-slate-500">Currently active staff</p>
-          </CardContent>
-        </Card>
+        <Link
+          to="/staff-records?status=ACTIVE"
+          aria-label="View active staff"
+          className="block min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+        >
+          <Card className="h-full transition-colors hover:border-teal-300 hover:bg-slate-50/60">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-semibold">Active Workforce</CardTitle>
+              <UserCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold text-teal-700">
+                {loading ? '...' : staffSummary.ACTIVE}
+              </p>
+              <p className="text-xs text-slate-500">Currently active staff</p>
+            </CardContent>
+          </Card>
+        </Link>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-semibold">Open Vacancies</CardTitle>
-            <UserPlus className="h-4 w-4 text-navy-700" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-navy-900">
-              {loading ? '...' : dashboard?.overview?.openVacancies ?? 0}
-            </p>
-            <p className="text-xs text-slate-500">Active recruitment postings</p>
-          </CardContent>
-        </Card>
+        <Link
+          to="/recruitment?status=OPEN"
+          aria-label="View open vacancies"
+          className="block min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+        >
+          <Card className="h-full transition-colors hover:border-teal-300 hover:bg-slate-50/60">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-semibold">Open Vacancies</CardTitle>
+              <UserPlus className="h-4 w-4 text-navy-700" aria-hidden="true" />
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold text-navy-900">
+                {loading ? '...' : dashboard?.overview?.openVacancies ?? 0}
+              </p>
+              <p className="text-xs text-slate-500">Active recruitment postings</p>
+            </CardContent>
+          </Card>
+        </Link>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-semibold">Expiring Documents</CardTitle>
-            <FileWarning className="h-4 w-4 text-amber-600" aria-hidden="true" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold text-amber-700">
-              {loading ? '...' : expiringDocsCount}
-            </p>
-            <p className="text-xs text-slate-500">Within 30 days or expired</p>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => document.getElementById('expiring-documents')?.scrollIntoView({ behavior: 'smooth' })}
+          aria-label="Scroll to compliance and expiring documents section"
+          className="block min-h-[44px] w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+        >
+          <Card className="h-full transition-colors hover:border-amber-300 hover:bg-amber-50/40">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-semibold">Expiring Documents</CardTitle>
+              <FileWarning className="h-4 w-4 text-amber-600" aria-hidden="true" />
+            </CardHeader>
+            <CardContent>
+              <p className="text-2xl font-bold text-amber-700">
+                {loading ? '...' : expiringDocsCount}
+              </p>
+              <p className="text-xs text-slate-500">Within 30 days or expired</p>
+            </CardContent>
+          </Card>
+        </button>
       </section>
 
       {/* Employment Status Breakdown */}
@@ -243,22 +268,24 @@ export function HrManagementPage() {
               { label: 'Suspended', key: 'SUSPENDED', badge: 'danger' },
               { label: 'Terminated', key: 'TERMINATED', badge: 'neutral' },
             ].map((item) => (
-              <div
+              <Link
                 key={item.key}
-                className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-1"
+                to={`/staff-records?status=${item.key}`}
+                aria-label={`View ${item.label.toLowerCase()} staff`}
+                className="block min-h-[44px] rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-1 transition-colors hover:border-teal-300 hover:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
               >
                 <Badge variant={item.badge}>{item.label}</Badge>
                 <p className="text-xl font-bold text-navy-900">
                   {loading ? '...' : staffSummary[item.key]}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
         </CardContent>
       </Card>
 
       {/* Staff Summary Table */}
-      <Card>
+      <Card id="expiring-documents">
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle>Staff Directory Snapshot</CardTitle>

@@ -1,6 +1,11 @@
 import { getPrismaClient } from '../config/prisma.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { exportReportCsv, getReportCatalog, runReport } from '../services/reportService.js';
+import {
+  exportReportCsv,
+  getFluidIntakeReport,
+  getReportCatalog,
+  runReport,
+} from '../services/reportService.js';
 
 export const getReportsOverview = asyncHandler(async (req, res) => {
   if (req.query.reportKey) {
@@ -36,5 +41,10 @@ export const downloadReportCsv = asyncHandler(async (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   return res.status(200).send(csvContent);
+});
+
+export const getFluidIntake = asyncHandler(async (req, res) => {
+  const data = await getFluidIntakeReport(req.query, req.user, getPrismaClient());
+  return res.status(200).json({ success: true, data });
 });
 

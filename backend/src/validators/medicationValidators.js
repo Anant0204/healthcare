@@ -39,10 +39,20 @@ export const listMedicationsQuerySchema = z.object({
 
 export const listAdministrationsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(50).default(10),
+  limit: z.coerce.number().int().min(1).max(200).default(10),
   serviceUserId: z.string().uuid().optional(),
   medicationRecordId: z.string().uuid().optional(),
   outcome: z.enum(MAR_OUTCOMES).optional(),
+  from: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || !Number.isNaN(Date.parse(v)), 'Invalid from date.')
+    .optional(),
+  to: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || !Number.isNaN(Date.parse(v)), 'Invalid to date.')
+    .optional(),
   dateFrom: z
     .string()
     .trim()

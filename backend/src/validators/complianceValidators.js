@@ -19,6 +19,11 @@ export const listComplianceQuerySchema = z.object({
   status: z.enum(['COMPLIANT', 'DUE_SOON', 'OVERDUE', 'NON_COMPLIANT', 'ARCHIVED']).optional(),
   staffId: z.string().uuid().optional(),
   serviceUserId: z.string().uuid().optional(),
+  category: z.string().trim().max(80).optional(),
+  other: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
   search: z.string().trim().max(100).optional().default(''),
 });
 

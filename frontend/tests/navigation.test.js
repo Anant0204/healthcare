@@ -83,7 +83,7 @@ describe('Sidebar Navigation Permission Matching', () => {
       ]
     );
     assert.equal(menus.find((m) => m.id === 'care').path, '/care');
-    assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 4);
+    assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 7);
   });
 
   it('CARE_MANAGER sees all 11 main menus including Family Hub, Care, and Policies without Admin permissions', () => {

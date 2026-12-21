@@ -72,3 +72,19 @@ export const reportQuerySchema = z
     { message: 'Date from must be on or before Date to.', path: ['dateTo'] }
   );
 
+const isoDaySchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be in YYYY-MM-DD format.')
+  .refine((v) => {
+    const [y, m, d] = v.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+  }, 'Invalid calendar date.');
+
+export const fluidIntakeQuerySchema = z.object({
+  serviceUserId: z.string().trim().uuid('Valid service user ID is required.'),
+  from: isoDaySchema.optional(),
+  to: isoDaySchema.optional(),
+});
+

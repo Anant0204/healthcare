@@ -38,6 +38,23 @@ export async function recordMedicationAdministration(medicationId, payload) {
   return res.data.administration;
 }
 
+export async function fetchMedicationAdministrations({
+  serviceUserId = '',
+  from = '',
+  to = '',
+  limit = 200,
+  page = 1,
+} = {}) {
+  const params = new URLSearchParams();
+  params.set('page', String(page));
+  params.set('limit', String(limit));
+  if (serviceUserId) params.set('serviceUserId', serviceUserId);
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  const res = await apiGet(`/medications/administrations?${params.toString()}`);
+  return res.data;
+}
+
 export async function addAdministrationCorrection(adminId, payload) {
   const res = await apiPost(`/medications/administrations/${adminId}/corrections`, payload);
   return res.data.administration;
