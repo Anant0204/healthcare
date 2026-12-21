@@ -163,6 +163,41 @@ const ENTITY_CONFIG = {
       return { serviceUserId: record.serviceUserId, staffProfileId: null };
     },
   },
+  SUPERVISION: {
+    viewPerms: ['staff_records:manage'],
+    writePerms: ['staff_records:manage'],
+    async loadParent(entityId, prisma) {
+      const record = await prisma.staffSupervision.findUnique({
+        where: { id: entityId },
+        select: {
+          id: true,
+          staffProfileId: true,
+          staffProfile: { select: { userId: true } },
+        },
+      });
+      if (!record) throw new AppError('Supervision record not found.', 404, 'NOT_FOUND');
+      return {
+        serviceUserId: null,
+        staffProfileId: record.staffProfileId,
+        ownerUserId: record.staffProfile?.userId || null,
+      };
+    },
+    canCustomView(actor, parent) {
+      return Boolean(parent?.ownerUserId && actor?.id && parent.ownerUserId === actor.id);
+    },
+  },
+  KEY_WORKER_REPORT: {
+    viewPerms: ['daily_care_notes:view', 'care_plans:view'],
+    writePerms: ['daily_care_notes:create', 'care_plans:edit'],
+    async loadParent(entityId, prisma) {
+      const record = await prisma.keyWorkerReport.findUnique({
+        where: { id: entityId },
+        select: { id: true, serviceUserId: true },
+      });
+      if (!record) throw new AppError('Key worker report not found.', 404, 'NOT_FOUND');
+      return { serviceUserId: record.serviceUserId, staffProfileId: null };
+    },
+  },
 };
 
 function assertHasAnyPermission(actor, requiredPerms) {
@@ -393,8 +428,11 @@ export async function listAttachments(query, actor, prisma) {
     throw new AppError('Unsupported entity type.', 400, 'INVALID_ENTITY_TYPE');
   }
 
-  assertHasAnyPermission(actor, config.viewPerms);
-  const { serviceUserId } = await config.loadParent(query.entityId, prisma);
+  const parent = await config.loadParent(query.entityId, prisma);
+  if (!config.canCustomView?.(actor, parent)) {
+    assertHasAnyPermission(actor, config.viewPerms);
+  }
+  const { serviceUserId } = parent;
 
   if (serviceUserId) {
     await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
@@ -427,7 +465,10 @@ export async function getAttachmentSignedUrl(attachmentId, actor, prisma, custom
   }
 
   const config = ENTITY_CONFIG[row.entityType];
-  assertHasAnyPermission(actor, config.viewPerms);
+  const parent = config.canCustomView ? await config.loadParent(row.entityId, prisma) : null;
+  if (!config.canCustomView?.(actor, parent)) {
+    assertHasAnyPermission(actor, config.viewPerms);
+  }
 
   if (row.serviceUserId) {
     await assertAssignedServiceUserAccess(row.serviceUserId, actor, prisma);
