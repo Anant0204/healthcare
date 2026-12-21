@@ -77,6 +77,7 @@ export const REPORT_DEFINITIONS = [
     title: 'Service User Summary Report',
     description: 'Authorized service user directory with reference codes, locations, and current status.',
     requiredPermissions: ['service_users:view'],
+    hiddenForRoles: ['CARE_WORKER'],
     supportedFilters: ['search', 'status', 'dateFrom', 'dateTo'],
     statusOptions: ['ACTIVE', 'INACTIVE', 'ARCHIVED'],
   },
@@ -87,6 +88,7 @@ export const REPORT_DEFINITIONS = [
     title: 'Service User Status Report',
     description: 'Status distribution across active, inactive, and archived service users.',
     requiredPermissions: ['service_users:view'],
+    hiddenForRoles: ['CARE_WORKER'],
     supportedFilters: ['search', 'status'],
     statusOptions: ['ACTIVE', 'INACTIVE', 'ARCHIVED'],
   },
@@ -97,6 +99,7 @@ export const REPORT_DEFINITIONS = [
     title: 'Service User Records Report',
     description: 'Cross-module activity counts (care plans, risk assessments, daily notes, medications) per service user.',
     requiredPermissions: ['service_users:view'],
+    hiddenForRoles: ['CARE_WORKER'],
     supportedFilters: ['search', 'status', 'serviceUserId'],
     statusOptions: ['ACTIVE', 'INACTIVE', 'ARCHIVED'],
   },
@@ -279,7 +282,7 @@ function getDefinition(reportKey) {
 function assertReportPermissions(def, actor) {
   const perms = new Set(actor?.permissions || []);
   const missing = def.requiredPermissions.filter((p) => !perms.has(p));
-  if (missing.length > 0) {
+  if (missing.length > 0 || def.hiddenForRoles?.includes(actor?.role?.name)) {
     throw new AppError('You do not have permission to access this report.', 403, 'FORBIDDEN');
   }
 }
@@ -331,8 +334,10 @@ function getEffectiveMar(adm) {
 
 export function getReportCatalog(actor) {
   const perms = new Set(actor?.permissions || []);
-  const reports = REPORT_DEFINITIONS.filter((r) =>
-    r.requiredPermissions.every((p) => perms.has(p))
+  const reports = REPORT_DEFINITIONS.filter(
+    (r) =>
+      r.requiredPermissions.every((p) => perms.has(p)) &&
+      !r.hiddenForRoles?.includes(actor?.role?.name)
   );
   return { reports };
 }

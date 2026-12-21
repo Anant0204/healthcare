@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { cloudinaryStorage, isStorageConfigured } from '../config/cloudinary.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
-import { assertAssignedServiceUserAccess, getAssignedServiceUserFilter } from '../utils/assignmentAccess.js';
+import { assertAssignedServiceUserAccess } from '../utils/assignmentAccess.js';
 
 const FILE_SIGNATURES = {
   'image/jpeg': {
@@ -368,6 +368,10 @@ export async function uploadAttachment(body, file, actor, prisma, customStorage)
   return serializeAttachment(created);
 }
 
+// Service user profile documents are viewable by anyone with service_users:view,
+// including care workers who are not assigned to that service user (client feedback 3.1).
+const PROFILE_VIEW_ENTITY_TYPES = new Set(['SERVICE_USER', 'DIAGNOSIS']);
+
 export async function getProfilePhotosBatch(query, actor, prisma, customStorage) {
   const config = ENTITY_CONFIG[query.entityType];
   if (!config) {
@@ -376,14 +380,7 @@ export async function getProfilePhotosBatch(query, actor, prisma, customStorage)
 
   assertHasAnyPermission(actor, config.viewPerms);
 
-  let targetIds = query.ids;
-  if (query.entityType === 'SERVICE_USER') {
-    const allowedIds = await getAssignedServiceUserFilter(actor, prisma);
-    if (allowedIds !== null) {
-      const allowedSet = new Set(allowedIds);
-      targetIds = targetIds.filter((id) => allowedSet.has(id));
-    }
-  }
+  const targetIds = query.ids;
 
   if (targetIds.length === 0) {
     return {};
@@ -434,7 +431,7 @@ export async function listAttachments(query, actor, prisma) {
   }
   const { serviceUserId } = parent;
 
-  if (serviceUserId) {
+  if (serviceUserId && !PROFILE_VIEW_ENTITY_TYPES.has(query.entityType)) {
     await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
   }
 
@@ -470,7 +467,7 @@ export async function getAttachmentSignedUrl(attachmentId, actor, prisma, custom
     assertHasAnyPermission(actor, config.viewPerms);
   }
 
-  if (row.serviceUserId) {
+  if (row.serviceUserId && !PROFILE_VIEW_ENTITY_TYPES.has(row.entityType)) {
     await assertAssignedServiceUserAccess(row.serviceUserId, actor, prisma);
   }
 

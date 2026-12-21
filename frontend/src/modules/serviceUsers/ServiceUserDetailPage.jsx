@@ -42,9 +42,10 @@ function DetailRow({ label, value }) {
 export function ServiceUserDetailPage() {
   const { id } = useParams();
   const location = useLocation();
-  const { hasPermission, isDemoMode } = useAuth();
+  const { user, hasPermission, isDemoMode } = useAuth();
 
   const canEdit = hasPermission('service_users:edit');
+  const isCareWorker = user?.role?.name === 'CARE_WORKER';
   const canArchive = hasPermission('service_users:archive');
   const canManageAssignments = hasPermission('assignments:manage');
 
@@ -421,12 +422,14 @@ export function ServiceUserDetailPage() {
               <CardTitle className="text-base">Current Medications</CardTitle>
               <CardDescription>Active prescriptions</CardDescription>
             </div>
-            <Link
-              to={`/medication-records?serviceUserId=${id}`}
-              className="text-xs font-medium text-teal-700 hover:underline"
-            >
-              Open MAR
-            </Link>
+            {hasPermission('medication_records:view') && (
+              <Link
+                to={`/medication-records?serviceUserId=${id}`}
+                className="text-xs font-medium text-teal-700 hover:underline"
+              >
+                Open MAR
+              </Link>
+            )}
           </CardHeader>
           <CardContent>
             {overview.activeMedications.length === 0 ? (
@@ -604,7 +607,7 @@ export function ServiceUserDetailPage() {
         />
       )}
 
-      <ServiceUserFamilySection serviceUserId={serviceUser.id} />
+      {!isCareWorker && <ServiceUserFamilySection serviceUserId={serviceUser.id} />}
 
       <AttachmentsPanel
         entityType="SERVICE_USER"

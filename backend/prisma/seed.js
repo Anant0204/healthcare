@@ -128,10 +128,11 @@ const PROVISIONAL_ROLES = [
   },
   {
     name: 'CARE_WORKER',
-    description: 'Provisional care staff role for assigned service user care plans and daily notes',
+    description: 'Care staff: view all service user profiles; care plans and daily notes for assigned service users',
     isSystem: false,
     permissionKeys: [
       'dashboard:view',
+      'service_users:view',
       'care_plans:view',
       'daily_care_notes:view',
       'daily_care_notes:create',

@@ -30,7 +30,7 @@ const MED_ID = '44444444-4444-4444-4444-444444444444';
 
 describe('Group 2B Backend Improvements', () => {
   describe('Service user diagnoses, overview, and DIAGNOSIS attachments', () => {
-    it('supports diagnosis CRUD and blocks care worker for unassigned service user', async () => {
+    it('supports diagnosis CRUD and lets a care worker view diagnoses of an unassigned service user', async () => {
       const store = [];
       const prisma = {
         serviceUser: { findUnique: async () => ({ id: SU_ID }) },
@@ -52,7 +52,7 @@ describe('Group 2B Backend Improvements', () => {
       };
 
       const adminActor = { id: 'a1', role: { name: 'ADMIN' }, permissions: ['service_users:view', 'service_users:edit'] };
-      const workerActor = { id: 'w1', role: { name: 'CARE_WORKER' }, permissions: ['daily_care_notes:view'] };
+      const workerActor = { id: 'w1', role: { name: 'CARE_WORKER' }, permissions: ['service_users:view'] };
 
       const created = await createServiceUserDiagnosis(SU_ID, { condition: 'Asthma', status: 'ACTIVE' }, adminActor.id, prisma);
       assert.equal(created.condition, 'Asthma');
@@ -63,10 +63,8 @@ describe('Group 2B Backend Improvements', () => {
       const updated = await updateServiceUserDiagnosis(SU_ID, DIAG_ID, { status: 'RESOLVED' }, adminActor.id, prisma);
       assert.equal(updated.status, 'RESOLVED');
 
-      await assert.rejects(
-        () => listServiceUserDiagnoses(SU_ID, workerActor, prisma),
-        (err) => err.statusCode === 403 && err.code === 'FORBIDDEN'
-      );
+      const workerList = await listServiceUserDiagnoses(SU_ID, workerActor, prisma);
+      assert.equal(workerList.length, 1);
 
       const archived = await archiveServiceUserDiagnosis(SU_ID, DIAG_ID, adminActor.id, prisma);
       assert.ok(archived.archivedAt instanceof Date);
@@ -88,10 +86,10 @@ describe('Group 2B Backend Improvements', () => {
       };
       const workerActor = { id: 'w1', role: { name: 'CARE_WORKER' }, permissions: ['service_users:view'] };
 
-      await assert.rejects(
-        () => listAttachments({ entityType: 'DIAGNOSIS', entityId: DIAG_ID }, workerActor, prisma),
-        (err) => err.statusCode === 403
-      );
+      // Care workers can view diagnosis documents of any service user profile.
+      await listAttachments({ entityType: 'DIAGNOSIS', entityId: DIAG_ID }, workerActor, prisma);
+      assert.equal(capturedWhere.entityType, 'DIAGNOSIS');
+      capturedWhere = null;
 
       const adminActor = { id: 'a1', role: { name: 'ADMIN' }, permissions: ['service_users:view'] };
       await listAttachments({ entityType: 'DIAGNOSIS', entityId: DIAG_ID }, adminActor, prisma);
@@ -99,7 +97,7 @@ describe('Group 2B Backend Improvements', () => {
       assert.equal(capturedWhere.entityId, DIAG_ID);
     });
 
-    it('returns last 5 incidents and notes in service user overview, scoped by assignment', async () => {
+    it('returns last 5 incidents and notes in service user overview, also for a care worker', async () => {
       const incidentArgs = [];
       const noteArgs = [];
       const prisma = {
@@ -121,10 +119,8 @@ describe('Group 2B Backend Improvements', () => {
       };
 
       const workerActor = { id: 'w1', role: { name: 'CARE_WORKER' }, permissions: ['service_users:view'] };
-      await assert.rejects(
-        () => getServiceUserOverview(SU_ID, workerActor, prisma),
-        (err) => err.statusCode === 403
-      );
+      const workerOv = await getServiceUserOverview(SU_ID, workerActor, prisma);
+      assert.equal(workerOv.recentIncidents.length, 1);
 
       const adminActor = { id: 'a1', role: { name: 'ADMIN' }, permissions: ['service_users:view'] };
       const ov = await getServiceUserOverview(SU_ID, adminActor, prisma);

@@ -50,6 +50,7 @@ const ROLE_PERMISSIONS = {
   ],
   CARE_WORKER: [
     'dashboard:view',
+    'service_users:view',
     'care_plans:view',
     'daily_care_notes:view',
     'policies:acknowledge',
@@ -123,14 +124,15 @@ describe('Role-Based Sidebar Visibility', () => {
     );
   });
 
-  it('CARE_WORKER sees the 8 assigned main menus (including My Supervisions, Key Worker Reports, Care and Policies)', () => {
-    const menus = getVisibleSidebarMenus(makeHasPermission('CARE_WORKER'));
+  it('CARE_WORKER sees the 9 main menus (Service Users, no Family Hub) (including My Supervisions, Key Worker Reports, Care and Policies)', () => {
+    const menus = getVisibleSidebarMenus(makeHasPermission('CARE_WORKER'), 'CARE_WORKER');
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
         'Staff & HR',
         'Staff Forum',
+        'Service Users',
         'Care Plans & Risk',
         'Daily Care Notes',
         'Key Worker Reports',

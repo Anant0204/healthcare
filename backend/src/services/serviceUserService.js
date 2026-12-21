@@ -1,5 +1,4 @@
 import { AppError } from '../utils/AppError.js';
-import { assertAssignedServiceUserAccess } from '../utils/assignmentAccess.js';
 
 const USER_SUMMARY_SELECT = {
   id: true,
@@ -209,7 +208,6 @@ export async function listServiceUserDiagnoses(serviceUserId, actor, prisma) {
   if (!prisma) {
     throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
   }
-  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
 
   const su = await prisma.serviceUser.findUnique({ where: { id: serviceUserId }, select: { id: true } });
   if (!su) throw new AppError('Service user not found.', 404, 'RECORD_NOT_FOUND');
@@ -285,7 +283,6 @@ export async function getServiceUserOverview(serviceUserId, actor, prisma) {
   if (!prisma) {
     throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
   }
-  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
 
   const su = await prisma.serviceUser.findUnique({ where: { id: serviceUserId }, select: { id: true } });
   if (!su) throw new AppError('Service user not found.', 404, 'RECORD_NOT_FOUND');

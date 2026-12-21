@@ -73,14 +73,21 @@ describe('Phase 3.1 Service User Management (Live PostgreSQL)', () => {
     await disconnectPrisma();
   });
 
-  it('rejects unauthenticated access and CARE_WORKER unrestricted access with 401/403', async () => {
+  it('rejects unauthenticated access (401); CARE_WORKER can view but not create service users', async () => {
     const unauth = await fetch(`${baseUrl}/api/service-users`);
     assert.equal(unauth.status, 401);
 
     const workerList = await fetch(`${baseUrl}/api/service-users`, {
       headers: { Authorization: `Bearer ${workerToken}` },
     });
-    assert.equal(workerList.status, 403);
+    assert.equal(workerList.status, 200);
+
+    const workerCreate = await fetch(`${baseUrl}/api/service-users`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${workerToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(workerCreate.status, 403);
   });
 
   it('validates invalid DOB and UK postcode with 400 VALIDATION_ERROR', async () => {

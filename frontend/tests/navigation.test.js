@@ -54,6 +54,7 @@ const ROLE_PERMISSIONS = {
   ],
   CARE_WORKER: [
     'dashboard:view',
+    'service_users:view',
     'care_plans:view',
     'daily_care_notes:view',
     'policies:acknowledge',
@@ -127,14 +128,15 @@ describe('Sidebar Navigation Permission Matching', () => {
     );
   });
 
-  it('CARE_WORKER sees 8 main menus including My Supervisions, Key Worker Reports, Care and Policies', () => {
-    const menus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.CARE_WORKER));
+  it('CARE_WORKER sees 9 main menus (Service Users, no Family Hub) including My Supervisions, Key Worker Reports, Care and Policies', () => {
+    const menus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.CARE_WORKER), 'CARE_WORKER');
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
         'Staff & HR',
         'Staff Forum',
+        'Service Users',
         'Care Plans & Risk',
         'Daily Care Notes',
         'Key Worker Reports',
@@ -154,7 +156,7 @@ describe('Sidebar Navigation Permission Matching', () => {
 
   it('DEMO accounts inherit their assigned role sidebar visibility (e.g., Care Worker Demo & Nurse Demo)', () => {
     const demoNurseMenus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.NURSE));
-    const demoCareWorkerMenus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.CARE_WORKER));
+    const demoCareWorkerMenus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.CARE_WORKER), 'CARE_WORKER');
 
     assert.deepEqual(
       demoNurseMenus.find((m) => m.id === 'compliance-governance').children.map((c) => c.id),

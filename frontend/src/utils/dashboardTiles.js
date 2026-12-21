@@ -247,6 +247,7 @@ export const MANAGER_DASHBOARD_TILES = [
     circleClass: 'bg-rose-600 text-white',
     ringClass: 'group-hover:ring-rose-200',
     anyOf: ['service_users:view'],
+    hideForRoles: ['CARE_WORKER'],
   },
 ];
 
@@ -256,8 +257,10 @@ export function getVisibleDashboardTiles(hasPermission) {
   );
 }
 
-export function getVisibleManagerTiles(hasPermission) {
-  return MANAGER_DASHBOARD_TILES.filter((tile) =>
-    tile.anyOf.some((perm) => hasPermission(perm))
+export function getVisibleManagerTiles(hasPermission, roleName) {
+  return MANAGER_DASHBOARD_TILES.filter(
+    (tile) =>
+      !(roleName && tile.hideForRoles?.includes(roleName)) &&
+      tile.anyOf.some((perm) => hasPermission(perm))
   );
 }

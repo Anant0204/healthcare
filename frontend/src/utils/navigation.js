@@ -112,6 +112,7 @@ export const MAIN_SIDEBAR_MENUS = [
     path: '/family-hub',
     icon: MessageSquareHeart,
     permission: 'service_users:view',
+    hideForRoles: ['CARE_WORKER'],
     description: 'Inbox for authorised family messages, feedback, and concerns.',
   },
   {
@@ -271,7 +272,8 @@ export const PLACEHOLDER_MODULE_ROUTES = MAIN_SIDEBAR_MENUS.flatMap((item) =>
   item.children ? item.children : item.path !== '/' ? [item] : []
 );
 
-function hasMenuAccess(item, hasPermission) {
+function hasMenuAccess(item, hasPermission, roleName) {
+  if (roleName && item.hideForRoles?.includes(roleName)) return false;
   if (item.allStaff) return true;
   if (Array.isArray(item.anyOf) && item.anyOf.length > 0) {
     return item.anyOf.some((perm) => hasPermission(perm));
@@ -283,12 +285,12 @@ function hasMenuAccess(item, hasPermission) {
  * Filters the 9 main sidebar menus and their submenus based on the user's permissions.
  * @param {(permissionKey: string) => boolean} hasPermission
  */
-export function getVisibleSidebarMenus(hasPermission) {
+export function getVisibleSidebarMenus(hasPermission, roleName) {
   return MAIN_SIDEBAR_MENUS.map((item) => {
     if (item.children) {
-      const visibleChildren = item.children.filter((child) => hasMenuAccess(child, hasPermission));
+      const visibleChildren = item.children.filter((child) => hasMenuAccess(child, hasPermission, roleName));
       return visibleChildren.length > 0 ? { ...item, children: visibleChildren } : null;
     }
-    return hasMenuAccess(item, hasPermission) ? item : null;
+    return hasMenuAccess(item, hasPermission, roleName) ? item : null;
   }).filter(Boolean);
 }

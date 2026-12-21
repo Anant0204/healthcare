@@ -301,7 +301,7 @@ describe('Cloudinary Phase 2 (Local PostgreSQL + Fake Storage)', () => {
     }
   });
 
-  it('profile-photos batch returns only allowed ids and skips unassigned service users for care worker', async () => {
+  it('profile-photos batch returns photos for all service users, including for a care worker (client feedback 3.1)', async () => {
     for (const suId of [su1Id, su2Id]) {
       const form = new FormData();
       form.append('file', new Blob([PNG_BYTES], { type: 'image/png' }), 'avatar.png');
@@ -331,10 +331,11 @@ describe('Cloudinary Phase 2 (Local PostgreSQL + Fake Storage)', () => {
       `${baseUrl}/api/attachments/profile-photos?entityType=SERVICE_USER&ids=${su1Id},${su2Id}`,
       { headers: { Authorization: `Bearer ${workerToken}` } }
     );
-    // Seeded CARE_WORKER has no service_users:view, so (like the service user
-    // pages themselves) they cannot read service user photos at all today.
-    // Revisit if the client approves care workers viewing service user profiles.
-    assert.equal(workerBatch.status, 403);
+    // Care workers can view all service user profiles, including photos.
+    assert.equal(workerBatch.status, 200);
+    const workerPhotos = (await workerBatch.json()).data.photos;
+    assert.ok(workerPhotos[su1Id]?.url);
+    assert.ok(workerPhotos[su2Id]?.url);
   });
 
   it('policy create validates required fields (400) and succeeds with summary (201)', async () => {

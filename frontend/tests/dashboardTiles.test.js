@@ -14,15 +14,15 @@ describe('Staff Dashboard 18-Tile Configuration & Role Visibility', () => {
     assert.equal(paths.size, 18);
   });
 
-  it('CARE_WORKER sees operational tiles including Daily Notes & Care Plans, excluding Service Users directory and manager tiles', () => {
-    const perms = new Set(['dashboard:view', 'care_plans:view', 'daily_care_notes:view', 'policies:acknowledge']);
+  it('CARE_WORKER sees operational tiles including Daily Notes, Care Plans and Service User Information, but no manager tiles (no Family Hub)', () => {
+    const perms = new Set(['dashboard:view', 'service_users:view', 'care_plans:view', 'daily_care_notes:view', 'policies:acknowledge']);
     const hasPerm = (p) => perms.has(p);
     const visible = getVisibleDashboardTiles(hasPerm);
     assert.equal(visible.some((t) => t.id === 'food-nutrition'), true);
     assert.equal(visible.some((t) => t.id === 'daily-notes'), true);
-    assert.equal(visible.some((t) => t.id === 'service-user-info'), false);
+    assert.equal(visible.some((t) => t.id === 'service-user-info'), true);
     assert.equal(visible.some((t) => t.id === 'medication-mar'), false);
-    assert.equal(getVisibleManagerTiles(hasPerm).length, 0);
+    assert.equal(getVisibleManagerTiles(hasPerm, 'CARE_WORKER').length, 0);
   });
 
   it('ADMIN sees all 18 care tiles and all 6 manager tiles (including Family Hub)', () => {

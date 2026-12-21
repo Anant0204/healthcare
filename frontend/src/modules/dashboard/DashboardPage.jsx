@@ -90,7 +90,7 @@ export function DashboardPage() {
   const { user, hasPermission } = useAuth();
   const isAdmin = user?.role?.name === 'ADMIN';
   const visibleTiles = getVisibleDashboardTiles(hasPermission);
-  const visibleManagerTiles = getVisibleManagerTiles(hasPermission);
+  const visibleManagerTiles = getVisibleManagerTiles(hasPermission, user?.role?.name);
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');

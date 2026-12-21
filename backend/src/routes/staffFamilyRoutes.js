@@ -49,6 +49,14 @@ function handleSingleFileUpload(req, res, next) {
 
 router.use(authenticate, rejectDemoWrites);
 
+// Care workers can view service user profiles, but not the Family Hub (family messages, feedback, appointments).
+router.use((req, _res, next) => {
+  if (req.user?.role?.name === 'CARE_WORKER') {
+    return next(new AppError('You do not have access to the Family Hub.', 403, 'FORBIDDEN'));
+  }
+  return next();
+});
+
 router.get(
   '/links',
   requirePermissions('service_users:view'),

@@ -277,12 +277,25 @@ describe('Attachments API (Local PostgreSQL + Fake Storage)', () => {
     assert.equal(res.status, 400);
   });
 
-  it('blocks a care worker from listing or uploading for an unassigned service user (403)', async () => {
+  it('lets a care worker view (not upload) documents of an unassigned service user profile', async () => {
     const listRes = await fetch(
       `${baseUrl}/api/attachments?entityType=SERVICE_USER&entityId=${unassignedServiceUserId}`,
       { headers: { Authorization: `Bearer ${workerToken}` } }
     );
-    assert.equal(listRes.status, 403);
+    assert.equal(listRes.status, 200);
+
+    const form = new FormData();
+    form.append('file', new Blob([PDF_BYTES], { type: 'application/pdf' }), 'doc.pdf');
+    form.append('entityType', 'SERVICE_USER');
+    form.append('entityId', unassignedServiceUserId);
+    form.append('category', 'GENERAL');
+    form.append('title', 'Worker Upload');
+    const uploadRes = await fetch(`${baseUrl}/api/attachments`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${workerToken}` },
+      body: form,
+    });
+    assert.equal(uploadRes.status, 403);
   });
 
   it('returns 403 when user lacks module write permission', async () => {

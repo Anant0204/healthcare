@@ -9,7 +9,7 @@ import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/button';
 
 function SidebarContent({ collapsed, onNavigate }) {
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const location = useLocation();
   const [openGroups, setOpenGroups] = useState({
     'staff-hr': true,
@@ -21,7 +21,7 @@ function SidebarContent({ collapsed, onNavigate }) {
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const visibleMenus = getVisibleSidebarMenus(hasPermission);
+  const visibleMenus = getVisibleSidebarMenus(hasPermission, user?.role?.name);
   const canManageUsers = hasPermission('users:manage');
   const showAdminSection = canManageUsers;
 
