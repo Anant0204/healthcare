@@ -357,6 +357,14 @@ export function StaffDetailPage() {
                 <span>Back to Directory</span>
               </Link>
             </Button>
+            {canManage && staff && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/staff-records/${staff.id}/supervisions`}>
+                  <FileText className="h-4 w-4" />
+                  <span>Supervisions</span>
+                </Link>
+              </Button>
+            )}
             {canManage && !isDemoMode && staff && (
               <>
                 <Button size="sm" asChild>

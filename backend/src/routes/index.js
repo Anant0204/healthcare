@@ -23,6 +23,8 @@ import careRoutes from './careRoutes.js';
 import familyRoutes from './familyRoutes.js';
 import staffFamilyRoutes from './staffFamilyRoutes.js';
 import attachmentRoutes from './attachmentRoutes.js';
+import supervisionRoutes from './supervisionRoutes.js';
+import keyWorkerReportRoutes from './keyWorkerReportRoutes.js';
 
 const router = Router();
 
@@ -50,5 +52,7 @@ router.use('/care', careRoutes);
 router.use('/family', familyRoutes);
 router.use('/staff/family', staffFamilyRoutes);
 router.use('/attachments', attachmentRoutes);
+router.use('/supervisions', supervisionRoutes);
+router.use('/key-worker-reports', keyWorkerReportRoutes);
 
 export default router;

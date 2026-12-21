@@ -87,6 +87,13 @@ model User {
 
   // Phase 4 — HR, Staff Records, Recruitment & Training
   staffProfile           StaffProfile?          @relation("StaffProfileUser")
+  // Group 3A — Supervision & Key Worker
+  supervisedSessions        StaffSupervision[] @relation("SupervisionSupervisor")
+  acknowledgedSupervisions  StaffSupervision[] @relation("SupervisionAcknowledgedBy")
+  createdSupervisions       StaffSupervision[] @relation("SupervisionCreatedBy")
+  updatedSupervisions       StaffSupervision[] @relation("SupervisionUpdatedBy")
+  keyWorkerReports          KeyWorkerReport[]  @relation("KeyWorkerReportAuthor")
+  reviewedKeyWorkerReports  KeyWorkerReport[]  @relation("KeyWorkerReportReviewer")
   createdStaffProfiles   StaffProfile[]         @relation("StaffProfileCreatedBy")
   updatedStaffProfiles   StaffProfile[]         @relation("StaffProfileUpdatedBy")
   createdStaffDocuments  StaffDocument[]        @relation("StaffDocumentCreatedBy")
@@ -238,6 +245,7 @@ model ServiceUser {
   familyFeedbackItems   FamilyFeedbackItem[]
   familyAuditLogs       FamilyAuditLog[]
   attachments           Attachment[]
+  keyWorkerReports      KeyWorkerReport[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -782,6 +790,7 @@ model StaffProfile {
   policyAcks      PolicyAcknowledgement[]
   hiredFrom       RecruitmentApplicant?   @relation("HiredApplicantStaff")
   attachments     Attachment[]
+  supervisions    StaffSupervision[]
 
   @@index([employmentStatus])
   @@index([lastName, firstName])
@@ -1896,4 +1905,69 @@ model Attachment {
   @@index([serviceUserId])
   @@index([staffProfileId])
   @@map("attachments")
+}
+
+model StaffSupervision {
+  id                   String       @id @default(uuid())
+  staffProfileId       String
+  staffProfile         StaffProfile @relation(fields: [staffProfileId], references: [id], onDelete: Restrict)
+  supervisorId         String
+  supervisor           User         @relation("SupervisionSupervisor", fields: [supervisorId], references: [id], onDelete: Restrict)
+  sessionType          String
+  sessionDate          DateTime     @db.Date
+  location             String?
+  wellbeing            String?
+  performance          String?
+  trainingNeeds        String?
+  discussionNotes      String
+  agreedActions        String?
+  outcome              String?
+  nextSessionDue       DateTime?    @db.Date
+  status               String       @default("DRAFT")
+  submittedAt          DateTime?
+  staffComments        String?
+  staffAgrees          Boolean?
+  acknowledgedAt       DateTime?
+  acknowledgedByUserId String?
+  acknowledgedBy       User?        @relation("SupervisionAcknowledgedBy", fields: [acknowledgedByUserId], references: [id], onDelete: SetNull)
+  createdById          String
+  createdBy            User         @relation("SupervisionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById          String?
+  updatedBy            User?        @relation("SupervisionUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  @@index([staffProfileId, sessionDate])
+  @@index([status])
+  @@index([nextSessionDue])
+  @@map("staff_supervisions")
+}
+
+model KeyWorkerReport {
+  id                     String      @id @default(uuid())
+  serviceUserId          String
+  serviceUser            ServiceUser @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  keyWorkerId            String
+  keyWorker              User        @relation("KeyWorkerReportAuthor", fields: [keyWorkerId], references: [id], onDelete: Restrict)
+  periodStart            DateTime    @db.Date
+  periodEnd              DateTime    @db.Date
+  healthAndWellbeing     String
+  activitiesAndInterests String?
+  familyAndRelationships String?
+  goalsProgress          String?
+  concerns               String?
+  nextSteps              String?
+  status                 String      @default("DRAFT")
+  submittedAt            DateTime?
+  reviewedById           String?
+  reviewedBy             User?       @relation("KeyWorkerReportReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt             DateTime?
+  reviewNotes            String?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  @@index([serviceUserId, periodEnd])
+  @@index([keyWorkerId])
+  @@index([status])
+  @@map("key_worker_reports")
 }

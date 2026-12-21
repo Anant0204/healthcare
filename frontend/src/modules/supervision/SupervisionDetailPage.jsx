@@ -1,0 +1,384 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, CheckCircle2, Send } from 'lucide-react';
+import {
+  acknowledgeSupervision,
+  fetchSupervisionById,
+  submitSupervision,
+  updateSupervision,
+} from '@/services/supervisionService';
+import { useAuth } from '@/hooks/useAuth';
+import { PageHeader } from '@/components/common/PageHeader';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { FormField } from '@/components/forms/FormField';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
+
+export function SupervisionDetailPage() {
+  const { id } = useParams();
+  const { user, hasPermission, isDemoMode } = useAuth();
+  const canManage = hasPermission('staff_records:manage');
+
+  const [record, setRecord] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const [editMode, setEditMode] = useState(false);
+  const [editForm, setEditForm] = useState({});
+
+  const [hasRead, setHasRead] = useState(false);
+  const [staffAgrees, setStaffAgrees] = useState(true);
+  const [staffComments, setStaffComments] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await fetchSupervisionById(id);
+      setRecord(data);
+      setEditForm({
+        location: data.location || '',
+        wellbeing: data.wellbeing || '',
+        performance: data.performance || '',
+        trainingNeeds: data.trainingNeeds || '',
+        discussionNotes: data.discussionNotes || '',
+        agreedActions: data.agreedActions || '',
+        outcome: data.outcome || '',
+        nextSessionDue: data.nextSessionDue ? String(data.nextSessionDue).slice(0, 10) : '',
+      });
+    } catch (err) {
+      setError(err.message || 'Unable to load supervision record.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const isOwner = Boolean(record?.staffProfile?.userId && record.staffProfile.userId === user?.id);
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!canManage || isDemoMode || saving) return;
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      await updateSupervision(id, {
+        ...editForm,
+        outcome: editForm.outcome || null,
+        nextSessionDue: editForm.nextSessionDue || null,
+      });
+      setEditMode(false);
+      setSuccess('Supervision updated.');
+      await load();
+    } catch (err) {
+      setError(err.message || 'Unable to update supervision.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!canManage || isDemoMode || saving) return;
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      await submitSupervision(id);
+      setSuccess('Supervision submitted for staff acknowledgement.');
+      await load();
+    } catch (err) {
+      setError(err.message || 'Unable to submit supervision.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAcknowledge = async (e) => {
+    e.preventDefault();
+    if (!isOwner || isDemoMode || saving || !hasRead) return;
+    setSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      await acknowledgeSupervision(id, {
+        hasRead: true,
+        staffAgrees,
+        staffComments: staffComments.trim() || null,
+      });
+      setSuccess('Supervision acknowledged.');
+      await load();
+    } catch (err) {
+      setError(err.message || 'Unable to acknowledge supervision.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={
+          record
+            ? `${record.sessionType.replaceAll('_', ' ')} — ${record.staffProfile?.firstName} ${record.staffProfile?.lastName}`
+            : 'Supervision Details'
+        }
+        description={
+          record
+            ? `Session Date: ${String(record.sessionDate).slice(0, 10)} · Supervisor: ${record.supervisor?.firstName} ${record.supervisor?.lastName}`
+            : 'Staff supervision and appraisal record'
+        }
+        badge={record && <Badge variant="teal">{record.status}</Badge>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link to={canManage ? '/supervisions' : '/my-supervisions'}>
+                <ArrowLeft className="h-4 w-4" />
+                <span>Back</span>
+              </Link>
+            </Button>
+            {canManage && !isDemoMode && record?.status === 'DRAFT' && (
+              <>
+                <Button variant="outline" size="sm" onClick={() => setEditMode((p) => !p)}>
+                  {editMode ? 'Cancel Edit' : 'Edit Draft'}
+                </Button>
+                <Button size="sm" onClick={handleSubmit} disabled={saving}>
+                  <Send className="h-4 w-4" />
+                  <span>Submit for Acknowledgement</span>
+                </Button>
+              </>
+            )}
+          </div>
+        }
+      />
+
+      {success && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{success}</span>
+        </div>
+      )}
+
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="h-48 animate-pulse rounded-xl bg-slate-100" />
+      ) : record ? (
+        <>
+          {editMode && record.status === 'DRAFT' ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Edit Supervision Draft</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSaveEdit} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <FormField id="ed-loc" label="Location">
+                      <Input
+                        id="ed-loc"
+                        value={editForm.location}
+                        onChange={(e) => setEditForm((p) => ({ ...p, location: e.target.value }))}
+                      />
+                    </FormField>
+                    <FormField id="ed-out" label="Outcome">
+                      <Select
+                        id="ed-out"
+                        value={editForm.outcome}
+                        onChange={(e) => setEditForm((p) => ({ ...p, outcome: e.target.value }))}
+                      >
+                        <option value="">Not set</option>
+                        <option value="SATISFACTORY">Satisfactory</option>
+                        <option value="IMPROVEMENT_NEEDED">Improvement Needed</option>
+                        <option value="WARNING_ISSUED">Warning Issued</option>
+                        <option value="NO_CONCERNS">No Concerns</option>
+                      </Select>
+                    </FormField>
+                    <FormField id="ed-due" label="Next Supervision Due">
+                      <Input
+                        id="ed-due"
+                        type="date"
+                        value={editForm.nextSessionDue}
+                        onChange={(e) =>
+                          setEditForm((p) => ({ ...p, nextSessionDue: e.target.value }))
+                        }
+                      />
+                    </FormField>
+                  </div>
+                  <FormField id="ed-notes" label="Discussion Notes" required>
+                    <Textarea
+                      id="ed-notes"
+                      rows={4}
+                      value={editForm.discussionNotes}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, discussionNotes: e.target.value }))
+                      }
+                      required
+                    />
+                  </FormField>
+                  <FormField id="ed-actions" label="Agreed Actions">
+                    <Textarea
+                      id="ed-actions"
+                      rows={2}
+                      value={editForm.agreedActions}
+                      onChange={(e) =>
+                        setEditForm((p) => ({ ...p, agreedActions: e.target.value }))
+                      }
+                    />
+                  </FormField>
+                  <Button type="submit" disabled={saving}>
+                    {saving ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle>Session Summary</CardTitle>
+                <CardDescription>
+                  Location: {record.location || '--'} · Outcome:{' '}
+                  {record.outcome ? record.outcome.replaceAll('_', ' ') : '--'} · Next Due:{' '}
+                  {record.nextSessionDue ? String(record.nextSessionDue).slice(0, 10) : '--'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 text-sm">
+                <div>
+                  <p className="text-xs font-semibold uppercase text-slate-500">Discussion Notes</p>
+                  <p className="mt-1 whitespace-pre-line text-navy-900">{record.discussionNotes}</p>
+                </div>
+                {record.wellbeing && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-slate-500">Wellbeing</p>
+                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.wellbeing}</p>
+                  </div>
+                )}
+                {record.performance && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-slate-500">Performance</p>
+                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.performance}</p>
+                  </div>
+                )}
+                {record.trainingNeeds && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-slate-500">Training Needs</p>
+                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.trainingNeeds}</p>
+                  </div>
+                )}
+                {record.agreedActions && (
+                  <div>
+                    <p className="text-xs font-semibold uppercase text-slate-500">Agreed Actions</p>
+                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.agreedActions}</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {record.status === 'SUBMITTED' && isOwner && !isDemoMode && (
+            <Card className="border-amber-200 bg-amber-50/40">
+              <CardHeader>
+                <CardTitle>Staff Acknowledgement Form</CardTitle>
+                <CardDescription>
+                  Please review this supervision record and submit your acknowledgement.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleAcknowledge} className="space-y-4">
+                  <label className="flex items-center gap-2 text-sm font-medium text-navy-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={hasRead}
+                      onChange={(e) => setHasRead(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-teal-600"
+                      required
+                    />
+                    <span>I have read this record</span>
+                  </label>
+
+                  <div className="space-y-1.5">
+                    <p className="text-sm font-medium text-navy-900">I agree with this record</p>
+                    <div className="flex gap-4 text-sm">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="staffAgrees"
+                          checked={staffAgrees === true}
+                          onChange={() => setStaffAgrees(true)}
+                        />
+                        <span>Yes</span>
+                      </label>
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                          type="radio"
+                          name="staffAgrees"
+                          checked={staffAgrees === false}
+                          onChange={() => setStaffAgrees(false)}
+                        />
+                        <span>No</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <FormField id="ack-comments" label="Staff Comments (Optional)">
+                    <Textarea
+                      id="ack-comments"
+                      rows={3}
+                      value={staffComments}
+                      onChange={(e) => setStaffComments(e.target.value)}
+                      placeholder="Add any comments or points of disagreement..."
+                    />
+                  </FormField>
+
+                  <Button type="submit" disabled={!hasRead || saving}>
+                    {saving ? 'Submitting...' : 'Submit Acknowledgement'}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          )}
+
+          {record.status === 'ACKNOWLEDGED' && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Staff Acknowledgement (Locked)</CardTitle>
+                <CardDescription>
+                  Acknowledged on{' '}
+                  {record.acknowledgedAt ? new Date(record.acknowledgedAt).toLocaleString() : '--'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                <p>
+                  <strong>Agrees with record:</strong> {record.staffAgrees ? 'Yes' : 'No'}
+                </p>
+                <p>
+                  <strong>Staff comments:</strong> {record.staffComments || 'None'}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          <AttachmentsPanel
+            entityType="SUPERVISION"
+            entityId={record.id}
+            title="Reference Documents (Meeting Notes, Warnings, etc.)"
+            canEdit={canManage && !isDemoMode}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}

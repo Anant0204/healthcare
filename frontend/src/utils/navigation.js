@@ -70,6 +70,22 @@ export const MAIN_SIDEBAR_MENUS = [
         permission: 'training:view',
         description: 'Mandatory training matrices, certifications, and competency tracking.',
       },
+      {
+        id: 'supervisions',
+        name: 'Supervisions',
+        path: '/supervisions',
+        icon: ClipboardCheck,
+        permission: 'staff_records:manage',
+        description: 'Staff supervisions, appraisals, and acknowledgements.',
+      },
+      {
+        id: 'my-supervisions',
+        name: 'My Supervisions',
+        path: '/my-supervisions',
+        icon: FileText,
+        allStaff: true,
+        description: 'Your own supervision and appraisal records.',
+      },
     ],
   },
   {
@@ -126,6 +142,14 @@ export const MAIN_SIDEBAR_MENUS = [
     icon: NotebookPen,
     permission: 'daily_care_notes:view',
     description: 'Shift-by-shift care delivery logs and observations.',
+  },
+  {
+    id: 'key-worker-reports',
+    name: 'Key Worker Reports',
+    path: '/key-worker-reports',
+    icon: FileText,
+    permission: 'daily_care_notes:view',
+    description: 'Periodic key worker reports and manager reviews.',
   },
   {
     id: 'care',

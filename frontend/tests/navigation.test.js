@@ -7,6 +7,7 @@ const ROLE_PERMISSIONS = {
     'dashboard:view',
     'hr:view',
     'staff_records:view',
+    'staff_records:manage',
     'recruitment:view',
     'training:view',
     'compliance:view',
@@ -27,6 +28,7 @@ const ROLE_PERMISSIONS = {
     'dashboard:view',
     'hr:view',
     'staff_records:view',
+    'staff_records:manage',
     'recruitment:view',
     'training:view',
     'compliance:view',
@@ -76,6 +78,7 @@ describe('Sidebar Navigation Permission Matching', () => {
         'Family Hub',
         'Care Plans & Risk',
         'Daily Care Notes',
+        'Key Worker Reports',
         'Care',
         'Medication (MAR)',
         'Compliance & Governance',
@@ -83,13 +86,14 @@ describe('Sidebar Navigation Permission Matching', () => {
       ]
     );
     assert.equal(menus.find((m) => m.id === 'care').path, '/care');
+    assert.equal(menus.find((m) => m.id === 'staff-hr').children.length, 6);
     assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 7);
   });
 
-  it('CARE_MANAGER sees all 11 main menus including Family Hub, Care, and Policies without Admin permissions', () => {
+  it('CARE_MANAGER sees all 12 main menus including Family Hub, Care, Key Worker Reports, and Policies without Admin permissions', () => {
     const hasPerm = makeHasPermission(ROLE_PERMISSIONS.CARE_MANAGER);
     const menus = getVisibleSidebarMenus(hasPerm);
-    assert.equal(menus.length, 11);
+    assert.equal(menus.length, 12);
     assert.ok(
       menus
         .find((m) => m.id === 'compliance-governance')
@@ -99,17 +103,19 @@ describe('Sidebar Navigation Permission Matching', () => {
     assert.equal(hasPerm('roles:manage'), false);
   });
 
-  it('NURSE sees 9 main menus including Family Hub, Care, and Policies via policies:acknowledge', () => {
+  it('NURSE sees 11 main menus including Staff & HR (My Supervisions), Family Hub, Care, Key Worker Reports, and Policies', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.NURSE));
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
+        'Staff & HR',
         'Staff Forum',
         'Service Users',
         'Family Hub',
         'Care Plans & Risk',
         'Daily Care Notes',
+        'Key Worker Reports',
         'Care',
         'Medication (MAR)',
         'Compliance & Governance',
@@ -121,15 +127,17 @@ describe('Sidebar Navigation Permission Matching', () => {
     );
   });
 
-  it('CARE_WORKER sees 6 main menus including Care and Policies via policies:acknowledge', () => {
+  it('CARE_WORKER sees 8 main menus including My Supervisions, Key Worker Reports, Care and Policies', () => {
     const menus = getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.CARE_WORKER));
     assert.deepEqual(
       menus.map((m) => m.name),
       [
         'Dashboard',
+        'Staff & HR',
         'Staff Forum',
         'Care Plans & Risk',
         'Daily Care Notes',
+        'Key Worker Reports',
         'Care',
         'Compliance & Governance',
       ]
@@ -158,15 +166,15 @@ describe('Sidebar Navigation Permission Matching', () => {
     );
   });
 
-  it('User with no matching permissions sees only Staff Forum, and policies:manage alone adds only Policies', () => {
+  it('User with no matching permissions sees only Staff & HR (My Supervisions) and Staff Forum, and policies:manage alone adds Compliance & Governance', () => {
     assert.deepEqual(
       getVisibleSidebarMenus(makeHasPermission([])).map((m) => m.id),
-      ['staff-forum']
+      ['staff-hr', 'staff-forum']
     );
 
     const manageOnlyMenus = getVisibleSidebarMenus(makeHasPermission(['policies:manage']));
-    assert.deepEqual(manageOnlyMenus.map((m) => m.id), ['staff-forum', 'compliance-governance']);
-    assert.deepEqual(manageOnlyMenus[1].children.map((c) => c.id), ['policies']);
+    assert.deepEqual(manageOnlyMenus.map((m) => m.id), ['staff-hr', 'staff-forum', 'compliance-governance']);
+    assert.deepEqual(manageOnlyMenus[2].children.map((c) => c.id), ['policies']);
   });
 });
 

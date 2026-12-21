@@ -91,6 +91,26 @@ const StaffRecordsListPage = lazyNamed(
 );
 const StaffFormPage = lazyNamed(() => import('@/modules/staff/StaffFormPage'), 'StaffFormPage');
 const StaffDetailPage = lazyNamed(() => import('@/modules/staff/StaffDetailPage'), 'StaffDetailPage');
+const SupervisionsListPage = lazyNamed(
+  () => import('@/modules/supervision/SupervisionsListPage'),
+  'SupervisionsListPage'
+);
+const SupervisionDetailPage = lazyNamed(
+  () => import('@/modules/supervision/SupervisionDetailPage'),
+  'SupervisionDetailPage'
+);
+const MySupervisionsPage = lazyNamed(
+  () => import('@/modules/supervision/MySupervisionsPage'),
+  'MySupervisionsPage'
+);
+const KeyWorkerReportsPage = lazyNamed(
+  () => import('@/modules/keyWorkerReports/KeyWorkerReportsPage'),
+  'KeyWorkerReportsPage'
+);
+const KeyWorkerReportDetailPage = lazyNamed(
+  () => import('@/modules/keyWorkerReports/KeyWorkerReportDetailPage'),
+  'KeyWorkerReportDetailPage'
+);
 const RecruitmentListPage = lazyNamed(
   () => import('@/modules/recruitment/RecruitmentListPage'),
   'RecruitmentListPage'
@@ -177,6 +197,9 @@ export function AppRoutes() {
     'staff-forum',
     'family-hub',
     'care',
+    'supervisions',
+    'my-supervisions',
+    'key-worker-reports',
   ]);
   const placeholderRoutes = PLACEHOLDER_MODULE_ROUTES.filter(
     (mod) => !implementedIds.has(mod.id)
@@ -252,6 +275,40 @@ export function AppRoutes() {
           element={
             <PermissionRoute permission="staff_records:manage">
               <StaffFormPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/staff-records/:id/supervisions"
+          element={
+            <PermissionRoute permission="staff_records:manage">
+              <SupervisionsListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/supervisions"
+          element={
+            <PermissionRoute permission="staff_records:manage">
+              <SupervisionsListPage />
+            </PermissionRoute>
+          }
+        />
+        <Route path="/supervisions/:id" element={<SupervisionDetailPage />} />
+        <Route path="/my-supervisions" element={<MySupervisionsPage />} />
+        <Route
+          path="/key-worker-reports"
+          element={
+            <PermissionRoute permission="daily_care_notes:view">
+              <KeyWorkerReportsPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/key-worker-reports/:id"
+          element={
+            <PermissionRoute permission="daily_care_notes:view">
+              <KeyWorkerReportDetailPage />
             </PermissionRoute>
           }
         />
