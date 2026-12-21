@@ -541,6 +541,13 @@ export async function updateAppointment(id, data, actor, prisma) {
   });
 }
 
+const INCIDENT_INCLUDE = {
+  serviceUser: { select: SERVICE_USER_SELECT },
+  recordedBy: { select: USER_NAME_SELECT },
+  debriefBy: { select: USER_NAME_SELECT },
+  signedOffBy: { select: USER_NAME_SELECT },
+};
+
 // 6. Incidents & Safeguarding
 export async function listIncidents(query, actor, prisma) {
   requireDb(prisma);
@@ -555,6 +562,7 @@ export async function listIncidents(query, actor, prisma) {
     ...scopeWhere,
     ...(cats?.length ? { category: { in: cats } } : {}),
     ...(query.status ? { status: query.status } : {}),
+    ...(query.debriefPending ? { debriefAt: null } : {}),
   };
 
   return paginate(
@@ -562,7 +570,7 @@ export async function listIncidents(query, actor, prisma) {
     where,
     { occurredAt: 'desc' },
     query,
-    { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } }
+    INCIDENT_INCLUDE
   );
 }
 
@@ -575,6 +583,7 @@ export async function createIncident(data, actor, prisma) {
     data: {
       serviceUserId: data.serviceUserId,
       category: data.category,
+      incidentTypes: data.incidentTypes || [],
       severity: data.severity,
       occurredAt: data.occurredAt || new Date(),
       location: data.location,
@@ -585,20 +594,80 @@ export async function createIncident(data, actor, prisma) {
       safeguardingReferralRef: data.safeguardingReferralRef,
       recordedById: actor.id,
     },
-    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+    include: INCIDENT_INCLUDE,
   });
 }
 
 export async function updateIncident(id, data, actor, prisma) {
   requireDb(prisma);
-  const existing = await prisma.incidentReport.findUnique({ where: { id }, select: { serviceUserId: true } });
+  const existing = await prisma.incidentReport.findUnique({
+    where: { id },
+    select: { serviceUserId: true, signedOffAt: true },
+  });
   if (!existing) throw new AppError('Incident report not found.', 404, 'RECORD_NOT_FOUND');
   await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
+  if (existing.signedOffAt) {
+    throw new AppError('Signed-off incidents are read-only and cannot be edited.', 409, 'INCIDENT_SIGNED_OFF');
+  }
 
   return prisma.incidentReport.update({
     where: { id },
     data,
-    include: { serviceUser: { select: SERVICE_USER_SELECT }, recordedBy: { select: USER_NAME_SELECT } },
+    include: INCIDENT_INCLUDE,
+  });
+}
+
+export async function completeIncidentDebrief(id, data, actor, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.incidentReport.findUnique({
+    where: { id },
+    select: { serviceUserId: true, signedOffAt: true },
+  });
+  if (!existing) throw new AppError('Incident report not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
+  if (existing.signedOffAt) {
+    throw new AppError('Signed-off incidents are read-only and cannot be edited.', 409, 'INCIDENT_SIGNED_OFF');
+  }
+
+  return prisma.incidentReport.update({
+    where: { id },
+    data: {
+      debriefNotes: data.debriefNotes,
+      debriefLearning: data.debriefLearning,
+      debriefById: actor.id,
+      debriefAt: new Date(),
+    },
+    include: INCIDENT_INCLUDE,
+  });
+}
+
+export async function signOffIncident(id, data, actor, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.incidentReport.findUnique({
+    where: { id },
+    select: { serviceUserId: true, debriefAt: true, signedOffAt: true },
+  });
+  if (!existing) throw new AppError('Incident report not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+
+  if (existing.signedOffAt) {
+    throw new AppError('Incident is already signed off.', 409, 'INCIDENT_SIGNED_OFF');
+  }
+  if (!existing.debriefAt) {
+    throw new AppError('Staff debrief must be completed before manager sign-off.', 400, 'DEBRIEF_REQUIRED');
+  }
+
+  return prisma.incidentReport.update({
+    where: { id },
+    data: {
+      managementFeedback: data.managementFeedback,
+      signedOffById: actor.id,
+      signedOffAt: new Date(),
+      status: 'CLOSED',
+    },
+    include: INCIDENT_INCLUDE,
   });
 }
 

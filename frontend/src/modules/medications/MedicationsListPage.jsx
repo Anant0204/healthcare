@@ -215,6 +215,22 @@ export function MedicationsListPage() {
       render: (row) => <Badge variant={getMedStatusVariant(row.status)}>{row.status}</Badge>,
     },
     {
+      key: 'reminders',
+      header: 'Stock & Review',
+      render: (row) => {
+        const due = row.dueStatus;
+        if (!due) return '--';
+        return (
+          <div className="flex flex-wrap gap-1">
+            {due.stockCountStatus === 'OVERDUE' && <Badge variant="danger">Overdue</Badge>}
+            {due.stockCountDue && <Badge variant="warning">Stock count due</Badge>}
+            {due.reviewDue && <Badge variant="warning">Review due</Badge>}
+            {!due.stockCountDue && !due.reviewDue && <span className="text-xs text-slate-400">Up to date</span>}
+          </div>
+        );
+      },
+    },
+    {
       key: 'actions',
       header: 'MAR & Details',
       render: (row) => (
@@ -262,6 +278,17 @@ export function MedicationsListPage() {
             <div>
               <CardTitle>Service User Selection</CardTitle>
               <CardDescription>Filter medications and view the 7-day MAR chart for a client.</CardDescription>
+              {selectedSuId && marMeds.length > 0 && (() => {
+                const stockDueCount = marMeds.filter((m) => m.dueStatus?.stockCountDue).length;
+                const reviewDueCount = marMeds.filter((m) => m.dueStatus?.reviewDue).length;
+                if (!stockDueCount && !reviewDueCount) return null;
+                return (
+                  <p className="mt-1 text-xs font-medium text-amber-700">
+                    {stockDueCount} {stockDueCount === 1 ? 'stock count' : 'stock counts'} due,{' '}
+                    {reviewDueCount} {reviewDueCount === 1 ? 'review' : 'reviews'} due
+                  </p>
+                );
+              })()}
             </div>
             <div className="w-full sm:w-72">
               <Select

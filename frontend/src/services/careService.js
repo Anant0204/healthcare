@@ -40,6 +40,8 @@ export const updateAppointment = (id, body) => apiPatch(`/care/appointments/${id
 export const fetchIncidents = (params) => apiGet(`/care/incidents${qs(params)}`);
 export const createIncident = (body) => apiPost('/care/incidents', body);
 export const updateIncident = (id, body) => apiPatch(`/care/incidents/${id}`, body);
+export const completeIncidentDebrief = (id, body) => apiPost(`/care/incidents/${id}/debrief`, body);
+export const signOffIncident = (id, body) => apiPost(`/care/incidents/${id}/sign-off`, body);
 
 export const fetchHandovers = (params) => apiGet(`/care/handovers${qs(params)}`);
 export const createHandover = (body) => apiPost('/care/handovers', body);

@@ -98,6 +98,31 @@ function enrichAdministration(admin) {
   };
 }
 
+export function computeMedicationDueStatus(latestStockCount, latestReview, now = new Date()) {
+  const todayKey = (now instanceof Date ? now : new Date(now)).toISOString().slice(0, 10);
+
+  let stockCountStatus = 'OVERDUE';
+  if (latestStockCount?.nextCountDue) {
+    const dueKey = new Date(latestStockCount.nextCountDue).toISOString().slice(0, 10);
+    if (dueKey < todayKey) stockCountStatus = 'OVERDUE';
+    else if (dueKey === todayKey) stockCountStatus = 'DUE';
+    else stockCountStatus = 'OK';
+  }
+
+  const reviewDue = Boolean(
+    latestReview?.nextReviewDate &&
+      new Date(latestReview.nextReviewDate).toISOString().slice(0, 10) <= todayKey
+  );
+
+  return {
+    stockCountStatus,
+    stockCountDue: stockCountStatus !== 'OK',
+    reviewDue,
+    latestStockCount: latestStockCount || null,
+    latestReview: latestReview || null,
+  };
+}
+
 export async function listMedications({ page, limit, serviceUserId, status, search }, actor, prisma) {
   if (!prisma) {
     throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
@@ -123,16 +148,45 @@ export async function listMedications({ page, limit, serviceUserId, status, sear
   };
 
   const skip = (page - 1) * limit;
-  const [items, total] = await Promise.all([
+  const [rawItems, total] = await Promise.all([
     prisma.medicationRecord.findMany({
       where,
-      select: MEDICATION_SELECT,
+      select: {
+        ...MEDICATION_SELECT,
+        stockCounts: {
+          select: {
+            id: true,
+            countedAt: true,
+            quantityCounted: true,
+            quantityExpected: true,
+            discrepancyNote: true,
+            nextCountDue: true,
+          },
+          orderBy: { countedAt: 'desc' },
+          take: 1,
+        },
+        reviews: {
+          select: {
+            id: true,
+            reviewedAt: true,
+            outcome: true,
+            nextReviewDate: true,
+          },
+          orderBy: { reviewedAt: 'desc' },
+          take: 1,
+        },
+      },
       orderBy: [{ status: 'asc' }, { medicationName: 'asc' }],
       skip,
       take: limit,
     }),
     prisma.medicationRecord.count({ where }),
   ]);
+
+  const items = rawItems.map(({ stockCounts, reviews, ...med }) => ({
+    ...med,
+    dueStatus: computeMedicationDueStatus(stockCounts?.[0], reviews?.[0]),
+  }));
 
   return {
     items,
@@ -313,6 +367,133 @@ export async function listAdministrations(
       totalPages: Math.max(1, Math.ceil(total / limit)),
     },
   };
+}
+
+const STOCK_COUNT_SELECT = {
+  id: true,
+  medicationRecordId: true,
+  serviceUserId: true,
+  countedAt: true,
+  quantityCounted: true,
+  quantityExpected: true,
+  discrepancyNote: true,
+  nextCountDue: true,
+  countedById: true,
+  countedBy: { select: { id: true, firstName: true, lastName: true } },
+  createdAt: true,
+};
+
+const REVIEW_SELECT = {
+  id: true,
+  medicationRecordId: true,
+  serviceUserId: true,
+  reviewedAt: true,
+  outcome: true,
+  notes: true,
+  nextReviewDate: true,
+  reviewedById: true,
+  reviewedBy: { select: { id: true, firstName: true, lastName: true } },
+  createdAt: true,
+};
+
+export async function listStockCounts(medicationRecordId, actor, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  const med = await prisma.medicationRecord.findUnique({
+    where: { id: medicationRecordId },
+    select: { id: true, serviceUserId: true },
+  });
+  if (!med) throw new AppError('Medication record not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(med.serviceUserId, actor, prisma);
+
+  return prisma.medicationStockCount.findMany({
+    where: { medicationRecordId },
+    select: STOCK_COUNT_SELECT,
+    orderBy: [{ countedAt: 'desc' }, { createdAt: 'desc' }],
+  });
+}
+
+export async function createStockCount(medicationRecordId, data, actor, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  const med = await prisma.medicationRecord.findUnique({
+    where: { id: medicationRecordId },
+    select: { id: true, serviceUserId: true },
+  });
+  if (!med) throw new AppError('Medication record not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(med.serviceUserId, actor, prisma);
+
+  if (
+    data.quantityExpected !== null &&
+    data.quantityExpected !== undefined &&
+    data.quantityCounted !== data.quantityExpected &&
+    !data.discrepancyNote
+  ) {
+    throw new AppError(
+      'Discrepancy note is required when counted quantity differs from expected quantity.',
+      400,
+      'DISCREPANCY_NOTE_REQUIRED'
+    );
+  }
+
+  return prisma.medicationStockCount.create({
+    data: {
+      medicationRecordId: med.id,
+      serviceUserId: med.serviceUserId,
+      countedAt: data.countedAt || new Date(),
+      quantityCounted: data.quantityCounted,
+      quantityExpected: data.quantityExpected ?? null,
+      discrepancyNote: data.discrepancyNote ?? null,
+      nextCountDue: data.nextCountDue,
+      countedById: actor.id,
+    },
+    select: STOCK_COUNT_SELECT,
+  });
+}
+
+export async function listMedicationReviews(medicationRecordId, actor, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  const med = await prisma.medicationRecord.findUnique({
+    where: { id: medicationRecordId },
+    select: { id: true, serviceUserId: true },
+  });
+  if (!med) throw new AppError('Medication record not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(med.serviceUserId, actor, prisma);
+
+  return prisma.medicationReview.findMany({
+    where: { medicationRecordId },
+    select: REVIEW_SELECT,
+    orderBy: [{ reviewedAt: 'desc' }, { createdAt: 'desc' }],
+  });
+}
+
+export async function createMedicationReview(medicationRecordId, data, actor, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  const med = await prisma.medicationRecord.findUnique({
+    where: { id: medicationRecordId },
+    select: { id: true, serviceUserId: true },
+  });
+  if (!med) throw new AppError('Medication record not found.', 404, 'RECORD_NOT_FOUND');
+  await assertAssignedServiceUserAccess(med.serviceUserId, actor, prisma);
+
+  return prisma.medicationReview.create({
+    data: {
+      medicationRecordId: med.id,
+      serviceUserId: med.serviceUserId,
+      reviewedAt: data.reviewedAt || new Date(),
+      outcome: data.outcome,
+      notes: data.notes,
+      nextReviewDate: data.nextReviewDate ?? null,
+      reviewedById: actor.id,
+    },
+    select: REVIEW_SELECT,
+  });
 }
 
 export async function recordAdministration(medicationId, data, actor, prisma) {

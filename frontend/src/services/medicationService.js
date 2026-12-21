@@ -60,3 +60,23 @@ export async function addAdministrationCorrection(adminId, payload) {
   return res.data.administration;
 }
 
+export async function fetchMedicationStockCounts(medicationId) {
+  const res = await apiGet(`/medications/${medicationId}/stock-counts`);
+  return res.data.items;
+}
+
+export async function createMedicationStockCount(medicationId, payload) {
+  const res = await apiPost(`/medications/${medicationId}/stock-counts`, payload);
+  return res.data.stockCount;
+}
+
+export async function fetchMedicationReviews(medicationId) {
+  const res = await apiGet(`/medications/${medicationId}/reviews`);
+  return res.data.items;
+}
+
+export async function createMedicationReview(medicationId, payload) {
+  const res = await apiPost(`/medications/${medicationId}/reviews`, payload);
+  return res.data.review;
+}
+

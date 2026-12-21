@@ -166,3 +166,47 @@ export const createAdministrationCorrectionSchema = z
     }
   );
 
+export const createStockCountSchema = z
+  .object({
+    quantityCounted: z.coerce.number().int().min(0, 'Quantity counted must be 0 or greater.'),
+    quantityExpected: z
+      .union([z.literal(''), z.null(), z.coerce.number().int().min(0, 'Expected quantity must be 0 or greater.')])
+      .optional()
+      .transform((v) => (v === '' || v === undefined ? null : v)),
+    discrepancyNote: optionalNullableString(1000),
+    nextCountDue: dateOnlySchema('Next count due date'),
+    countedAt: z
+      .string()
+      .trim()
+      .refine((v) => v === '' || !Number.isNaN(new Date(v).getTime()), 'Valid counted date/time is required.')
+      .optional()
+      .transform((v) => (v ? new Date(v) : new Date())),
+  })
+  .refine(
+    (d) => {
+      if (d.quantityExpected !== null && d.quantityExpected !== undefined && d.quantityCounted !== d.quantityExpected) {
+        return Boolean(d.discrepancyNote);
+      }
+      return true;
+    },
+    {
+      message: 'Discrepancy note is required when counted quantity differs from expected quantity.',
+      path: ['discrepancyNote'],
+    }
+  );
+
+export const createMedicationReviewSchema = z.object({
+  outcome: z.enum(['CONTINUE', 'CHANGE', 'STOP']),
+  notes: z.string().trim().min(3, 'Review notes must be at least 3 characters.').max(2000),
+  nextReviewDate: z
+    .union([z.literal(''), z.null(), dateOnlySchema('Next review date')])
+    .optional()
+    .transform((v) => (v === '' || v === undefined ? null : v)),
+  reviewedAt: z
+    .string()
+    .trim()
+    .refine((v) => v === '' || !Number.isNaN(new Date(v).getTime()), 'Valid review date/time is required.')
+    .optional()
+    .transform((v) => (v ? new Date(v) : new Date())),
+});
+

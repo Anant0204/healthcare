@@ -1,17 +1,25 @@
 import { Router } from 'express';
 import {
+  deleteServiceUserDiagnosis,
   getServiceUser,
+  getServiceUserDiagnoses,
+  getServiceUserOverview,
   getServiceUsers,
   patchServiceUser,
+  patchServiceUserDiagnosis,
   patchServiceUserStatus,
   postServiceUser,
+  postServiceUserDiagnosis,
 } from '../controllers/serviceUserController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import {
+  createDiagnosisSchema,
   createServiceUserSchema,
+  diagnosisIdParamSchema,
   listServiceUsersQuerySchema,
   serviceUserIdParamSchema,
+  updateDiagnosisSchema,
   updateServiceUserSchema,
   updateServiceUserStatusSchema,
 } from '../validators/serviceUserValidators.js';
@@ -53,6 +61,41 @@ router.patch(
   requirePermissions('service_users:archive'),
   validateRequest({ params: serviceUserIdParamSchema, body: updateServiceUserStatusSchema }),
   patchServiceUserStatus
+);
+
+router.get(
+  '/:id/overview',
+  requirePermissions('service_users:view'),
+  validateRequest({ params: serviceUserIdParamSchema }),
+  getServiceUserOverview
+);
+
+router.get(
+  '/:id/diagnoses',
+  requirePermissions('service_users:view'),
+  validateRequest({ params: serviceUserIdParamSchema }),
+  getServiceUserDiagnoses
+);
+
+router.post(
+  '/:id/diagnoses',
+  requirePermissions('service_users:edit'),
+  validateRequest({ params: serviceUserIdParamSchema, body: createDiagnosisSchema }),
+  postServiceUserDiagnosis
+);
+
+router.patch(
+  '/:id/diagnoses/:diagnosisId',
+  requirePermissions('service_users:edit'),
+  validateRequest({ params: diagnosisIdParamSchema, body: updateDiagnosisSchema }),
+  patchServiceUserDiagnosis
+);
+
+router.delete(
+  '/:id/diagnoses/:diagnosisId',
+  requirePermissions('service_users:edit'),
+  validateRequest({ params: diagnosisIdParamSchema }),
+  deleteServiceUserDiagnosis
 );
 
 export default router;

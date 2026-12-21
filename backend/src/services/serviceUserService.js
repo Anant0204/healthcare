@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { assertAssignedServiceUserAccess } from '../utils/assignmentAccess.js';
 
 const USER_SUMMARY_SELECT = {
   id: true,
@@ -186,5 +187,161 @@ export async function updateServiceUserStatus(id, status, actorId, prisma) {
     },
     select: SERVICE_USER_SELECT,
   });
+}
+
+const DIAGNOSIS_SELECT = {
+  id: true,
+  serviceUserId: true,
+  condition: true,
+  diagnosedOn: true,
+  status: true,
+  notes: true,
+  createdById: true,
+  updatedById: true,
+  createdBy: { select: USER_SUMMARY_SELECT },
+  updatedBy: { select: USER_SUMMARY_SELECT },
+  createdAt: true,
+  updatedAt: true,
+  archivedAt: true,
+};
+
+export async function listServiceUserDiagnoses(serviceUserId, actor, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+
+  const su = await prisma.serviceUser.findUnique({ where: { id: serviceUserId }, select: { id: true } });
+  if (!su) throw new AppError('Service user not found.', 404, 'RECORD_NOT_FOUND');
+
+  return prisma.serviceUserDiagnosis.findMany({
+    where: { serviceUserId, archivedAt: null },
+    select: DIAGNOSIS_SELECT,
+    orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+  });
+}
+
+export async function createServiceUserDiagnosis(serviceUserId, data, actorId, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  const su = await prisma.serviceUser.findUnique({ where: { id: serviceUserId }, select: { id: true } });
+  if (!su) throw new AppError('Service user not found.', 404, 'RECORD_NOT_FOUND');
+
+  return prisma.serviceUserDiagnosis.create({
+    data: {
+      serviceUserId,
+      condition: data.condition,
+      diagnosedOn: data.diagnosedOn ?? null,
+      status: data.status || 'ACTIVE',
+      notes: data.notes ?? null,
+      createdById: actorId,
+    },
+    select: DIAGNOSIS_SELECT,
+  });
+}
+
+export async function updateServiceUserDiagnosis(serviceUserId, diagnosisId, data, actorId, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  const existing = await prisma.serviceUserDiagnosis.findFirst({
+    where: { id: diagnosisId, serviceUserId, archivedAt: null },
+    select: { id: true },
+  });
+  if (!existing) throw new AppError('Diagnosis not found.', 404, 'RECORD_NOT_FOUND');
+
+  return prisma.serviceUserDiagnosis.update({
+    where: { id: diagnosisId },
+    data: {
+      ...data,
+      updatedById: actorId,
+    },
+    select: DIAGNOSIS_SELECT,
+  });
+}
+
+export async function archiveServiceUserDiagnosis(serviceUserId, diagnosisId, actorId, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  const existing = await prisma.serviceUserDiagnosis.findFirst({
+    where: { id: diagnosisId, serviceUserId, archivedAt: null },
+    select: { id: true },
+  });
+  if (!existing) throw new AppError('Diagnosis not found.', 404, 'RECORD_NOT_FOUND');
+
+  return prisma.serviceUserDiagnosis.update({
+    where: { id: diagnosisId },
+    data: {
+      archivedAt: new Date(),
+      updatedById: actorId,
+    },
+    select: DIAGNOSIS_SELECT,
+  });
+}
+
+export async function getServiceUserOverview(serviceUserId, actor, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+  await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
+
+  const su = await prisma.serviceUser.findUnique({ where: { id: serviceUserId }, select: { id: true } });
+  if (!su) throw new AppError('Service user not found.', 404, 'RECORD_NOT_FOUND');
+
+  const [activeMedications, recentIncidents, recentNotes] = await Promise.all([
+    prisma.medicationRecord.findMany({
+      where: { serviceUserId, status: 'ACTIVE' },
+      select: {
+        id: true,
+        medicationName: true,
+        dose: true,
+        route: true,
+        frequency: true,
+        isPrn: true,
+        prnIndication: true,
+        status: true,
+      },
+      orderBy: { medicationName: 'asc' },
+    }),
+    prisma.incidentReport.findMany({
+      where: { serviceUserId },
+      select: {
+        id: true,
+        category: true,
+        severity: true,
+        status: true,
+        occurredAt: true,
+        title: true,
+        incidentTypes: true,
+        debriefAt: true,
+        signedOffAt: true,
+      },
+      orderBy: { occurredAt: 'desc' },
+      take: 5,
+    }),
+    prisma.dailyCareNote.findMany({
+      where: { serviceUserId },
+      select: {
+        id: true,
+        activityAt: true,
+        shiftType: true,
+        category: true,
+        noteText: true,
+        hasConcern: true,
+        createdAt: true,
+        recordedBy: { select: { id: true, firstName: true, lastName: true } },
+      },
+      orderBy: { activityAt: 'desc' },
+      take: 5,
+    }),
+  ]);
+
+  return {
+    activeMedications,
+    recentIncidents,
+    recentNotes,
+  };
 }
 

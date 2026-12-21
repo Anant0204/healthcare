@@ -94,6 +94,16 @@ export const patchIncident = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { record } });
 });
 
+export const postIncidentDebrief = asyncHandler(async (req, res) => {
+  const record = await careService.completeIncidentDebrief(req.params.id, req.body, req.user, prisma);
+  res.json({ success: true, data: { record } });
+});
+
+export const postIncidentSignOff = asyncHandler(async (req, res) => {
+  const record = await careService.signOffIncident(req.params.id, req.body, req.user, prisma);
+  res.json({ success: true, data: { record } });
+});
+
 export const getHandoversList = asyncHandler(async (req, res) => {
   const result = await careService.listHandovers(req.query, req.user, prisma);
   res.json({ success: true, data: result.items, meta: result.pagination });

@@ -80,6 +80,10 @@ model User {
   marAdministrations  MedicationAdministration[]           @relation("MarAdministeredBy")
   marWitnessed        MedicationAdministration[]           @relation("MarWitnessedBy")
   marCorrections      MedicationAdministrationCorrection[] @relation("MarCorrectedBy")
+  createdDiagnoses    ServiceUserDiagnosis[]               @relation("DiagnosisCreatedBy")
+  updatedDiagnoses    ServiceUserDiagnosis[]               @relation("DiagnosisUpdatedBy")
+  stockCounts         MedicationStockCount[]               @relation("MedicationStockCountedBy")
+  medicationReviews   MedicationReview[]                   @relation("MedicationReviewedBy")
 
   // Phase 4 — HR, Staff Records, Recruitment & Training
   staffProfile           StaffProfile?          @relation("StaffProfileUser")
@@ -127,6 +131,8 @@ model User {
   createdActivities     ServiceUserActivity[]    @relation("ActivityCreatedBy")
   createdAppointments   ServiceUserAppointment[] @relation("AppointmentCreatedBy")
   reportedIncidents     IncidentReport[]         @relation("IncidentReportedBy")
+  debriefedIncidents    IncidentReport[]         @relation("IncidentDebriefBy")
+  signedOffIncidents    IncidentReport[]         @relation("IncidentSignedOffBy")
   recordedHandovers     ShiftHandover[]          @relation("HandoverRecordedBy")
   createdDailyTasks     DailyTaskCheck[]         @relation("DailyTaskCreatedBy")
   completedDailyTasks   DailyTaskCheck[]         @relation("DailyTaskCompletedBy")
@@ -210,6 +216,9 @@ model ServiceUser {
   dailyCareNotes        DailyCareNote[]
   medicationRecords     MedicationRecord[]
   marAdministrations    MedicationAdministration[]
+  diagnoses             ServiceUserDiagnosis[]
+  stockCounts           MedicationStockCount[]
+  medicationReviews     MedicationReview[]
   complianceRecords     ComplianceRecord[]
   auditRecords          AuditRecord[]
   actionPlans           ActionPlan[]
@@ -566,9 +575,81 @@ model MedicationRecord {
   updatedAt      DateTime         @updatedAt
 
   administrations MedicationAdministration[]
+  stockCounts     MedicationStockCount[]
+  reviews         MedicationReview[]
 
   @@index([serviceUserId, status])
   @@map("medication_records")
+}
+
+enum DiagnosisStatus {
+  ACTIVE
+  RESOLVED
+}
+
+enum MedicationReviewOutcome {
+  CONTINUE
+  CHANGE
+  STOP
+}
+
+model ServiceUserDiagnosis {
+  id            String          @id @default(uuid())
+  serviceUserId String
+  serviceUser   ServiceUser     @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  condition     String
+  diagnosedOn   DateTime?       @db.Date
+  status        DiagnosisStatus @default(ACTIVE)
+  notes         String?
+  createdById   String
+  createdBy     User            @relation("DiagnosisCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById   String?
+  updatedBy     User?           @relation("DiagnosisUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  archivedAt    DateTime?
+
+  @@index([serviceUserId])
+  @@map("service_user_diagnoses")
+}
+
+model MedicationStockCount {
+  id                 String           @id @default(uuid())
+  medicationRecordId String
+  medicationRecord   MedicationRecord @relation(fields: [medicationRecordId], references: [id], onDelete: Restrict)
+  serviceUserId      String
+  serviceUser        ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  countedAt          DateTime         @default(now())
+  quantityCounted    Int
+  quantityExpected   Int?
+  discrepancyNote    String?
+  nextCountDue       DateTime
+  countedById        String
+  countedBy          User             @relation("MedicationStockCountedBy", fields: [countedById], references: [id], onDelete: Restrict)
+  createdAt          DateTime         @default(now())
+
+  @@index([medicationRecordId, countedAt])
+  @@index([serviceUserId])
+  @@map("medication_stock_counts")
+}
+
+model MedicationReview {
+  id                 String                  @id @default(uuid())
+  medicationRecordId String
+  medicationRecord   MedicationRecord        @relation(fields: [medicationRecordId], references: [id], onDelete: Restrict)
+  serviceUserId      String
+  serviceUser        ServiceUser             @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  reviewedAt         DateTime                @default(now())
+  outcome            MedicationReviewOutcome
+  notes              String
+  nextReviewDate     DateTime?
+  reviewedById       String
+  reviewedBy         User                    @relation("MedicationReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict)
+  createdAt          DateTime                @default(now())
+
+  @@index([medicationRecordId, reviewedAt])
+  @@index([serviceUserId])
+  @@map("medication_reviews")
 }
 
 model MedicationAdministration {
@@ -1292,6 +1373,16 @@ model IncidentReport {
   immediateAction         String?
   followUpActions         String?
   safeguardingReferralRef String?
+  incidentTypes           String[]         @default([])
+  debriefNotes            String?
+  debriefLearning         String?
+  debriefById             String?
+  debriefBy               User?            @relation("IncidentDebriefBy", fields: [debriefById], references: [id], onDelete: SetNull)
+  debriefAt               DateTime?
+  managementFeedback      String?
+  signedOffById           String?
+  signedOffBy             User?            @relation("IncidentSignedOffBy", fields: [signedOffById], references: [id], onDelete: SetNull)
+  signedOffAt             DateTime?
   recordedById            String
   recordedBy              User             @relation("IncidentReportedBy", fields: [recordedById], references: [id], onDelete: Restrict)
   createdAt               DateTime         @default(now())
