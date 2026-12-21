@@ -10,6 +10,7 @@ export const ENTITY_TYPES = [
   'CARE_PLAN',
   'RISK_ASSESSMENT',
   'DAILY_CARE_NOTE',
+  'DIAGNOSIS',
 ];
 
 export const ATTACHMENT_CATEGORIES = [

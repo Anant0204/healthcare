@@ -115,6 +115,18 @@ const ENTITY_CONFIG = {
       return { serviceUserId: record.id, staffProfileId: null };
     },
   },
+  DIAGNOSIS: {
+    viewPerms: ['service_users:view'],
+    writePerms: ['service_users:edit'],
+    async loadParent(entityId, prisma) {
+      const record = await prisma.serviceUserDiagnosis.findFirst({
+        where: { id: entityId, archivedAt: null },
+        select: { id: true, serviceUserId: true },
+      });
+      if (!record) throw new AppError('Diagnosis not found.', 404, 'NOT_FOUND');
+      return { serviceUserId: record.serviceUserId, staffProfileId: null };
+    },
+  },
   CARE_PLAN: {
     viewPerms: ['care_plans:view'],
     writePerms: ['care_plans:edit'],

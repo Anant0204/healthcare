@@ -3,9 +3,13 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   addAdministrationCorrection,
   createMedication,
+  createMedicationReview,
+  createStockCount,
   getMedicationById,
   listAdministrations,
+  listMedicationReviews,
   listMedications,
+  listStockCounts,
   recordAdministration,
   updateMedicationStatus,
 } from '../services/medicationService.js';
@@ -60,5 +64,29 @@ export const postAdministrationCorrection = asyncHandler(async (req, res) => {
     prisma
   );
   res.status(201).json({ success: true, data: { administration } });
+});
+
+export const getStockCounts = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const items = await listStockCounts(req.params.id, req.user, prisma);
+  res.status(200).json({ success: true, data: { items } });
+});
+
+export const postStockCount = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const stockCount = await createStockCount(req.params.id, req.body, req.user, prisma);
+  res.status(201).json({ success: true, data: { stockCount } });
+});
+
+export const getMedicationReviews = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const items = await listMedicationReviews(req.params.id, req.user, prisma);
+  res.status(200).json({ success: true, data: { items } });
+});
+
+export const postMedicationReview = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const review = await createMedicationReview(req.params.id, req.body, req.user, prisma);
+  res.status(201).json({ success: true, data: { review } });
 });
 

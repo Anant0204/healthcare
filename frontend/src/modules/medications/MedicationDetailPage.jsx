@@ -3,7 +3,11 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, AlertCircle, CheckCircle2, Pill, FileEdit } from 'lucide-react';
 import {
   addAdministrationCorrection,
+  createMedicationReview,
+  createMedicationStockCount,
   fetchMedicationById,
+  fetchMedicationReviews,
+  fetchMedicationStockCounts,
   recordMedicationAdministration,
   updateMedicationStatus,
 } from '@/services/medicationService';
@@ -55,16 +59,86 @@ export function MedicationDetailPage() {
     correctionReason: '',
   });
 
+  const [stockCounts, setStockCounts] = useState([]);
+  const [stockFormOpen, setStockFormOpen] = useState(false);
+  const [stockForm, setStockForm] = useState({
+    quantityCounted: '',
+    quantityExpected: '',
+    discrepancyNote: '',
+    nextCountDue: '',
+  });
+
+  const [reviews, setReviews] = useState([]);
+  const [reviewFormOpen, setReviewFormOpen] = useState(false);
+  const [reviewForm, setReviewForm] = useState({
+    outcome: 'CONTINUE',
+    notes: '',
+    nextReviewDate: '',
+  });
+
   const loadMedication = async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await fetchMedicationById(id);
+      const [data, stockList, reviewList] = await Promise.all([
+        fetchMedicationById(id),
+        fetchMedicationStockCounts(id).catch(() => []),
+        fetchMedicationReviews(id).catch(() => []),
+      ]);
       setMed(data);
+      setStockCounts(stockList || []);
+      setReviews(reviewList || []);
     } catch (err) {
       setError(err.message || 'Unable to load medication record.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleRecordStockCount = async (e) => {
+    e.preventDefault();
+    if (isDemoMode || submitting) return;
+    setError('');
+    setSuccess('');
+    setSubmitting(true);
+    try {
+      await createMedicationStockCount(id, {
+        quantityCounted: Number(stockForm.quantityCounted),
+        quantityExpected: stockForm.quantityExpected !== '' ? Number(stockForm.quantityExpected) : null,
+        discrepancyNote: stockForm.discrepancyNote || null,
+        nextCountDue: stockForm.nextCountDue,
+      });
+      setStockFormOpen(false);
+      setStockForm({ quantityCounted: '', quantityExpected: '', discrepancyNote: '', nextCountDue: '' });
+      setSuccess('Stock count recorded.');
+      await loadMedication();
+    } catch (err) {
+      setError(err.message || 'Unable to record stock count.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAddReview = async (e) => {
+    e.preventDefault();
+    if (isDemoMode || submitting) return;
+    setError('');
+    setSuccess('');
+    setSubmitting(true);
+    try {
+      await createMedicationReview(id, {
+        outcome: reviewForm.outcome,
+        notes: reviewForm.notes,
+        nextReviewDate: reviewForm.nextReviewDate || null,
+      });
+      setReviewFormOpen(false);
+      setReviewForm({ outcome: 'CONTINUE', notes: '', nextReviewDate: '' });
+      setSuccess('Medication review added.');
+      await loadMedication();
+    } catch (err) {
+      setError(err.message || 'Unable to add medication review.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -422,6 +496,205 @@ export function MedicationDetailPage() {
                 </Button>
               </div>
             </form>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Stock Count */}
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Stock Count ({stockCounts.length})</CardTitle>
+            <CardDescription>
+              {stockCounts[0]
+                ? `Last counted: ${String(stockCounts[0].countedAt).slice(0, 10)} (Qty: ${stockCounts[0].quantityCounted}) • Next due: ${String(stockCounts[0].nextCountDue).slice(0, 10)}`
+                : 'No stock counts recorded yet.'}
+            </CardDescription>
+          </div>
+          {(canAdminister || canManage) && !isDemoMode && (
+            <Button type="button" size="sm" onClick={() => setStockFormOpen((v) => !v)}>
+              {stockFormOpen ? 'Cancel' : '+ Record count'}
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {stockFormOpen && (canAdminister || canManage) && !isDemoMode && (
+            <form onSubmit={handleRecordStockCount} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <FormField id="stock-counted" label="Quantity Counted" required>
+                  <Input
+                    id="stock-counted"
+                    type="number"
+                    min={0}
+                    value={stockForm.quantityCounted}
+                    onChange={(e) => setStockForm((p) => ({ ...p, quantityCounted: e.target.value }))}
+                    required
+                  />
+                </FormField>
+                <FormField id="stock-expected" label="Expected Quantity">
+                  <Input
+                    id="stock-expected"
+                    type="number"
+                    min={0}
+                    value={stockForm.quantityExpected}
+                    onChange={(e) => setStockForm((p) => ({ ...p, quantityExpected: e.target.value }))}
+                  />
+                </FormField>
+                <FormField id="stock-due" label="Next Count Due" required>
+                  <Input
+                    id="stock-due"
+                    type="date"
+                    value={stockForm.nextCountDue}
+                    onChange={(e) => setStockForm((p) => ({ ...p, nextCountDue: e.target.value }))}
+                    required
+                  />
+                </FormField>
+              </div>
+              <FormField
+                id="stock-note"
+                label="Discrepancy Note"
+                required={
+                  stockForm.quantityExpected !== '' &&
+                  stockForm.quantityCounted !== '' &&
+                  Number(stockForm.quantityCounted) !== Number(stockForm.quantityExpected)
+                }
+              >
+                <Textarea
+                  id="stock-note"
+                  rows={2}
+                  value={stockForm.discrepancyNote}
+                  onChange={(e) => setStockForm((p) => ({ ...p, discrepancyNote: e.target.value }))}
+                  placeholder="Required if counted quantity differs from expected quantity..."
+                  required={
+                    stockForm.quantityExpected !== '' &&
+                    stockForm.quantityCounted !== '' &&
+                    Number(stockForm.quantityCounted) !== Number(stockForm.quantityExpected)
+                  }
+                />
+              </FormField>
+              <Button type="submit" size="sm" disabled={submitting}>
+                {submitting ? 'Saving...' : 'Save Stock Count'}
+              </Button>
+            </form>
+          )}
+
+          {stockCounts.length === 0 ? (
+            <p className="text-sm text-slate-500">No stock count history recorded.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {stockCounts.map((sc) => {
+                const hasDiscrepancy =
+                  sc.quantityExpected !== null &&
+                  sc.quantityExpected !== undefined &&
+                  sc.quantityCounted !== sc.quantityExpected;
+                return (
+                  <div key={sc.id} className="rounded-lg border border-slate-200 p-3 text-sm space-y-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-navy-900">
+                          Counted: {sc.quantityCounted}
+                          {sc.quantityExpected !== null && sc.quantityExpected !== undefined
+                            ? ` / Expected: ${sc.quantityExpected}`
+                            : ''}
+                        </span>
+                        {hasDiscrepancy && <Badge variant="danger">Discrepancy</Badge>}
+                      </div>
+                      <span className="text-xs text-slate-500">
+                        {String(sc.countedAt).slice(0, 10)} • Next due: {String(sc.nextCountDue).slice(0, 10)}
+                      </span>
+                    </div>
+                    {sc.discrepancyNote && <p className="text-xs text-red-700">{sc.discrepancyNote}</p>}
+                    {sc.countedBy && (
+                      <p className="text-xs text-slate-500">
+                        Counted by {sc.countedBy.firstName} {sc.countedBy.lastName}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Medication Reviews */}
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Reviews ({reviews.length})</CardTitle>
+            <CardDescription>Clinical medication review history and next review dates.</CardDescription>
+          </div>
+          {canManage && !isDemoMode && (
+            <Button type="button" size="sm" onClick={() => setReviewFormOpen((v) => !v)}>
+              {reviewFormOpen ? 'Cancel' : '+ Add review'}
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {reviewFormOpen && canManage && !isDemoMode && (
+            <form onSubmit={handleAddReview} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <FormField id="rev-outcome" label="Review Outcome" required>
+                  <Select
+                    id="rev-outcome"
+                    value={reviewForm.outcome}
+                    onChange={(e) => setReviewForm((p) => ({ ...p, outcome: e.target.value }))}
+                  >
+                    <option value="CONTINUE">Continue</option>
+                    <option value="CHANGE">Change</option>
+                    <option value="STOP">Stop</option>
+                  </Select>
+                </FormField>
+                <FormField id="rev-next" label="Next Review Date">
+                  <Input
+                    id="rev-next"
+                    type="date"
+                    value={reviewForm.nextReviewDate}
+                    onChange={(e) => setReviewForm((p) => ({ ...p, nextReviewDate: e.target.value }))}
+                  />
+                </FormField>
+              </div>
+              <FormField id="rev-notes" label="Review Notes" hint="At least 3 characters" required>
+                <Textarea
+                  id="rev-notes"
+                  rows={2}
+                  value={reviewForm.notes}
+                  onChange={(e) => setReviewForm((p) => ({ ...p, notes: e.target.value }))}
+                  minLength={3}
+                  maxLength={2000}
+                  required
+                />
+              </FormField>
+              <Button type="submit" size="sm" disabled={submitting}>
+                {submitting ? 'Saving...' : 'Save Review'}
+              </Button>
+            </form>
+          )}
+
+          {reviews.length === 0 ? (
+            <p className="text-sm text-slate-500">No medication reviews recorded yet.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {reviews.map((rev) => (
+                <div key={rev.id} className="rounded-lg border border-slate-200 p-3 text-sm space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Badge variant={rev.outcome === 'CONTINUE' ? 'teal' : rev.outcome === 'CHANGE' ? 'warning' : 'danger'}>
+                      {rev.outcome}
+                    </Badge>
+                    <span className="text-xs text-slate-500">
+                      Reviewed: {String(rev.reviewedAt).slice(0, 10)}
+                      {rev.nextReviewDate ? ` • Next review: ${String(rev.nextReviewDate).slice(0, 10)}` : ''}
+                    </span>
+                  </div>
+                  <p className="text-slate-700">{rev.notes}</p>
+                  {rev.reviewedBy && (
+                    <p className="text-xs text-slate-500">
+                      Reviewed by {rev.reviewedBy.firstName} {rev.reviewedBy.lastName}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </CardContent>
       </Card>

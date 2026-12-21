@@ -1,7 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Archive, RotateCcw, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { fetchServiceUserById, updateServiceUserStatus } from '@/services/serviceUserService';
+import {
+  archiveServiceUserDiagnosis,
+  createServiceUserDiagnosis,
+  fetchServiceUserById,
+  fetchServiceUserDiagnoses,
+  fetchServiceUserOverview,
+  updateServiceUserDiagnosis,
+  updateServiceUserStatus,
+} from '@/services/serviceUserService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
@@ -9,6 +17,10 @@ import { ProfilePhoto } from '@/components/attachments/ProfilePhoto';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { FormField } from '@/components/forms/FormField';
 import { ServiceUserAssignmentsCard } from './ServiceUserAssignmentsCard';
 import { ServiceUserFamilySection } from './ServiceUserFamilySection';
 
@@ -37,10 +49,26 @@ export function ServiceUserDetailPage() {
   const canManageAssignments = hasPermission('assignments:manage');
 
   const [serviceUser, setServiceUser] = useState(null);
+  const [diagnoses, setDiagnoses] = useState([]);
+  const [overview, setOverview] = useState({ activeMedications: [], recentIncidents: [], recentNotes: [] });
   const [loading, setLoading] = useState(true);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [error, setError] = useState(location.state?.warningMessage || '');
   const [success, setSuccess] = useState(location.state?.flash || '');
+
+  const [diagFormOpen, setDiagFormOpen] = useState(false);
+  const [editingDiagId, setEditingDiagId] = useState(null);
+  const [diagForm, setDiagForm] = useState({ condition: '', diagnosedOn: '', status: 'ACTIVE', notes: '' });
+  const [diagSaving, setDiagSaving] = useState(false);
+
+  const loadClinicalSections = async () => {
+    const [diagList, ovData] = await Promise.all([
+      fetchServiceUserDiagnoses(id).catch(() => []),
+      fetchServiceUserOverview(id).catch(() => ({ activeMedications: [], recentIncidents: [], recentNotes: [] })),
+    ]);
+    setDiagnoses(diagList || []);
+    setOverview(ovData || { activeMedications: [], recentIncidents: [], recentNotes: [] });
+  };
 
   useEffect(() => {
     let active = true;
@@ -48,8 +76,16 @@ export function ServiceUserDetailPage() {
       setLoading(true);
       setError('');
       try {
-        const data = await fetchServiceUserById(id);
-        if (active) setServiceUser(data);
+        const [data, diagList, ovData] = await Promise.all([
+          fetchServiceUserById(id),
+          fetchServiceUserDiagnoses(id).catch(() => []),
+          fetchServiceUserOverview(id).catch(() => ({ activeMedications: [], recentIncidents: [], recentNotes: [] })),
+        ]);
+        if (active) {
+          setServiceUser(data);
+          setDiagnoses(diagList || []);
+          setOverview(ovData || { activeMedications: [], recentIncidents: [], recentNotes: [] });
+        }
       } catch (err) {
         if (active) setError(err.message || 'Unable to load service user.');
       } finally {
@@ -61,6 +97,59 @@ export function ServiceUserDetailPage() {
       active = false;
     };
   }, [id]);
+
+  const handleSaveDiagnosis = async (e) => {
+    e.preventDefault();
+    if (!canEdit || isDemoMode || diagSaving) return;
+    setDiagSaving(true);
+    setError('');
+    setSuccess('');
+    try {
+      const payload = {
+        condition: diagForm.condition,
+        diagnosedOn: diagForm.diagnosedOn || null,
+        status: diagForm.status,
+        notes: diagForm.notes || null,
+      };
+      if (editingDiagId) {
+        await updateServiceUserDiagnosis(id, editingDiagId, payload);
+        setSuccess('Diagnosis updated.');
+      } else {
+        await createServiceUserDiagnosis(id, payload);
+        setSuccess('Diagnosis added.');
+      }
+      setDiagFormOpen(false);
+      setEditingDiagId(null);
+      setDiagForm({ condition: '', diagnosedOn: '', status: 'ACTIVE', notes: '' });
+      await loadClinicalSections();
+    } catch (err) {
+      setError(err.message || 'Unable to save diagnosis.');
+    } finally {
+      setDiagSaving(false);
+    }
+  };
+
+  const handleResolveDiagnosis = async (diag) => {
+    if (!canEdit || isDemoMode) return;
+    try {
+      await updateServiceUserDiagnosis(id, diag.id, {
+        status: diag.status === 'ACTIVE' ? 'RESOLVED' : 'ACTIVE',
+      });
+      await loadClinicalSections();
+    } catch (err) {
+      setError(err.message || 'Unable to update diagnosis.');
+    }
+  };
+
+  const handleArchiveDiagnosis = async (diag) => {
+    if (!canEdit || isDemoMode) return;
+    try {
+      await archiveServiceUserDiagnosis(id, diag.id);
+      await loadClinicalSections();
+    } catch (err) {
+      setError(err.message || 'Unable to archive diagnosis.');
+    }
+  };
 
   const handleStatusChange = async (nextStatus) => {
     setError('');
@@ -170,6 +259,257 @@ export function ServiceUserDetailPage() {
           <span>{success}</span>
         </div>
       )}
+
+      {/* Diagnoses */}
+      <Card>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Diagnoses ({diagnoses.length})</CardTitle>
+            <CardDescription>Recorded clinical conditions and supporting documents.</CardDescription>
+          </div>
+          {canEdit && !isDemoMode && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setEditingDiagId(null);
+                setDiagForm({ condition: '', diagnosedOn: '', status: 'ACTIVE', notes: '' });
+                setDiagFormOpen((v) => !v);
+              }}
+            >
+              {diagFormOpen && !editingDiagId ? 'Cancel' : '+ Add Diagnosis'}
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {diagFormOpen && canEdit && !isDemoMode && (
+            <form onSubmit={handleSaveDiagnosis} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <FormField id="diag-condition" label="Condition" required>
+                  <Input
+                    id="diag-condition"
+                    value={diagForm.condition}
+                    onChange={(e) => setDiagForm((p) => ({ ...p, condition: e.target.value }))}
+                    minLength={2}
+                    maxLength={200}
+                    required
+                    placeholder="e.g. Type 2 Diabetes"
+                  />
+                </FormField>
+                <FormField id="diag-date" label="Diagnosed On">
+                  <Input
+                    id="diag-date"
+                    type="date"
+                    value={diagForm.diagnosedOn}
+                    onChange={(e) => setDiagForm((p) => ({ ...p, diagnosedOn: e.target.value }))}
+                  />
+                </FormField>
+                <FormField id="diag-status" label="Status">
+                  <Select
+                    id="diag-status"
+                    value={diagForm.status}
+                    onChange={(e) => setDiagForm((p) => ({ ...p, status: e.target.value }))}
+                  >
+                    <option value="ACTIVE">ACTIVE</option>
+                    <option value="RESOLVED">RESOLVED</option>
+                  </Select>
+                </FormField>
+              </div>
+              <FormField id="diag-notes" label="Notes">
+                <Textarea
+                  id="diag-notes"
+                  value={diagForm.notes}
+                  onChange={(e) => setDiagForm((p) => ({ ...p, notes: e.target.value }))}
+                  maxLength={2000}
+                  placeholder="Clinical summary or management notes..."
+                />
+              </FormField>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={diagSaving}>
+                  {diagSaving ? 'Saving...' : editingDiagId ? 'Update Diagnosis' : 'Save Diagnosis'}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setDiagFormOpen(false);
+                    setEditingDiagId(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+
+          {diagnoses.length === 0 ? (
+            <p className="text-sm text-slate-500">No diagnoses recorded yet.</p>
+          ) : (
+            <div className="space-y-4">
+              {diagnoses.map((d) => (
+                <div key={d.id} className="rounded-lg border border-slate-200 p-4 space-y-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-navy-900">{d.condition}</p>
+                        <Badge variant={d.status === 'ACTIVE' ? 'warning' : 'teal'}>{d.status}</Badge>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {d.diagnosedOn ? `Diagnosed: ${String(d.diagnosedOn).slice(0, 10)}` : 'Date not recorded'}
+                      </p>
+                      {d.notes && <p className="mt-1 text-sm text-slate-700">{d.notes}</p>}
+                    </div>
+                    {canEdit && !isDemoMode && (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingDiagId(d.id);
+                            setDiagForm({
+                              condition: d.condition || '',
+                              diagnosedOn: d.diagnosedOn ? String(d.diagnosedOn).slice(0, 10) : '',
+                              status: d.status || 'ACTIVE',
+                              notes: d.notes || '',
+                            });
+                            setDiagFormOpen(true);
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleResolveDiagnosis(d)}
+                        >
+                          {d.status === 'ACTIVE' ? 'Resolve' : 'Reactivate'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleArchiveDiagnosis(d)}
+                        >
+                          Archive
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                  <AttachmentsPanel
+                    entityType="DIAGNOSIS"
+                    entityId={d.id}
+                    canEdit={canEdit}
+                    isDemoMode={isDemoMode}
+                    title={`Documents for ${d.condition}`}
+                    description="Clinical letters, test results, or diagnostic reports."
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Current Medications, Recent Incidents & Recent Notes */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle className="text-base">Current Medications</CardTitle>
+              <CardDescription>Active prescriptions</CardDescription>
+            </div>
+            <Link
+              to={`/medication-records?serviceUserId=${id}`}
+              className="text-xs font-medium text-teal-700 hover:underline"
+            >
+              Open MAR
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {overview.activeMedications.length === 0 ? (
+              <p className="text-sm text-slate-500">No active medications.</p>
+            ) : (
+              <ul className="space-y-2.5 text-sm">
+                {overview.activeMedications.map((m) => (
+                  <li key={m.id} className="rounded-md border border-slate-100 bg-slate-50/70 p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-medium text-navy-900">{m.medicationName}</span>
+                      {m.isPrn && <Badge variant="warning">PRN</Badge>}
+                    </div>
+                    <p className="text-xs text-slate-600">
+                      {m.dose} • {m.route} • {m.frequency}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle className="text-base">Recent Incidents</CardTitle>
+              <CardDescription>Last 5 reported incidents</CardDescription>
+            </div>
+            <Link to="/care/incidents" className="text-xs font-medium text-teal-700 hover:underline">
+              View All
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {overview.recentIncidents.length === 0 ? (
+              <p className="text-sm text-slate-500">No recent incidents.</p>
+            ) : (
+              <ul className="space-y-2.5 text-sm">
+                {overview.recentIncidents.map((inc) => (
+                  <li key={inc.id} className="rounded-md border border-slate-100 bg-slate-50/70 p-2.5">
+                    <p className="font-medium text-navy-900">{inc.title}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+                      <span>{String(inc.occurredAt).slice(0, 10)}</span>
+                      <Badge variant={inc.severity === 'HIGH' || inc.severity === 'CRITICAL' ? 'danger' : 'neutral'}>
+                        {inc.severity}
+                      </Badge>
+                      <Badge variant={inc.status === 'CLOSED' ? 'teal' : 'neutral'}>{inc.status}</Badge>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle className="text-base">Recent Notes</CardTitle>
+              <CardDescription>Last 5 daily care notes</CardDescription>
+            </div>
+            <Link to="/daily-care-notes" className="text-xs font-medium text-teal-700 hover:underline">
+              View All
+            </Link>
+          </CardHeader>
+          <CardContent>
+            {overview.recentNotes.length === 0 ? (
+              <p className="text-sm text-slate-500">No recent care notes.</p>
+            ) : (
+              <ul className="space-y-2.5 text-sm">
+                {overview.recentNotes.map((note) => (
+                  <li key={note.id} className="rounded-md border border-slate-100 bg-slate-50/70 p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-xs text-slate-500">
+                      <span className="font-medium text-navy-900">{note.category}</span>
+                      <span>{String(note.activityAt).slice(0, 10)}</span>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs text-slate-700">{note.noteText}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>

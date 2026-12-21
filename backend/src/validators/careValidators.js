@@ -24,6 +24,10 @@ export const listCareRecordsQuerySchema = z.object({
   recordType: z.string().trim().max(80).optional(),
   supportType: z.string().trim().max(80).optional(),
   status: z.string().trim().max(60).optional(),
+  debriefPending: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
   direction: z.enum(['INCOMING', 'OUTGOING']).optional(),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -136,6 +140,18 @@ export const updateAppointmentSchema = z.object({
   familyVisibleNote: optionalNullableString(1000),
 });
 
+export const INCIDENT_TYPES = [
+  'PHYSICAL',
+  'VERBAL',
+  'MISSING_PERSON',
+  'DISCLOSURE',
+  'SELF_HARM',
+  'SUBSTANCE_MISUSE',
+  'PROPERTY_DAMAGE',
+  'INFORMATION_ONLY',
+  'OTHER',
+];
+
 export const createIncidentSchema = z.object({
   serviceUserId: z.string().uuid('Service user is required.'),
   category: z.enum([
@@ -145,6 +161,9 @@ export const createIncidentSchema = z.object({
     'SELF_HARM_CONCERN',
     'NEAR_MISS',
   ]),
+  incidentTypes: z
+    .array(z.enum(INCIDENT_TYPES))
+    .min(1, 'Select at least one type of incident.'),
   severity: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).default('MEDIUM'),
   occurredAt: optionalIsoDateTime,
   location: optionalNullableString(150),
@@ -159,6 +178,27 @@ export const updateIncidentSchema = z.object({
   status: z.enum(['OPEN', 'UNDER_REVIEW', 'FOLLOW_UP_REQUIRED', 'CLOSED']).optional(),
   followUpActions: optionalNullableString(2000),
   safeguardingReferralRef: optionalNullableString(100),
+});
+
+export const debriefIncidentSchema = z.object({
+  debriefNotes: z
+    .string()
+    .trim()
+    .min(5, 'Debrief notes must be at least 5 characters.')
+    .max(4000, 'Debrief notes must be 4000 characters or less.'),
+  debriefLearning: z
+    .string()
+    .trim()
+    .min(5, 'Learning reflection must be at least 5 characters.')
+    .max(4000, 'Learning reflection must be 4000 characters or less.'),
+});
+
+export const signOffIncidentSchema = z.object({
+  managementFeedback: z
+    .string()
+    .trim()
+    .min(10, 'Management feedback must be at least 10 characters.')
+    .max(4000, 'Management feedback must be 4000 characters or less.'),
 });
 
 export const createHandoverSchema = z.object({

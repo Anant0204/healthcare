@@ -101,3 +101,43 @@ export const updateServiceUserStatusSchema = z.object({
   status: z.enum(['ACTIVE', 'INACTIVE', 'ARCHIVED']),
 });
 
+export const diagnosisIdParamSchema = z.object({
+  id: z.string().uuid('Invalid service user ID.'),
+  diagnosisId: z.string().uuid('Invalid diagnosis ID.'),
+});
+
+const optionalDiagnosisDateSchema = z
+  .union([
+    z.literal(''),
+    z.null(),
+    z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Diagnosed date must be in YYYY-MM-DD format.')
+      .refine((val) => {
+        const parsed = new Date(`${val}T00:00:00.000Z`);
+        return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === val;
+      }, 'Diagnosed date must be a valid calendar date.')
+      .transform((val) => new Date(`${val}T00:00:00.000Z`)),
+  ])
+  .optional()
+  .transform((v) => (v === '' || v === undefined ? null : v));
+
+export const createDiagnosisSchema = z.object({
+  condition: z.string().trim().min(2, 'Condition is required.').max(200),
+  diagnosedOn: optionalDiagnosisDateSchema,
+  status: z.enum(['ACTIVE', 'RESOLVED']).default('ACTIVE'),
+  notes: optionalTrimmedString(2000),
+});
+
+export const updateDiagnosisSchema = z
+  .object({
+    condition: z.string().trim().min(2, 'Condition must be at least 2 characters.').max(200).optional(),
+    diagnosedOn: optionalDiagnosisDateSchema,
+    status: z.enum(['ACTIVE', 'RESOLVED']).optional(),
+    notes: optionalTrimmedString(2000),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided to update.',
+  });
+

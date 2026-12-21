@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, rejectDemoWrites } from '../middleware/auth.js';
+import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
 import { AppError } from '../utils/AppError.js';
 import * as careController from '../controllers/careController.js';
@@ -14,10 +14,12 @@ import {
   createIncidentSchema,
   createOneToOneSchema,
   createPersonalCareSchema,
+  debriefIncidentSchema,
   listCareRecordsQuerySchema,
   otherCareRecordsQuerySchema,
   recordIdParamSchema,
   serviceUserIdParamSchema,
+  signOffIncidentSchema,
   updateActivityVisibilitySchema,
   updateAppointmentSchema,
   updateDailyTaskSchema,
@@ -108,6 +110,18 @@ router.patch(
   canWriteCare,
   validateRequest({ params: recordIdParamSchema, body: updateIncidentSchema }),
   careController.patchIncident
+);
+router.post(
+  '/incidents/:id/debrief',
+  canWriteCare,
+  validateRequest({ params: recordIdParamSchema, body: debriefIncidentSchema }),
+  careController.postIncidentDebrief
+);
+router.post(
+  '/incidents/:id/sign-off',
+  requirePermissions('care_plans:review'),
+  validateRequest({ params: recordIdParamSchema, body: signOffIncidentSchema }),
+  careController.postIncidentSignOff
 );
 
 // Daily Handover
