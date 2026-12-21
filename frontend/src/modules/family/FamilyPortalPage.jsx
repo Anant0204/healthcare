@@ -588,7 +588,10 @@ export function FamilyPortalPage() {
               onOpenDocument={
                 activeTab === 'documents'
                   ? async (doc) => {
-                      const tab = window.open('', '_blank', 'noopener,noreferrer');
+                      // No 'noopener' here: with it, window.open returns null and the tab can't be
+                      // pointed at the file. Detach the opener manually instead.
+                      const tab = window.open('', '_blank');
+                      if (tab) tab.opener = null;
                       try {
                         const res = await fetchFamilyDocumentUrl(selectedSuId, doc.id);
                         const url = res?.data?.url;

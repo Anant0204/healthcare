@@ -312,7 +312,10 @@ export function PolicyDetailPage() {
                     type="button"
                     size="sm"
                     onClick={async () => {
-                      const tab = window.open('', '_blank', 'noopener,noreferrer');
+                      // No 'noopener' here: with it, window.open returns null and the tab can't be
+                      // pointed at the file. Detach the opener manually instead.
+                      const tab = window.open('', '_blank');
+                      if (tab) tab.opener = null;
                       try {
                         const res = await getAttachmentUrl(primaryDoc.id);
                         if (res?.url && tab) {

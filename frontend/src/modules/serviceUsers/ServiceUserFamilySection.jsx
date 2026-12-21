@@ -494,7 +494,10 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                       size="sm"
                       variant="outline"
                       onClick={async () => {
-                        const tab = window.open('', '_blank', 'noopener,noreferrer');
+                        // No 'noopener' here: with it, window.open returns null and the tab can't be
+                        // pointed at the file. Detach the opener manually instead.
+                        const tab = window.open('', '_blank');
+                        if (tab) tab.opener = null;
                         try {
                           const res = await staffGetFamilyDocumentUrl(doc.id);
                           const url = res?.data?.url;

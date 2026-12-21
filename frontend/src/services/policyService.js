@@ -5,6 +5,7 @@ export async function fetchPolicies({
   limit = 10,
   status = '',
   category = '',
+  excludeCategory = '',
   search = '',
 } = {}) {
   const params = new URLSearchParams();
@@ -12,6 +13,7 @@ export async function fetchPolicies({
   params.set('limit', String(limit));
   if (status) params.set('status', status);
   if (category.trim()) params.set('category', category.trim());
+  if (excludeCategory.trim()) params.set('excludeCategory', excludeCategory.trim());
   if (search.trim()) params.set('search', search.trim());
 
   const res = await apiGet(`/policies?${params.toString()}`);
