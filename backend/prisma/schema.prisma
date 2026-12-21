@@ -45,107 +45,109 @@ model RolePermission {
 }
 
 model User {
-  id                  String         @id @default(uuid())
-  email               String         @unique
+  id                  String                               @id @default(uuid())
+  email               String                               @unique
   passwordHash        String
   firstName           String
   lastName            String
-  isActive            Boolean        @default(true)
+  isActive            Boolean                              @default(true)
   roleId              String
-  role                Role           @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  role                Role                                 @relation(fields: [roleId], references: [id], onDelete: Restrict)
   lastLoginAt         DateTime?
-  createdAt           DateTime       @default(now())
-  updatedAt           DateTime       @updatedAt
+  createdAt           DateTime                             @default(now())
+  updatedAt           DateTime                             @updatedAt
   refreshTokens       RefreshToken[]
-  createdServiceUsers ServiceUser[]  @relation("ServiceUserCreatedBy")
-  updatedServiceUsers ServiceUser[]  @relation("ServiceUserUpdatedBy")
-  ownedCarePlans      CarePlan[]     @relation("CarePlanLeadOwner")
-  createdCarePlans    CarePlan[]     @relation("CarePlanCreatedBy")
-  updatedCarePlans    CarePlan[]     @relation("CarePlanUpdatedBy")
-  carePlanVersions    CarePlanVersion[] @relation("CarePlanVersionCreatedBy")
-  carePlanReviews     CarePlanReview[]  @relation("CarePlanReviewedBy")
-  workerAssignments   ServiceUserAssignment[] @relation("AssignedWorker")
-  assignedWorkers     ServiceUserAssignment[] @relation("AssignedBy")
-  riskTemplates       RiskAssessmentTemplate[] @relation("RiskTemplateCreatedBy")
-  responsibleRisks    RiskAssessment[]         @relation("RiskAssessmentResponsible")
-  createdRisks        RiskAssessment[]         @relation("RiskAssessmentCreatedBy")
-  updatedRisks        RiskAssessment[]         @relation("RiskAssessmentUpdatedBy")
-  riskVersions        RiskAssessmentVersion[]  @relation("RiskVersionCreatedBy")
-  ownedRiskActions    RiskControlAction[]      @relation("RiskActionOwner")
-  createdRiskActions  RiskControlAction[]      @relation("RiskActionCreatedBy")
-  dailyCareNotes      DailyCareNote[]          @relation("DailyCareNoteRecordedBy")
-  careNoteAmendments  DailyCareNoteAmendment[] @relation("DailyCareNoteAmendedBy")
-  createdMedications  MedicationRecord[]       @relation("MedicationCreatedBy")
-  updatedMedications  MedicationRecord[]       @relation("MedicationUpdatedBy")
-  marAdministrations  MedicationAdministration[] @relation("MarAdministeredBy")
-  marWitnessed        MedicationAdministration[] @relation("MarWitnessedBy")
+  createdServiceUsers ServiceUser[]                        @relation("ServiceUserCreatedBy")
+  updatedServiceUsers ServiceUser[]                        @relation("ServiceUserUpdatedBy")
+  ownedCarePlans      CarePlan[]                           @relation("CarePlanLeadOwner")
+  createdCarePlans    CarePlan[]                           @relation("CarePlanCreatedBy")
+  updatedCarePlans    CarePlan[]                           @relation("CarePlanUpdatedBy")
+  carePlanVersions    CarePlanVersion[]                    @relation("CarePlanVersionCreatedBy")
+  carePlanReviews     CarePlanReview[]                     @relation("CarePlanReviewedBy")
+  workerAssignments   ServiceUserAssignment[]              @relation("AssignedWorker")
+  assignedWorkers     ServiceUserAssignment[]              @relation("AssignedBy")
+  riskTemplates       RiskAssessmentTemplate[]             @relation("RiskTemplateCreatedBy")
+  responsibleRisks    RiskAssessment[]                     @relation("RiskAssessmentResponsible")
+  createdRisks        RiskAssessment[]                     @relation("RiskAssessmentCreatedBy")
+  updatedRisks        RiskAssessment[]                     @relation("RiskAssessmentUpdatedBy")
+  riskVersions        RiskAssessmentVersion[]              @relation("RiskVersionCreatedBy")
+  ownedRiskActions    RiskControlAction[]                  @relation("RiskActionOwner")
+  createdRiskActions  RiskControlAction[]                  @relation("RiskActionCreatedBy")
+  dailyCareNotes      DailyCareNote[]                      @relation("DailyCareNoteRecordedBy")
+  careNoteAmendments  DailyCareNoteAmendment[]             @relation("DailyCareNoteAmendedBy")
+  createdMedications  MedicationRecord[]                   @relation("MedicationCreatedBy")
+  updatedMedications  MedicationRecord[]                   @relation("MedicationUpdatedBy")
+  marAdministrations  MedicationAdministration[]           @relation("MarAdministeredBy")
+  marWitnessed        MedicationAdministration[]           @relation("MarWitnessedBy")
   marCorrections      MedicationAdministrationCorrection[] @relation("MarCorrectedBy")
 
   // Phase 4 — HR, Staff Records, Recruitment & Training
-  staffProfile            StaffProfile?        @relation("StaffProfileUser")
-  createdStaffProfiles    StaffProfile[]       @relation("StaffProfileCreatedBy")
-  updatedStaffProfiles    StaffProfile[]       @relation("StaffProfileUpdatedBy")
-  createdStaffDocuments   StaffDocument[]      @relation("StaffDocumentCreatedBy")
-  updatedStaffDocuments   StaffDocument[]      @relation("StaffDocumentUpdatedBy")
-  managedVacancies        RecruitmentVacancy[] @relation("VacancyHiringManager")
-  createdVacancies        RecruitmentVacancy[] @relation("VacancyCreatedBy")
-  updatedVacancies        RecruitmentVacancy[] @relation("VacancyUpdatedBy")
-  createdApplicants       RecruitmentApplicant[] @relation("ApplicantCreatedBy")
-  updatedApplicants       RecruitmentApplicant[] @relation("ApplicantUpdatedBy")
-  createdTrainingCourses  TrainingCourse[]     @relation("TrainingCourseCreatedBy")
-  recordedTrainings       TrainingRecord[]     @relation("TrainingRecordedBy")
-  updatedTrainings        TrainingRecord[]     @relation("TrainingUpdatedBy")
+  staffProfile           StaffProfile?          @relation("StaffProfileUser")
+  createdStaffProfiles   StaffProfile[]         @relation("StaffProfileCreatedBy")
+  updatedStaffProfiles   StaffProfile[]         @relation("StaffProfileUpdatedBy")
+  createdStaffDocuments  StaffDocument[]        @relation("StaffDocumentCreatedBy")
+  updatedStaffDocuments  StaffDocument[]        @relation("StaffDocumentUpdatedBy")
+  managedVacancies       RecruitmentVacancy[]   @relation("VacancyHiringManager")
+  createdVacancies       RecruitmentVacancy[]   @relation("VacancyCreatedBy")
+  updatedVacancies       RecruitmentVacancy[]   @relation("VacancyUpdatedBy")
+  createdApplicants      RecruitmentApplicant[] @relation("ApplicantCreatedBy")
+  updatedApplicants      RecruitmentApplicant[] @relation("ApplicantUpdatedBy")
+  createdTrainingCourses TrainingCourse[]       @relation("TrainingCourseCreatedBy")
+  recordedTrainings      TrainingRecord[]       @relation("TrainingRecordedBy")
+  updatedTrainings       TrainingRecord[]       @relation("TrainingUpdatedBy")
 
   // Phase 5 — Policies & Compliance
-  ownedPolicies           PolicyDocument[]        @relation("PolicyOwner")
-  createdPolicies         PolicyDocument[]        @relation("PolicyCreatedBy")
-  updatedPolicies         PolicyDocument[]        @relation("PolicyUpdatedBy")
-  createdPolicyVersions   PolicyVersion[]         @relation("PolicyVersionCreatedBy")
-  policyAcknowledgements  PolicyAcknowledgement[] @relation("PolicyAcknowledgedBy")
-  recordedPolicyAcks      PolicyAcknowledgement[] @relation("PolicyAckRecordedBy")
-  ownedComplianceRecords  ComplianceRecord[]      @relation("ComplianceOwner")
-  createdCompliance       ComplianceRecord[]      @relation("ComplianceCreatedBy")
-  updatedCompliance       ComplianceRecord[]      @relation("ComplianceUpdatedBy")
+  ownedPolicies          PolicyDocument[]        @relation("PolicyOwner")
+  createdPolicies        PolicyDocument[]        @relation("PolicyCreatedBy")
+  updatedPolicies        PolicyDocument[]        @relation("PolicyUpdatedBy")
+  createdPolicyVersions  PolicyVersion[]         @relation("PolicyVersionCreatedBy")
+  policyAcknowledgements PolicyAcknowledgement[] @relation("PolicyAcknowledgedBy")
+  recordedPolicyAcks     PolicyAcknowledgement[] @relation("PolicyAckRecordedBy")
+  ownedComplianceRecords ComplianceRecord[]      @relation("ComplianceOwner")
+  createdCompliance      ComplianceRecord[]      @relation("ComplianceCreatedBy")
+  updatedCompliance      ComplianceRecord[]      @relation("ComplianceUpdatedBy")
 
   // Phase 6 — Audits & Action Plans
-  conductedAudits         AuditRecord[]           @relation("AuditAuditor")
-  createdAudits           AuditRecord[]           @relation("AuditCreatedBy")
-  updatedAudits           AuditRecord[]           @relation("AuditUpdatedBy")
-  createdAuditFindings    AuditFinding[]          @relation("AuditFindingCreatedBy")
-  ownedActionPlans        ActionPlan[]            @relation("ActionPlanOwner")
-  createdActionPlans      ActionPlan[]            @relation("ActionPlanCreatedBy")
-  updatedActionPlans      ActionPlan[]            @relation("ActionPlanUpdatedBy")
+  conductedAudits      AuditRecord[]  @relation("AuditAuditor")
+  createdAudits        AuditRecord[]  @relation("AuditCreatedBy")
+  updatedAudits        AuditRecord[]  @relation("AuditUpdatedBy")
+  createdAuditFindings AuditFinding[] @relation("AuditFindingCreatedBy")
+  ownedActionPlans     ActionPlan[]   @relation("ActionPlanOwner")
+  createdActionPlans   ActionPlan[]   @relation("ActionPlanCreatedBy")
+  updatedActionPlans   ActionPlan[]   @relation("ActionPlanUpdatedBy")
 
   // Staff Forum
-  createdForumTopics      ForumTopic[]            @relation("ForumTopicCreatedBy")
-  forumMessages           ForumMessage[]          @relation("ForumMessageAuthor")
-  deletedForumMessages    ForumMessage[]          @relation("ForumMessageDeletedBy")
+  createdForumTopics   ForumTopic[]   @relation("ForumTopicCreatedBy")
+  forumMessages        ForumMessage[] @relation("ForumMessageAuthor")
+  deletedForumMessages ForumMessage[] @relation("ForumMessageDeletedBy")
 
   // Care & Support Modules (Phases 3–5)
-  recordedFoodNutrition   FoodNutritionRecord[]   @relation("FoodNutritionRecordedBy")
-  recordedClinicalObs     ClinicalObservation[]   @relation("ClinicalObsRecordedBy")
-  createdActivities       ServiceUserActivity[]   @relation("ActivityCreatedBy")
-  createdAppointments     ServiceUserAppointment[] @relation("AppointmentCreatedBy")
-  reportedIncidents       IncidentReport[]        @relation("IncidentReportedBy")
-  recordedHandovers       ShiftHandover[]         @relation("HandoverRecordedBy")
-  createdDailyTasks       DailyTaskCheck[]        @relation("DailyTaskCreatedBy")
-  completedDailyTasks     DailyTaskCheck[]        @relation("DailyTaskCompletedBy")
+  recordedFoodNutrition FoodNutritionRecord[]    @relation("FoodNutritionRecordedBy")
+  recordedClinicalObs   ClinicalObservation[]    @relation("ClinicalObsRecordedBy")
+  createdActivities     ServiceUserActivity[]    @relation("ActivityCreatedBy")
+  createdAppointments   ServiceUserAppointment[] @relation("AppointmentCreatedBy")
+  reportedIncidents     IncidentReport[]         @relation("IncidentReportedBy")
+  recordedHandovers     ShiftHandover[]          @relation("HandoverRecordedBy")
+  createdDailyTasks     DailyTaskCheck[]         @relation("DailyTaskCreatedBy")
+  completedDailyTasks   DailyTaskCheck[]         @relation("DailyTaskCompletedBy")
 
   // Family Portal Governance (Phase 6)
-  createdFamilyLinks      ServiceUserFamilyLink[]       @relation("FamilyLinkCreatedBy")
-  revokedFamilyLinks      ServiceUserFamilyLink[]       @relation("FamilyLinkRevokedBy")
-  sentFamilyInvites       FamilyInvitation[]            @relation("FamilyInviteCreatedBy")
-  recordedFamilyConsents  FamilyConsentRecord[]         @relation("FamilyConsentRecordedBy")
-  verifiedFamilyConsents  FamilyConsentRecord[]         @relation("FamilyConsentVerifiedBy")
-  withdrawnFamilyConsents FamilyConsentRecord[]         @relation("FamilyConsentWithdrawnBy")
+  createdFamilyLinks       ServiceUserFamilyLink[]       @relation("FamilyLinkCreatedBy")
+  revokedFamilyLinks       ServiceUserFamilyLink[]       @relation("FamilyLinkRevokedBy")
+  sentFamilyInvites        FamilyInvitation[]            @relation("FamilyInviteCreatedBy")
+  recordedFamilyConsents   FamilyConsentRecord[]         @relation("FamilyConsentRecordedBy")
+  verifiedFamilyConsents   FamilyConsentRecord[]         @relation("FamilyConsentVerifiedBy")
+  withdrawnFamilyConsents  FamilyConsentRecord[]         @relation("FamilyConsentWithdrawnBy")
   updatedFamilyPermissions ServiceUserFamilyPermission[] @relation("FamilyPermissionUpdatedBy")
-  createdFamilyUpdates    FamilyCareUpdate[]            @relation("FamilyUpdateCreatedBy")
-  publishedFamilyUpdates  FamilyCareUpdate[]            @relation("FamilyUpdatePublishedBy")
-  approvedFamilyPlanShares FamilyCarePlanShare[]        @relation("FamilyPlanApprovedBy")
-  uploadedFamilyDocs      FamilySharedDocument[]        @relation("FamilyDocUploadedBy")
-  withdrawnFamilyDocs     FamilySharedDocument[]        @relation("FamilyDocWithdrawnBy")
-  sentFamilyMessages      FamilyMessage[]               @relation("StaffFamilyMessageSender")
-  respondedFamilyFeedback FamilyFeedbackItem[]          @relation("FamilyFeedbackRespondedBy")
+  createdFamilyUpdates     FamilyCareUpdate[]            @relation("FamilyUpdateCreatedBy")
+  publishedFamilyUpdates   FamilyCareUpdate[]            @relation("FamilyUpdatePublishedBy")
+  approvedFamilyPlanShares FamilyCarePlanShare[]         @relation("FamilyPlanApprovedBy")
+  uploadedFamilyDocs       FamilySharedDocument[]        @relation("FamilyDocUploadedBy")
+  withdrawnFamilyDocs      FamilySharedDocument[]        @relation("FamilyDocWithdrawnBy")
+  sentFamilyMessages       FamilyMessage[]               @relation("StaffFamilyMessageSender")
+  respondedFamilyFeedback  FamilyFeedbackItem[]          @relation("FamilyFeedbackRespondedBy")
+  uploadedAttachments      Attachment[]                  @relation("AttachmentUploadedBy")
+  deletedAttachments       Attachment[]                  @relation("AttachmentDeletedBy")
 
   @@index([roleId])
   @@map("users")
@@ -177,12 +179,12 @@ enum ServiceUserStatus {
 }
 
 model ServiceUser {
-  id                    String            @id @default(uuid())
-  referenceCode         String            @unique
+  id                    String                     @id @default(uuid())
+  referenceCode         String                     @unique
   firstName             String
   lastName              String
   preferredName         String?
-  dateOfBirth           DateTime          @db.Date
+  dateOfBirth           DateTime                   @db.Date
   gender                String?
   phone                 String?
   email                 String?
@@ -194,20 +196,20 @@ model ServiceUser {
   emergencyContactName  String
   emergencyContactPhone String
   emergencyContactRel   String
-  status                ServiceUserStatus @default(ACTIVE)
+  status                ServiceUserStatus          @default(ACTIVE)
   archivedAt            DateTime?
   createdById           String
   updatedById           String?
-  createdBy             User              @relation("ServiceUserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy             User?             @relation("ServiceUserUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  createdBy             User                       @relation("ServiceUserCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy             User?                      @relation("ServiceUserUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
   carePlans             CarePlan[]
   assignments           ServiceUserAssignment[]
   riskAssessments       RiskAssessment[]
   dailyCareNotes        DailyCareNote[]
   medicationRecords     MedicationRecord[]
-  marAdministrations     MedicationAdministration[]
+  marAdministrations    MedicationAdministration[]
   complianceRecords     ComplianceRecord[]
   auditRecords          AuditRecord[]
   actionPlans           ActionPlan[]
@@ -226,6 +228,7 @@ model ServiceUser {
   familyNotifications   FamilyNotification[]
   familyFeedbackItems   FamilyFeedbackItem[]
   familyAuditLogs       FamilyAuditLog[]
+  attachments           Attachment[]
 
   @@index([status])
   @@index([lastName, firstName])
@@ -272,12 +275,12 @@ model CarePlan {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  versions       CarePlanVersion[]
-  reviews        CarePlanReview[]
-  riskAssessments RiskAssessment[]
-  dailyCareNotes  DailyCareNote[]
+  versions             CarePlanVersion[]
+  reviews              CarePlanReview[]
+  riskAssessments      RiskAssessment[]
+  dailyCareNotes       DailyCareNote[]
   foodNutritionRecords FoodNutritionRecord[]
-  familyShares    FamilyCarePlanShare[]
+  familyShares         FamilyCarePlanShare[]
 
   @@index([serviceUserId, status])
   @@index([nextReviewDate])
@@ -418,8 +421,8 @@ model RiskAssessment {
   createdAt          DateTime                @default(now())
   updatedAt          DateTime                @updatedAt
 
-  versions           RiskAssessmentVersion[]
-  actions            RiskControlAction[]
+  versions             RiskAssessmentVersion[]
+  actions              RiskControlAction[]
   foodNutritionRecords FoodNutritionRecord[]
 
   @@index([serviceUserId, status])
@@ -478,26 +481,26 @@ enum ShiftType {
 }
 
 model DailyCareNote {
-  id                 String                   @id @default(uuid())
+  id                 String      @id @default(uuid())
   serviceUserId      String
-  serviceUser        ServiceUser              @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  serviceUser        ServiceUser @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
   carePlanId         String?
-  carePlan           CarePlan?                @relation(fields: [carePlanId], references: [id], onDelete: SetNull)
+  carePlan           CarePlan?   @relation(fields: [carePlanId], references: [id], onDelete: SetNull)
   recordedById       String
-  recordedBy         User                     @relation("DailyCareNoteRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  recordedBy         User        @relation("DailyCareNoteRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
   activityAt         DateTime
   shiftType          ShiftType?
   category           String
   noteText           String
   structuredDetails  Json?
-  hasConcern         Boolean                  @default(false)
-  escalationRequired Boolean                  @default(false)
+  hasConcern         Boolean     @default(false)
+  escalationRequired Boolean     @default(false)
   escalationNotes    String?
-  handoverHighlight  Boolean                  @default(false)
-  isAmended          Boolean                  @default(false)
-  createdAt          DateTime                 @default(now())
+  handoverHighlight  Boolean     @default(false)
+  isAmended          Boolean     @default(false)
+  createdAt          DateTime    @default(now())
 
-  amendments         DailyCareNoteAmendment[]
+  amendments DailyCareNoteAmendment[]
 
   @@index([serviceUserId, activityAt])
   @@index([recordedById])
@@ -541,26 +544,26 @@ enum MarOutcome {
 }
 
 model MedicationRecord {
-  id              String                     @id @default(uuid())
-  serviceUserId   String
-  serviceUser     ServiceUser                @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
-  medicationName  String
-  dose            String
-  route           String
-  frequency       String
-  instructions    String?
-  isPrn           Boolean                    @default(false)
-  prnIndication   String?
-  scheduledTimes  Json?
-  startDate       DateTime                   @db.Date
-  endDate         DateTime?                  @db.Date
-  status          MedicationStatus           @default(ACTIVE)
-  createdById     String
-  createdBy       User                       @relation("MedicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedById     String?
-  updatedBy       User?                      @relation("MedicationUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt       DateTime                   @default(now())
-  updatedAt       DateTime                   @updatedAt
+  id             String           @id @default(uuid())
+  serviceUserId  String
+  serviceUser    ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  medicationName String
+  dose           String
+  route          String
+  frequency      String
+  instructions   String?
+  isPrn          Boolean          @default(false)
+  prnIndication  String?
+  scheduledTimes Json?
+  startDate      DateTime         @db.Date
+  endDate        DateTime?        @db.Date
+  status         MedicationStatus @default(ACTIVE)
+  createdById    String
+  createdBy      User             @relation("MedicationCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedById    String?
+  updatedBy      User?            @relation("MedicationUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
 
   administrations MedicationAdministration[]
 
@@ -569,11 +572,11 @@ model MedicationRecord {
 }
 
 model MedicationAdministration {
-  id                     String                               @id @default(uuid())
+  id                     String           @id @default(uuid())
   medicationRecordId     String
-  medicationRecord       MedicationRecord                     @relation(fields: [medicationRecordId], references: [id], onDelete: Restrict)
+  medicationRecord       MedicationRecord @relation(fields: [medicationRecordId], references: [id], onDelete: Restrict)
   serviceUserId          String
-  serviceUser            ServiceUser                          @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  serviceUser            ServiceUser      @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
   medicationNameSnapshot String
   doseSnapshot           String
   routeSnapshot          String
@@ -585,15 +588,15 @@ model MedicationAdministration {
   outcome                MarOutcome
   outcomeReason          String?
   prnReason              String?
-  escalationRequired     Boolean                              @default(false)
+  escalationRequired     Boolean          @default(false)
   escalationNotes        String?
   administeredById       String
-  administeredBy         User                                 @relation("MarAdministeredBy", fields: [administeredById], references: [id], onDelete: Restrict)
+  administeredBy         User             @relation("MarAdministeredBy", fields: [administeredById], references: [id], onDelete: Restrict)
   witnessedById          String?
-  witnessedBy            User?                                @relation("MarWitnessedBy", fields: [witnessedById], references: [id], onDelete: SetNull)
-  createdAt              DateTime                             @default(now())
+  witnessedBy            User?            @relation("MarWitnessedBy", fields: [witnessedById], references: [id], onDelete: SetNull)
+  createdAt              DateTime         @default(now())
 
-  corrections            MedicationAdministrationCorrection[]
+  corrections MedicationAdministrationCorrection[]
 
   // NOTE: Raw SQL partial unique index on ("medicationRecordId", "scheduledFor") WHERE "scheduledFor" IS NOT NULL
   // is managed in migration 20261212105000_phase9_unique_constraints; do not run `prisma db push`.
@@ -684,11 +687,12 @@ model StaffProfile {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  documents        StaffDocument[]
-  trainingRecords  TrainingRecord[]
-  complianceItems  ComplianceRecord[]
-  policyAcks       PolicyAcknowledgement[]
-  hiredFrom        RecruitmentApplicant? @relation("HiredApplicantStaff")
+  documents       StaffDocument[]
+  trainingRecords TrainingRecord[]
+  complianceItems ComplianceRecord[]
+  policyAcks      PolicyAcknowledgement[]
+  hiredFrom       RecruitmentApplicant?   @relation("HiredApplicantStaff")
+  attachments     Attachment[]
 
   @@index([employmentStatus])
   @@index([lastName, firstName])
@@ -719,23 +723,23 @@ model StaffDocument {
 }
 
 model RecruitmentVacancy {
-  id              String                 @id @default(uuid())
-  vacancyCode     String                 @unique
+  id              String        @id @default(uuid())
+  vacancyCode     String        @unique
   title           String
   department      String?
   description     String
-  status          VacancyStatus          @default(DRAFT)
-  closingDate     DateTime?              @db.Date
+  status          VacancyStatus @default(DRAFT)
+  closingDate     DateTime?     @db.Date
   hiringManagerId String
-  hiringManager   User                   @relation("VacancyHiringManager", fields: [hiringManagerId], references: [id], onDelete: Restrict)
+  hiringManager   User          @relation("VacancyHiringManager", fields: [hiringManagerId], references: [id], onDelete: Restrict)
   createdById     String
-  createdBy       User                   @relation("VacancyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy       User          @relation("VacancyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedById     String?
-  updatedBy       User?                  @relation("VacancyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt       DateTime               @default(now())
-  updatedAt       DateTime               @updatedAt
+  updatedBy       User?         @relation("VacancyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
 
-  applicants      RecruitmentApplicant[]
+  applicants RecruitmentApplicant[]
 
   @@index([status])
   @@index([hiringManagerId])
@@ -768,19 +772,19 @@ model RecruitmentApplicant {
 }
 
 model TrainingCourse {
-  id             String           @id @default(uuid())
-  code           String           @unique
+  id             String   @id @default(uuid())
+  code           String   @unique
   title          String
   category       String?
-  isMandatory    Boolean          @default(false)
+  isMandatory    Boolean  @default(false)
   validityMonths Int?
-  isActive       Boolean          @default(true)
+  isActive       Boolean  @default(true)
   createdById    String
-  createdBy      User             @relation("TrainingCourseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  createdBy      User     @relation("TrainingCourseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  records        TrainingRecord[]
+  records TrainingRecord[]
 
   @@index([isActive, isMandatory])
   @@map("training_courses")
@@ -844,25 +848,25 @@ enum ComplianceStatus {
 }
 
 model PolicyDocument {
-  id             String          @id @default(uuid())
-  policyCode     String          @unique
+  id             String       @id @default(uuid())
+  policyCode     String       @unique
   title          String
   category       String
-  status         PolicyStatus    @default(DRAFT)
-  currentVersion Int             @default(1)
-  effectiveDate  DateTime?       @db.Date
-  reviewDate     DateTime        @db.Date
+  status         PolicyStatus @default(DRAFT)
+  currentVersion Int          @default(1)
+  effectiveDate  DateTime?    @db.Date
+  reviewDate     DateTime     @db.Date
   ownerId        String
-  owner          User            @relation("PolicyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  owner          User         @relation("PolicyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   createdById    String
-  createdBy      User            @relation("PolicyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy      User         @relation("PolicyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedById    String?
-  updatedBy      User?           @relation("PolicyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedBy      User?        @relation("PolicyUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   archivedAt     DateTime?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
-  versions       PolicyVersion[]
+  versions PolicyVersion[]
 
   @@index([status, reviewDate])
   @@index([ownerId])
@@ -870,19 +874,19 @@ model PolicyDocument {
 }
 
 model PolicyVersion {
-  id                  String                  @id @default(uuid())
+  id                  String         @id @default(uuid())
   policyId            String
-  policy              PolicyDocument          @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  policy              PolicyDocument @relation(fields: [policyId], references: [id], onDelete: Restrict)
   versionNumber       Int
   contentText         String
   externalDocumentUrl String?
   contentChecksum     String?
   changeReason        String
   createdById         String
-  createdBy           User                    @relation("PolicyVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  createdAt           DateTime                @default(now())
+  createdBy           User           @relation("PolicyVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt           DateTime       @default(now())
 
-  acknowledgements    PolicyAcknowledgement[]
+  acknowledgements PolicyAcknowledgement[]
 
   @@unique([policyId, versionNumber])
   @@index([policyId])
@@ -935,7 +939,7 @@ model ComplianceRecord {
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  actionPlans   ActionPlan[]
+  actionPlans ActionPlan[]
 
   @@index([scope, status, dueDate])
   @@index([ownerUserId])
@@ -989,26 +993,26 @@ enum ActionPlanStatus {
 }
 
 model AuditRecord {
-  id            String         @id @default(uuid())
-  auditRef      String         @unique
+  id            String       @id @default(uuid())
+  auditRef      String       @unique
   title         String
   auditType     String
   scopeSummary  String?
-  auditDate     DateTime       @db.Date
-  status        AuditStatus    @default(PLANNED)
+  auditDate     DateTime     @db.Date
+  status        AuditStatus  @default(PLANNED)
   auditorId     String
-  auditor       User           @relation("AuditAuditor", fields: [auditorId], references: [id], onDelete: Restrict)
+  auditor       User         @relation("AuditAuditor", fields: [auditorId], references: [id], onDelete: Restrict)
   serviceUserId String?
-  serviceUser   ServiceUser?   @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  serviceUser   ServiceUser? @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
   completedAt   DateTime?
   createdById   String
-  createdBy     User           @relation("AuditCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  createdBy     User         @relation("AuditCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   updatedById   String?
-  updatedBy     User?          @relation("AuditUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  updatedBy     User?        @relation("AuditUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
-  findings      AuditFinding[]
+  findings AuditFinding[]
 
   @@index([status, auditDate])
   @@index([auditorId])
@@ -1030,7 +1034,7 @@ model AuditFinding {
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
-  actionPlans    ActionPlan[]
+  actionPlans ActionPlan[]
 
   @@unique([auditId, findingNumber])
   @@index([auditId, status])
@@ -1105,7 +1109,6 @@ model ForumMessage {
   @@map("forum_messages")
 }
 
-
 // ============================================================================
 // CARE & SUPPORT MODULES (PHASES 3–5)
 // ============================================================================
@@ -1128,9 +1131,9 @@ model FoodNutritionRecord {
   riskAssessment   RiskAssessment?         @relation(fields: [riskAssessmentId], references: [id], onDelete: SetNull)
   recordType       FoodNutritionRecordType
   recordedAt       DateTime                @default(now())
-  mealType         String?                 // BREAKFAST | LUNCH | DINNER | SNACK | FLUID
+  mealType         String? // BREAKFAST | LUNCH | DINNER | SNACK | FLUID
   foodItems        String?
-  intakeAmount     String?                 // e.g. ALL | HALF | QUARTER | NONE
+  intakeAmount     String? // e.g. ALL | HALF | QUARTER | NONE
   fluidMl          Int?
   weightKg         Float?
   bmi              Float?
@@ -1195,7 +1198,7 @@ model ServiceUserActivity {
   title           String
   category        String
   description     String?
-  engagementLevel String?                 // HIGH | MODERATE | LOW | DECLINED
+  engagementLevel String? // HIGH | MODERATE | LOW | DECLINED
   occurredAt      DateTime                @default(now())
   visibility      ActivityShareVisibility @default(STAFF_ONLY)
   createdById     String
@@ -1449,12 +1452,12 @@ model FamilyAccount {
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
-  refreshTokens          FamilyRefreshToken[]
-  accountTokens          FamilyAccountToken[]
-  serviceUserLinks       ServiceUserFamilyLink[]
-  notifications          FamilyNotification[]
-  sentMessages           FamilyMessage[]     @relation("FamilyMessageSender")
-  auditLogs              FamilyAuditLog[]
+  refreshTokens    FamilyRefreshToken[]
+  accountTokens    FamilyAccountToken[]
+  serviceUserLinks ServiceUserFamilyLink[]
+  notifications    FamilyNotification[]
+  sentMessages     FamilyMessage[]         @relation("FamilyMessageSender")
+  auditLogs        FamilyAuditLog[]
 
   @@index([status])
   @@map("family_accounts")
@@ -1514,12 +1517,12 @@ model ServiceUserFamilyLink {
   createdAt          DateTime               @default(now())
   updatedAt          DateTime               @updatedAt
 
-  invitations        FamilyInvitation[]
-  consentRecords     FamilyConsentRecord[]
-  modulePermissions  ServiceUserFamilyPermission[]
-  conversations      FamilyConversation[]
-  notifications      FamilyNotification[]
-  feedbackItems      FamilyFeedbackItem[]
+  invitations       FamilyInvitation[]
+  consentRecords    FamilyConsentRecord[]
+  modulePermissions ServiceUserFamilyPermission[]
+  conversations     FamilyConversation[]
+  notifications     FamilyNotification[]
+  feedbackItems     FamilyFeedbackItem[]
 
   @@unique([serviceUserId, familyAccountId])
   @@index([familyAccountId, status])
@@ -1672,7 +1675,7 @@ model FamilyConversation {
   lastMessageAt DateTime              @default(now())
   createdAt     DateTime              @default(now())
 
-  messages      FamilyMessage[]
+  messages FamilyMessage[]
 
   @@index([linkId, lastMessageAt])
   @@index([serviceUserId, lastMessageAt])
@@ -1758,4 +1761,35 @@ model FamilyAuditLog {
   @@index([familyAccountId, createdAt])
   @@index([action, createdAt])
   @@map("family_audit_logs")
+}
+
+model Attachment {
+  id               String        @id @default(uuid())
+  entityType       String
+  entityId         String
+  serviceUserId    String?
+  serviceUser      ServiceUser?  @relation(fields: [serviceUserId], references: [id], onDelete: Restrict)
+  staffProfileId   String?
+  staffProfile     StaffProfile? @relation(fields: [staffProfileId], references: [id], onDelete: Restrict)
+  category         String
+  title            String
+  description      String?
+  originalFilename String
+  mimeType         String
+  sizeBytes        Int
+  checksumSha256   String
+  storageProvider  String        @default("CLOUDINARY")
+  storageKey       String        @unique
+  resourceType     String
+  uploadedById     String
+  uploadedBy       User          @relation("AttachmentUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  deletedAt        DateTime?
+  deletedById      String?
+  deletedBy        User?         @relation("AttachmentDeletedBy", fields: [deletedById], references: [id], onDelete: Restrict)
+  createdAt        DateTime      @default(now())
+
+  @@index([entityType, entityId])
+  @@index([serviceUserId])
+  @@index([staffProfileId])
+  @@map("attachments")
 }

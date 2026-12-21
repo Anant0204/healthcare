@@ -22,6 +22,7 @@ import forumRoutes from './forumRoutes.js';
 import careRoutes from './careRoutes.js';
 import familyRoutes from './familyRoutes.js';
 import staffFamilyRoutes from './staffFamilyRoutes.js';
+import attachmentRoutes from './attachmentRoutes.js';
 
 const router = Router();
 
@@ -48,5 +49,6 @@ router.use('/forum', forumRoutes);
 router.use('/care', careRoutes);
 router.use('/family', familyRoutes);
 router.use('/staff/family', staffFamilyRoutes);
+router.use('/attachments', attachmentRoutes);
 
 export default router;

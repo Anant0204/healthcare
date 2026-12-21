@@ -13,6 +13,7 @@ import {
 import { fetchCarePlanById, updateCarePlanStatus } from '@/services/carePlanService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -317,6 +318,13 @@ export function CarePlanDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      <AttachmentsPanel
+        entityType="CARE_PLAN"
+        entityId={plan.id}
+        title="Pictures & Documents"
+        canEdit={canEdit && plan.status !== 'ARCHIVED' && !isDemoMode}
+      />
     </div>
   );
 }

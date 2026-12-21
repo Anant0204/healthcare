@@ -4,6 +4,7 @@ import { ArrowLeft, AlertCircle, CheckCircle2, FilePlus2 } from 'lucide-react';
 import { addDailyCareNoteAmendment, fetchDailyCareNoteById } from '@/services/dailyCareNoteService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -196,6 +197,19 @@ export function DailyCareNoteDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <AttachmentsPanel
+        entityType="DAILY_CARE_NOTE"
+        entityId={note.id}
+        title="Photos"
+        accept="images"
+        defaultCategory="PHOTO"
+        categories={[
+          { value: 'PHOTO', label: 'Photo' },
+          { value: 'GENERAL', label: 'General' },
+        ]}
+        canEdit={(hasPermission('daily_care_notes:create') || canAmend) && !isDemoMode}
+      />
     </div>
   );
 }

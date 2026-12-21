@@ -26,6 +26,7 @@ import { fetchStaffList } from '@/services/staffService';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -90,6 +91,8 @@ export function TrainingPage() {
   const [page, setPage] = useState(1);
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectedCourseForFiles, setSelectedCourseForFiles] = useState(null);
+  const [selectedRecordForFiles, setSelectedRecordForFiles] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -373,46 +376,50 @@ export function TrainingPage() {
     {
       key: 'actions',
       header: 'Actions',
-      render: (row) =>
-        canManage && !isDemoMode ? (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => openEditCourse(row)}>
-              <Edit3 className="h-3.5 w-3.5" />
-              <span>Edit</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={() =>
-                setDeleteDialog({
-                  title: 'Delete Training Course',
-                  description: `Delete training course "${row.title}"? Courses with linked training records cannot be deleted.`,
-                  onConfirm: async () => {
-                    setDeleting(true);
-                    setError('');
-                    try {
-                      await deleteTrainingCourse(row.id);
-                      setDeleteDialog(null);
-                      setSuccessMsg('Training course deleted.');
-                      await loadAll();
-                    } catch (err) {
-                      setDeleteDialog(null);
-                      setError(err.message || 'Unable to delete course.');
-                    } finally {
-                      setDeleting(false);
-                    }
-                  },
-                })
-              }
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete</span>
-            </Button>
-          </div>
-        ) : (
-          <span className="text-xs text-slate-400">Read-only</span>
-        ),
+      render: (row) => (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setSelectedCourseForFiles(row)}>
+            <span>Files</span>
+          </Button>
+          {canManage && !isDemoMode ? (
+            <>
+              <Button variant="outline" size="sm" onClick={() => openEditCourse(row)}>
+                <Edit3 className="h-3.5 w-3.5" />
+                <span>Edit</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                onClick={() =>
+                  setDeleteDialog({
+                    title: 'Delete Training Course',
+                    description: `Delete training course "${row.title}"? Courses with linked training records cannot be deleted.`,
+                    onConfirm: async () => {
+                      setDeleting(true);
+                      setError('');
+                      try {
+                        await deleteTrainingCourse(row.id);
+                        setDeleteDialog(null);
+                        setSuccessMsg('Training course deleted.');
+                        await loadAll();
+                      } catch (err) {
+                        setDeleteDialog(null);
+                        setError(err.message || 'Unable to delete course.');
+                      } finally {
+                        setDeleting(false);
+                      }
+                    },
+                  })
+                }
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete</span>
+              </Button>
+            </>
+          ) : null}
+        </div>
+      ),
     },
   ];
 
@@ -470,48 +477,52 @@ export function TrainingPage() {
     {
       key: 'actions',
       header: 'Actions',
-      render: (row) =>
-        canManage && !isDemoMode ? (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => openEditRecord(row)}>
-              <Edit3 className="h-3.5 w-3.5" />
-              <span>Update</span>
-            </Button>
-            {['SCHEDULED', 'CANCELLED'].includes(row.status) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                onClick={() =>
-                  setDeleteDialog({
-                    title: 'Delete Training Record',
-                    description: 'Delete this scheduled or cancelled training record?',
-                    onConfirm: async () => {
-                      setDeleting(true);
-                      setError('');
-                      try {
-                        await deleteTrainingRecord(row.id);
-                        setDeleteDialog(null);
-                        setSuccessMsg('Training record deleted.');
-                        await loadAll();
-                      } catch (err) {
-                        setDeleteDialog(null);
-                        setError(err.message || 'Unable to delete training record.');
-                      } finally {
-                        setDeleting(false);
-                      }
-                    },
-                  })
-                }
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Delete</span>
+      render: (row) => (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setSelectedRecordForFiles(row)}>
+            <span>Certificates</span>
+          </Button>
+          {canManage && !isDemoMode ? (
+            <>
+              <Button variant="outline" size="sm" onClick={() => openEditRecord(row)}>
+                <Edit3 className="h-3.5 w-3.5" />
+                <span>Update</span>
               </Button>
-            )}
-          </div>
-        ) : (
-          <span className="text-xs text-slate-400">Read-only</span>
-        ),
+              {['SCHEDULED', 'CANCELLED'].includes(row.status) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  onClick={() =>
+                    setDeleteDialog({
+                      title: 'Delete Training Record',
+                      description: 'Delete this scheduled or cancelled training record?',
+                      onConfirm: async () => {
+                        setDeleting(true);
+                        setError('');
+                        try {
+                          await deleteTrainingRecord(row.id);
+                          setDeleteDialog(null);
+                          setSuccessMsg('Training record deleted.');
+                          await loadAll();
+                        } catch (err) {
+                          setDeleteDialog(null);
+                          setError(err.message || 'Unable to delete training record.');
+                        } finally {
+                          setDeleting(false);
+                        }
+                      },
+                    })
+                  }
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete</span>
+                </Button>
+              )}
+            </>
+          ) : null}
+        </div>
+      ),
     },
   ];
 
@@ -988,6 +999,29 @@ export function TrainingPage() {
           )}
         </CardContent>
       </Card>
+
+      {selectedCourseForFiles && (
+        <AttachmentsPanel
+          entityType="TRAINING_COURSE"
+          entityId={selectedCourseForFiles.id}
+          title={`Course Documents: ${selectedCourseForFiles.title}`}
+          canEdit={canManage && !isDemoMode}
+        />
+      )}
+
+      {selectedRecordForFiles && (
+        <AttachmentsPanel
+          entityType="TRAINING_RECORD"
+          entityId={selectedRecordForFiles.id}
+          title={`Training Certificates: ${selectedRecordForFiles.staff?.firstName || ''} ${selectedRecordForFiles.staff?.lastName || ''} (${selectedRecordForFiles.course?.code || ''})`}
+          defaultCategory="CERTIFICATE"
+          categories={[
+            { value: 'CERTIFICATE', label: 'Certificate' },
+            { value: 'GENERAL', label: 'General' },
+          ]}
+          canEdit={canManage && !isDemoMode}
+        />
+      )}
 
       <ConfirmDialog
         open={Boolean(deleteDialog)}

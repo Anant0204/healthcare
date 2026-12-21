@@ -23,6 +23,8 @@ import {
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
+import { ProfilePhoto } from '@/components/attachments/ProfilePhoto';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -78,6 +80,7 @@ export function StaffDetailPage() {
   const [archiveConfirmDoc, setArchiveConfirmDoc] = useState(null);
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [selectedDocForFiles, setSelectedDocForFiles] = useState(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -241,57 +244,70 @@ export function StaffDetailPage() {
     {
       key: 'actions',
       header: 'Actions',
-      render: (row) =>
-        canManage && !isDemoMode ? (
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => openEditDocument(row)}>
-              <Edit3 className="h-3.5 w-3.5" />
-              <span>Edit</span>
-            </Button>
-            {row.status !== 'ARCHIVED' && (
-              <Button variant="ghost" size="sm" onClick={() => setArchiveConfirmDoc(row)}>
-                <Archive className="h-3.5 w-3.5" />
-                <span>Archive</span>
+      render: (row) => (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setSelectedDocForFiles(row)}>
+            <FileText className="h-3.5 w-3.5" />
+            <span>Files</span>
+          </Button>
+          {canManage && !isDemoMode ? (
+            <>
+              <Button variant="outline" size="sm" onClick={() => openEditDocument(row)}>
+                <Edit3 className="h-3.5 w-3.5" />
+                <span>Edit</span>
               </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-red-600 hover:bg-red-50 hover:text-red-700"
-              onClick={() =>
-                setDeleteDialog({
-                  title: 'Delete Staff Document',
-                  description: `Permanently delete "${row.title}"? This action cannot be undone.`,
-                  onConfirm: async () => {
-                    setDeleting(true);
-                    setError('');
-                    try {
-                      await deleteStaffDocument(id, row.id);
-                      setDeleteDialog(null);
-                      setSuccessMsg('Staff document deleted.');
-                      await loadStaff();
-                    } catch (err) {
-                      setDeleteDialog(null);
-                      setError(err.message || 'Unable to delete document.');
-                    } finally {
-                      setDeleting(false);
-                    }
-                  },
-                })
-              }
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              <span>Delete</span>
-            </Button>
-          </div>
-        ) : (
-          <span className="text-xs text-slate-400">Read-only</span>
-        ),
+              {row.status !== 'ARCHIVED' && (
+                <Button variant="ghost" size="sm" onClick={() => setArchiveConfirmDoc(row)}>
+                  <Archive className="h-3.5 w-3.5" />
+                  <span>Archive</span>
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                onClick={() =>
+                  setDeleteDialog({
+                    title: 'Delete Staff Document',
+                    description: `Permanently delete "${row.title}"? This action cannot be undone.`,
+                    onConfirm: async () => {
+                      setDeleting(true);
+                      setError('');
+                      try {
+                        await deleteStaffDocument(id, row.id);
+                        setDeleteDialog(null);
+                        setSuccessMsg('Staff document deleted.');
+                        await loadStaff();
+                      } catch (err) {
+                        setDeleteDialog(null);
+                        setError(err.message || 'Unable to delete document.');
+                      } finally {
+                        setDeleting(false);
+                      }
+                    },
+                  })
+                }
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete</span>
+              </Button>
+            </>
+          ) : null}
+        </div>
+      ),
     },
   ];
 
   return (
     <div className="space-y-6">
+      {staff && (
+        <ProfilePhoto
+          entityType="STAFF_PROFILE"
+          entityId={staff.id}
+          name={`${staff.firstName} ${staff.lastName}`}
+          canEdit={canManage && !isDemoMode}
+        />
+      )}
       <PageHeader
         title={staff ? `${staff.firstName} ${staff.lastName}` : 'Staff Profile'}
         description={staff ? `${staff.employeeCode} • ${staff.jobTitle}` : 'Employee details and compliance documents'}
@@ -602,6 +618,22 @@ export function StaffDetailPage() {
               )}
             </CardContent>
           </Card>
+
+          {selectedDocForFiles && (
+            <AttachmentsPanel
+              entityType="STAFF_DOCUMENT"
+              entityId={selectedDocForFiles.id}
+              title={`Files: ${selectedDocForFiles.title}`}
+              canEdit={canManage && !isDemoMode}
+            />
+          )}
+
+          <AttachmentsPanel
+            entityType="STAFF_PROFILE"
+            entityId={staff.id}
+            title="Documents & Evidence"
+            canEdit={canManage && !isDemoMode}
+          />
         </>
       ) : null}
 

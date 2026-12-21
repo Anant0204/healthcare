@@ -28,3 +28,6 @@ Thumbs.db
 # Prisma
 backend/prisma/*.db
 
+playwright-report/
+test-results/
+playwright/.cache/

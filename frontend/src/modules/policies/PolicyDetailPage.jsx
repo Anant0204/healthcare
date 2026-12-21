@@ -19,6 +19,7 @@ import {
 import { fetchLinkableUsers, fetchStaffList } from '@/services/staffService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -512,6 +513,18 @@ export function PolicyDetailPage() {
               ))}
             </CardContent>
           </Card>
+
+          <AttachmentsPanel
+            entityType="POLICY"
+            entityId={policy.id}
+            title="Policy Documents"
+            defaultCategory="POLICY_DOCUMENT"
+            categories={[
+              { value: 'POLICY_DOCUMENT', label: 'Policy Document' },
+              { value: 'GENERAL', label: 'General' },
+            ]}
+            canEdit={canManage && !isDemoMode}
+          />
         </>
       ) : null}
 

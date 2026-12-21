@@ -4,6 +4,8 @@ import { ArrowLeft, Pencil, Archive, RotateCcw, AlertCircle, CheckCircle2 } from
 import { fetchServiceUserById, updateServiceUserStatus } from '@/services/serviceUserService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
+import { ProfilePhoto } from '@/components/attachments/ProfilePhoto';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -97,6 +99,14 @@ export function ServiceUserDetailPage() {
 
   return (
     <div className="space-y-6">
+      {serviceUser && (
+        <ProfilePhoto
+          entityType="SERVICE_USER"
+          entityId={serviceUser.id}
+          name={`${serviceUser.firstName} ${serviceUser.lastName}`}
+          canEdit={canEdit && !isDemoMode}
+        />
+      )}
       <PageHeader
         title={`${serviceUser.firstName} ${serviceUser.lastName}`}
         description={`Reference: ${serviceUser.referenceCode}`}
@@ -255,6 +265,27 @@ export function ServiceUserDetailPage() {
       )}
 
       <ServiceUserFamilySection serviceUserId={serviceUser.id} />
+
+      <AttachmentsPanel
+        entityType="SERVICE_USER"
+        entityId={serviceUser.id}
+        title="Documents"
+        accept="documents"
+        canEdit={canEdit && !isDemoMode}
+      />
+
+      <AttachmentsPanel
+        entityType="SERVICE_USER"
+        entityId={serviceUser.id}
+        title="Photos"
+        accept="images"
+        defaultCategory="PHOTO"
+        categories={[
+          { value: 'PHOTO', label: 'Photo' },
+          { value: 'GENERAL', label: 'General' },
+        ]}
+        canEdit={canEdit && !isDemoMode}
+      />
     </div>
   );
 }

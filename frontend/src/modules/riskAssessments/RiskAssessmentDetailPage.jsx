@@ -19,6 +19,7 @@ import {
 } from '@/services/riskAssessmentService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -369,6 +370,13 @@ export function RiskAssessmentDetailPage() {
           ))}
         </CardContent>
       </Card>
+
+      <AttachmentsPanel
+        entityType="RISK_ASSESSMENT"
+        entityId={assessment.id}
+        title="Pictures & Documents"
+        canEdit={canEdit && assessment.status !== 'ARCHIVED' && !isDemoMode}
+      />
     </div>
   );
 }

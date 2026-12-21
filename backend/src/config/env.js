@@ -25,6 +25,11 @@ const envSchema = z.object({
   DEMO_CARE_MANAGER_EMAIL: z.string().trim().email().toLowerCase().optional(),
   DEMO_NURSE_EMAIL: z.string().trim().email().toLowerCase().optional(),
   DEMO_CARE_WORKER_EMAIL: z.string().trim().email().toLowerCase().optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+  CLOUDINARY_API_KEY: z.string().trim().optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().optional(),
+  CLOUDINARY_FOLDER_ROOT: z.string().trim().default('beaumont-connect'),
+  UPLOAD_MAX_FILE_MB: z.coerce.number().int().positive().default(10),
 });
 
 const parsed = envSchema.safeParse(process.env);
