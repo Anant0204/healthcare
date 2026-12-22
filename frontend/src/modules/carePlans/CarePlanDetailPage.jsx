@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Pencil,
@@ -9,9 +9,11 @@ import {
   AlertCircle,
   CheckCircle2,
   History,
+  Trash2,
 } from 'lucide-react';
-import { fetchCarePlanById, updateCarePlanStatus } from '@/services/carePlanService';
+import { fetchCarePlanById, updateCarePlanStatus, deleteCarePlan } from '@/services/carePlanService';
 import { useAuth } from '@/hooks/useAuth';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,6 +42,22 @@ export function CarePlanDetailPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteCarePlan(id);
+      navigate('/care-plans', { state: { successMessage: 'Care plan deleted.' } });
+    } catch (err) {
+      setError(err.message || 'Unable to delete this care plan.');
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
   const [success, setSuccess] = useState(location.state?.flash || '');
 
   useEffect(() => {
@@ -164,6 +182,12 @@ export function CarePlanDetailPage() {
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>Restore Active</span>
+              </Button>
+            )}
+            {canArchive && !isDemoMode && plan.status === 'DRAFT' && (
+              <Button variant="outline" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleting}>
+                <Trash2 className="h-4 w-4" />
+                <span>Delete Draft</span>
               </Button>
             )}
           </div>
@@ -335,6 +359,15 @@ export function CarePlanDetailPage() {
         entityId={plan.id}
         title="Pictures & Documents"
         canEdit={canEdit && plan.status !== 'ARCHIVED' && !isDemoMode}
+      />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this care plan?"
+        description="This draft care plan and its attached files will be permanently deleted."
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
       />
     </div>
   );

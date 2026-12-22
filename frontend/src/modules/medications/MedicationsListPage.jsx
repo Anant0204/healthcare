@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye } from 'lucide-react';
+import { Link, useSearchParams, useLocation } from 'react-router-dom';
+import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, CheckCircle2 } from 'lucide-react';
 import { fetchMedicationAdministrations, fetchMedications } from '@/services/medicationService';
 import { fetchAuthorisedServiceUsers } from '@/services/careService';
 import { useAuth } from '@/hooks/useAuth';
@@ -62,6 +62,8 @@ function getLast7Days() {
 }
 
 export function MedicationsListPage() {
+  const location = useLocation();
+  const [flash] = useState(location.state?.successMessage || '');
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('medication_records:manage');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -264,6 +266,13 @@ export function MedicationsListPage() {
           )
         }
       />
+
+      {flash && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{flash}</span>
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

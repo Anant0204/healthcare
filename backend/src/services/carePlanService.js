@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 
 const USER_PUBLIC_NAME_SELECT = {
   id: true,
@@ -554,3 +555,37 @@ export async function updateCarePlanStatus(id, nextStatus, actorId, prisma) {
   });
 }
 
+
+// Only a DRAFT with nothing recorded against it can be deleted (e.g. created by mistake).
+export async function deleteCarePlan(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.carePlan.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      _count: { select: { reviews: true, dailyCareNotes: true, foodNutritionRecords: true, familyShares: true } },
+    },
+  });
+  if (!existing) {
+    throw new AppError('Care plan not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing.status !== 'DRAFT') {
+    throw new AppError('Only DRAFT care plans can be deleted. Archive active plans instead.', 409, 'RECORD_LOCKED');
+  }
+  const c = existing._count;
+  if (c.reviews + c.dailyCareNotes + c.foodNutritionRecords + c.familyShares > 0) {
+    throw new AppError(
+      'This care plan already has reviews, care notes, nutrition records, or family shares. Archive it instead.',
+      409,
+      'CARE_PLAN_HAS_RECORDS'
+    );
+  }
+  const files = await findAttachmentsForEntities([{ entityType: 'CARE_PLAN', entityId: id }], prisma);
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.carePlan.delete({ where: { id } })]);
+  await destroyStoredFiles(files);
+  return { deletedId: id };
+}

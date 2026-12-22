@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 import {
   assertAssignedServiceUserAccess,
   getAssignedServiceUserFilter,
@@ -519,3 +520,38 @@ export async function updateRiskAssessmentStatus(id, nextStatus, actorId, prisma
   });
 }
 
+
+// Only a DRAFT with nothing recorded against it can be deleted (e.g. created by mistake).
+export async function deleteRiskAssessment(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.riskAssessment.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      status: true,
+      _count: { select: { foodNutritionRecords: true } },
+      actions: { select: { _count: { select: { actionPlans: true } } } },
+    },
+  });
+  if (!existing) {
+    throw new AppError('Risk assessment not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  if (existing.status !== 'DRAFT') {
+    throw new AppError('Only DRAFT risk assessments can be deleted. Archive active ones instead.', 409, 'RECORD_LOCKED');
+  }
+  const linkedPlans = existing.actions.reduce((sum, a) => sum + a._count.actionPlans, 0);
+  if (existing._count.foodNutritionRecords + linkedPlans > 0) {
+    throw new AppError(
+      'This risk assessment is linked to nutrition records or action plans. Archive it instead.',
+      409,
+      'RISK_ASSESSMENT_HAS_RECORDS'
+    );
+  }
+  const files = await findAttachmentsForEntities([{ entityType: 'RISK_ASSESSMENT', entityId: id }], prisma);
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.riskAssessment.delete({ where: { id } })]);
+  await destroyStoredFiles(files);
+  return { deletedId: id };
+}

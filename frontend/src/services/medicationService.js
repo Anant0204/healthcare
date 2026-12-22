@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchMedications({
   page = 1,
@@ -80,3 +80,7 @@ export async function createMedicationReview(medicationId, payload) {
   return res.data.review;
 }
 
+export async function deleteMedication(id) {
+  const res = await apiDelete(`/medications/${id}`);
+  return res.data;
+}

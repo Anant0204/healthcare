@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, ChevronDown } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Plus, Search, AlertCircle, ChevronLeft, ChevronRight, Eye, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { fetchCarePlans } from '@/services/carePlanService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -36,6 +36,8 @@ function getReviewBadge(plan) {
 }
 
 export function CarePlansListPage() {
+  const location = useLocation();
+  const [flash] = useState(location.state?.successMessage || '');
   const { hasPermission, isDemoMode } = useAuth();
   const canCreate = hasPermission('care_plans:create');
 
@@ -174,6 +176,13 @@ export function CarePlansListPage() {
           )
         }
       />
+
+      {flash && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{flash}</span>
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

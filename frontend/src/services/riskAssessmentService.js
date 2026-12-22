@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchRiskAssessments({
   page = 1,
@@ -57,3 +57,7 @@ export async function updateRiskAssessmentStatus(id, status) {
   return res.data.riskAssessment;
 }
 
+export async function deleteRiskAssessment(id) {
+  const res = await apiDelete(`/risk-assessments/${id}`);
+  return res.data;
+}

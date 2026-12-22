@@ -6,6 +6,7 @@ import {
   postKeyWorkerReport,
   postReviewKeyWorkerReport,
   postSubmitKeyWorkerReport,
+  removeKeyWorkerReport,
 } from '../controllers/keyWorkerReportController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -52,6 +53,12 @@ router.patch(
   requirePermissions('daily_care_notes:create'),
   validateRequest({ params: keyWorkerReportIdParamSchema, body: updateKeyWorkerReportSchema }),
   patchKeyWorkerReport
+);
+router.delete(
+  '/:id',
+  requirePermissions('daily_care_notes:create'),
+  validateRequest({ params: keyWorkerReportIdParamSchema }),
+  removeKeyWorkerReport
 );
 router.post(
   '/:id/submit',

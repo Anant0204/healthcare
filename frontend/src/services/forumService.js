@@ -30,3 +30,8 @@ export async function fetchForumDepartments() {
   const res = await apiGet('/forum/departments');
   return res.data.departments || [];
 }
+
+export async function deleteForumTopic(id) {
+  const res = await apiDelete(`/forum/topics/${id}`);
+  return res.data;
+}

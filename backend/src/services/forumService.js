@@ -216,3 +216,30 @@ export async function deleteMessage(id, actor, prisma) {
     topic: await findVisibleTopic(message.topicId, prisma),
   };
 }
+
+// The author can delete their topic while nobody else has replied; a moderator can delete any topic.
+// Messages are soft-deleted, which hides the topic everywhere (see VISIBLE_TOPIC).
+export async function deleteTopic(id, actor, prisma) {
+  requireDb(prisma);
+  const topic = await prisma.forumTopic.findUnique({ where: { id }, select: { id: true, createdById: true } });
+  if (!topic) {
+    throw new AppError('Forum topic not found.', 404, 'FORUM_TOPIC_NOT_FOUND');
+  }
+  const isModerator = actor.permissions.includes('users:manage');
+  if (!isModerator) {
+    if (topic.createdById !== actor.id) {
+      throw new AppError('You can only delete your own topics.', 403, 'FORBIDDEN');
+    }
+    const otherReplies = await prisma.forumMessage.count({
+      where: { topicId: id, deletedAt: null, authorId: { not: actor.id } },
+    });
+    if (otherReplies > 0) {
+      throw new AppError('Others have replied to this topic, so only a moderator can delete it.', 409, 'TOPIC_HAS_REPLIES');
+    }
+  }
+  await prisma.forumMessage.updateMany({
+    where: { topicId: id, deletedAt: null },
+    data: { deletedAt: new Date(), deletedById: actor.id },
+  });
+  return { deletedId: id };
+}

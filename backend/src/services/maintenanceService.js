@@ -81,3 +81,24 @@ export async function updateMaintenanceRequest(id, data, prisma) {
     include: MAINTENANCE_INCLUDE,
   });
 }
+
+// Only OPEN requests can be deleted (e.g. raised by mistake); work in progress or done stays in the log.
+export async function deleteMaintenanceRequest(id, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.maintenanceRequest.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+  if (!existing) {
+    throw new AppError('Maintenance request not found.', 404, 'NOT_FOUND');
+  }
+  if (existing.status !== 'OPEN') {
+    throw new AppError(
+      'Only OPEN maintenance requests can be deleted. In-progress or completed requests stay in the log.',
+      409,
+      'RECORD_LOCKED'
+    );
+  }
+  await prisma.maintenanceRequest.delete({ where: { id } });
+  return { deletedId: id };
+}

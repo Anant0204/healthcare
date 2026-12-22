@@ -17,6 +17,7 @@ import {
   updateAudit,
   updateAuditFinding,
   updateAuditTemplate,
+  deleteAudit,
 } from '../services/auditService.js';
 
 export const getAudits = asyncHandler(async (req, res) => {
@@ -115,3 +116,9 @@ export const getAuditActionPlans = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { items } });
 });
 
+
+export const removeAudit = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteAudit(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
+});

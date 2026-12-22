@@ -8,6 +8,7 @@ import {
   patchRiskControlAction,
   postRiskAssessment,
   postRiskControlAction,
+  removeRiskAssessment,
 } from '../controllers/riskAssessmentController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -85,6 +86,12 @@ router.patch(
   requirePermissions('risk_assessments:archive'),
   validateRequest({ params: riskAssessmentIdParamSchema, body: updateRiskAssessmentStatusSchema }),
   patchRiskAssessmentStatus
+);
+router.delete(
+  '/:id',
+  requirePermissions('risk_assessments:archive'),
+  validateRequest({ params: riskAssessmentIdParamSchema }),
+  removeRiskAssessment
 );
 
 export default router;

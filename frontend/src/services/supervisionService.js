@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchSupervisions({
   page = 1,
@@ -48,4 +48,9 @@ export async function submitSupervision(id) {
 export async function acknowledgeSupervision(id, payload) {
   const res = await apiPost(`/supervisions/${id}/acknowledge`, payload);
   return res.data.supervision;
+}
+
+export async function deleteSupervision(id) {
+  const res = await apiDelete(`/supervisions/${id}`);
+  return res.data;
 }

@@ -47,9 +47,11 @@ export function UsersPage() {
     try {
       const [usersData, rolesData] = await Promise.all([fetchUsers(), fetchRoles()]);
       setUsers(usersData);
-      setRoles(rolesData);
-      if (rolesData.length > 0 && !form.roleId) {
-        setForm((prev) => ({ ...prev, roleId: rolesData[0].id }));
+      // Old unused "DEMO" role left in the database; users only get the 4 real roles.
+      const assignableRoles = rolesData.filter((role) => role.name !== 'DEMO');
+      setRoles(assignableRoles);
+      if (assignableRoles.length > 0 && !form.roleId) {
+        setForm((prev) => ({ ...prev, roleId: assignableRoles[0].id }));
       }
     } catch (err) {
       setError(err.message || 'Failed to load users.');

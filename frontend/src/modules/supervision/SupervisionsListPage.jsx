@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Eye, Plus } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AlertCircle, CheckCircle2, ArrowLeft, Eye, Plus } from 'lucide-react';
 import { createSupervision, fetchSupervisions } from '@/services/supervisionService';
 import { fetchStaffById, fetchStaffList } from '@/services/staffService';
 import { useAuth } from '@/hooks/useAuth';
@@ -60,6 +60,8 @@ export function SupervisionsListPage() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const location = useLocation();
+  const [flash] = useState(location.state?.successMessage || '');
 
   const [showNewForm, setShowNewForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -249,6 +251,13 @@ export function SupervisionsListPage() {
         }
       />
 
+      {flash && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{flash}</span>
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -286,6 +295,14 @@ export function SupervisionsListPage() {
                         </option>
                       ))}
                     </Select>
+                    {form.staffProfileId &&
+                      staffOptions.find((s) => s.id === form.staffProfileId) &&
+                      !staffOptions.find((s) => s.id === form.staffProfileId).userId && (
+                        <p className="mt-1 text-xs text-amber-700">
+                          This staff member has no login linked, so they cannot acknowledge this until HR links one in
+                          Staff Records.
+                        </p>
+                      )}
                   </FormField>
                 )}
                 <FormField id="sup-type" label="Session Type" required>

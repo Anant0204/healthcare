@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Plus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Eye, Plus, Trash2 } from 'lucide-react';
 import {
   createMaintenanceRequest,
+  deleteMaintenanceRequest,
   fetchMaintenanceRequests,
   updateMaintenanceRequest,
 } from '@/services/maintenanceService';
 import { useAuth } from '@/hooks/useAuth';
 import { Drawer } from '@/components/common/Drawer';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -53,6 +55,9 @@ export function MaintenancePage() {
   const [completingRow, setCompletingRow] = useState(null);
   const [completionNotes, setCompletionNotes] = useState('');
   const [updatingId, setUpdatingId] = useState('');
+  const [viewRow, setViewRow] = useState(null);
+  const [deleteRow, setDeleteRow] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -139,6 +144,24 @@ export function MaintenancePage() {
     }
   };
 
+  const handleDelete = async () => {
+    if (!deleteRow) return;
+    setDeleting(true);
+    setError('');
+    setSuccess('');
+    try {
+      await deleteMaintenanceRequest(deleteRow.id);
+      setDeleteRow(null);
+      setSuccess('Maintenance request deleted.');
+      await load();
+    } catch (err) {
+      setDeleteRow(null);
+      setError(err.message || 'Unable to delete maintenance request.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   const columns = [
     {
       key: 'createdAt',
@@ -199,6 +222,30 @@ export function MaintenancePage() {
           <p>{row.completedAt ? String(row.completedAt).slice(0, 10) : '--'}</p>
           {row.completionNotes && (
             <p className="text-xs text-slate-500">{row.completionNotes}</p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (row) => (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => setViewRow(row)}>
+            <Eye className="h-3.5 w-3.5" />
+            <span>View</span>
+          </Button>
+          {canManage && !isDemoMode && row.status === 'OPEN' && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-red-600 hover:bg-red-50 hover:text-red-700"
+              onClick={() => setDeleteRow(row)}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete</span>
+            </Button>
           )}
         </div>
       ),
@@ -375,6 +422,50 @@ export function MaintenancePage() {
           )}
         </CardContent>
       </Card>
+
+      <Drawer
+        open={Boolean(viewRow)}
+        onClose={() => setViewRow(null)}
+        size="md"
+        title={viewRow?.title || 'Maintenance Request'}
+      >
+        {viewRow && (
+          <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+            {[
+              ['Status', viewRow.status],
+              ['Priority', viewRow.priority],
+              ['Location', viewRow.location || '--'],
+              ['Reported', viewRow.createdAt ? String(viewRow.createdAt).slice(0, 10) : '--'],
+              ['Reported By', viewRow.reportedBy ? `${viewRow.reportedBy.firstName} ${viewRow.reportedBy.lastName}` : '--'],
+              ['Completed At', viewRow.completedAt ? String(viewRow.completedAt).slice(0, 10) : '--'],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-xs font-semibold uppercase text-slate-500">{label}</dt>
+                <dd className="mt-1 text-navy-900">{value}</dd>
+              </div>
+            ))}
+            <div className="sm:col-span-2">
+              <dt className="text-xs font-semibold uppercase text-slate-500">Description</dt>
+              <dd className="mt-1 whitespace-pre-line text-navy-900">{viewRow.description || '--'}</dd>
+            </div>
+            {viewRow.completionNotes && (
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-semibold uppercase text-slate-500">Completion Notes</dt>
+                <dd className="mt-1 whitespace-pre-line text-navy-900">{viewRow.completionNotes}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </Drawer>
+
+      <ConfirmDialog
+        open={Boolean(deleteRow)}
+        title="Delete Maintenance Request"
+        description={`Delete "${deleteRow?.title || ''}"? Only open requests can be deleted.`}
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteRow(null)}
+      />
     </div>
   );
 }

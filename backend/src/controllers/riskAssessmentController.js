@@ -9,6 +9,7 @@ import {
   updateRiskAssessment,
   updateRiskAssessmentStatus,
   updateRiskControlActionStatus,
+  deleteRiskAssessment,
 } from '../services/riskAssessmentService.js';
 
 export const getRiskOwners = asyncHandler(async (req, res) => {
@@ -69,3 +70,9 @@ export const patchRiskAssessmentStatus = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { riskAssessment } });
 });
 
+
+export const removeRiskAssessment = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteRiskAssessment(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
+});

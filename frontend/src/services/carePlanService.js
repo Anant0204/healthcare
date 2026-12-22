@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "./apiClient";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./apiClient";
 
 export async function fetchCarePlans({
   page = 1,
@@ -48,4 +48,9 @@ export async function addCarePlanReview(id, payload) {
 export async function updateCarePlanStatus(id, status) {
   const res = await apiPatch(`/care-plans/${id}/status`, { status });
   return res.data.carePlan;
+}
+
+export async function deleteCarePlan(id) {
+  const res = await apiDelete(`/care-plans/${id}`);
+  return res.data;
 }

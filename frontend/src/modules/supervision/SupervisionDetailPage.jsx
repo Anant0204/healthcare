@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Send } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, CheckCircle2, Send, Trash2 } from 'lucide-react';
 import {
   acknowledgeSupervision,
   fetchSupervisionById,
   submitSupervision,
   updateSupervision,
+  deleteSupervision,
 } from '@/services/supervisionService';
 import { useAuth } from '@/hooks/useAuth';
 import { Drawer } from '@/components/common/Drawer';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +25,9 @@ import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/
 export function SupervisionDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { user, hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('staff_records:manage');
 
@@ -142,6 +147,20 @@ export function SupervisionDetailPage() {
     }
   };
 
+  const handleDelete = async () => {
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteSupervision(id);
+      navigate(canManage ? '/supervisions' : '/my-supervisions', { state: { successMessage: 'Supervision draft deleted.' } });
+    } catch (err) {
+      setConfirmDelete(false);
+      setError(err.message || 'Unable to delete draft.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -179,6 +198,15 @@ export function SupervisionDetailPage() {
                   <Send className="h-4 w-4" />
                   <span>Submit for Acknowledgement</span>
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete Draft</span>
+                </Button>
               </>
             )}
           </div>
@@ -210,6 +238,20 @@ export function SupervisionDetailPage() {
         <div className="h-48 animate-pulse rounded-xl bg-slate-100" />
       ) : record ? (
         <>
+          {canManage && !record.staffProfile?.userId && record.status !== 'ACKNOWLEDGED' && (
+            <div role="status" className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+                <span>
+                  {record.staffProfile?.firstName} {record.staffProfile?.lastName} has no login linked, so they cannot see
+                  or acknowledge this in My Supervisions.
+                </span>
+              </div>
+              <Button variant="outline" size="sm" asChild>
+                <Link to={`/staff-records/${record.staffProfile?.id}/edit`}>Link a login</Link>
+              </Button>
+            </div>
+          )}
           <Drawer
             open={editMode && record.status === 'DRAFT'}
             onClose={() => setEditMode(false)}
@@ -266,6 +308,32 @@ export function SupervisionDetailPage() {
                       required
                     />
                   </FormField>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField id="ed-wellbeing" label="Wellbeing">
+                      <Textarea
+                        id="ed-wellbeing"
+                        rows={2}
+                        value={editForm.wellbeing}
+                        onChange={(e) => setEditForm((p) => ({ ...p, wellbeing: e.target.value }))}
+                      />
+                    </FormField>
+                    <FormField id="ed-perf" label="Performance">
+                      <Textarea
+                        id="ed-perf"
+                        rows={2}
+                        value={editForm.performance}
+                        onChange={(e) => setEditForm((p) => ({ ...p, performance: e.target.value }))}
+                      />
+                    </FormField>
+                    <FormField id="ed-train" label="Training Needs">
+                      <Textarea
+                        id="ed-train"
+                        rows={2}
+                        value={editForm.trainingNeeds}
+                        onChange={(e) => setEditForm((p) => ({ ...p, trainingNeeds: e.target.value }))}
+                      />
+                    </FormField>
+                  </div>
                   <FormField id="ed-actions" label="Agreed Actions">
                     <Textarea
                       id="ed-actions"
@@ -294,41 +362,36 @@ export function SupervisionDetailPage() {
             <Card>
               <CardHeader>
                 <CardTitle>Session Summary</CardTitle>
-                <CardDescription>
-                  Location: {record.location || '--'} · Outcome:{' '}
-                  {record.outcome ? record.outcome.replaceAll('_', ' ') : '--'} · Next Due:{' '}
-                  {record.nextSessionDue ? String(record.nextSessionDue).slice(0, 10) : '--'}
-                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4 text-sm">
-                <div>
-                  <p className="text-xs font-semibold uppercase text-slate-500">Discussion Notes</p>
-                  <p className="mt-1 whitespace-pre-line text-navy-900">{record.discussionNotes}</p>
+              <CardContent className="space-y-5 text-sm">
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {[
+                    ['Location', record.location || '--'],
+                    ['Outcome', record.outcome ? record.outcome.replaceAll('_', ' ') : '--'],
+                    ['Next Due', record.nextSessionDue ? String(record.nextSessionDue).slice(0, 10) : '--'],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                      <dt className="text-xs font-semibold uppercase text-slate-500">{label}</dt>
+                      <dd className="mt-0.5 font-medium text-navy-900">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {[
+                    ['Discussion Notes', record.discussionNotes],
+                    ['Wellbeing', record.wellbeing],
+                    ['Performance', record.performance],
+                    ['Training Needs', record.trainingNeeds],
+                    ['Agreed Actions', record.agreedActions],
+                  ]
+                    .filter(([, value]) => value)
+                    .map(([label, value]) => (
+                      <div key={label} className="rounded-lg border border-slate-200 p-3">
+                        <p className="text-xs font-semibold uppercase text-slate-500">{label}</p>
+                        <p className="mt-1 whitespace-pre-line break-words text-navy-900">{value}</p>
+                      </div>
+                    ))}
                 </div>
-                {record.wellbeing && (
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">Wellbeing</p>
-                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.wellbeing}</p>
-                  </div>
-                )}
-                {record.performance && (
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">Performance</p>
-                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.performance}</p>
-                  </div>
-                )}
-                {record.trainingNeeds && (
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">Training Needs</p>
-                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.trainingNeeds}</p>
-                  </div>
-                )}
-                {record.agreedActions && (
-                  <div>
-                    <p className="text-xs font-semibold uppercase text-slate-500">Agreed Actions</p>
-                    <p className="mt-1 whitespace-pre-line text-slate-700">{record.agreedActions}</p>
-                  </div>
-                )}
               </CardContent>
             </Card>
 
@@ -421,11 +484,20 @@ export function SupervisionDetailPage() {
             key={filesVersion}
             entityType="SUPERVISION"
             entityId={record.id}
-            title="Reference Documents (Meeting Notes, Warnings, etc.)"
+            title="Documents (meeting notes, warnings, etc.)"
             canEdit={canManage && !isDemoMode}
           />
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Supervision Draft"
+        description="This draft supervision and its attached documents will be permanently deleted."
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

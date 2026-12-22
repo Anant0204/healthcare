@@ -11,6 +11,7 @@ import {
   postMedication,
   postMedicationReview,
   postStockCount,
+  removeMedication,
 } from '../controllers/medicationController.js';
 import { AppError } from '../utils/AppError.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
@@ -118,6 +119,12 @@ router.post(
   requirePermissions('medication_records:manage'),
   validateRequest({ params: medicationIdParamSchema, body: createMedicationReviewSchema }),
   postMedicationReview
+);
+router.delete(
+  '/:id',
+  requirePermissions('medication_records:manage'),
+  validateRequest({ params: medicationIdParamSchema }),
+  removeMedication
 );
 
 export default router;

@@ -12,6 +12,7 @@ import {
   listStockCounts,
   recordAdministration,
   updateMedicationStatus,
+  deleteMedication,
 } from '../services/medicationService.js';
 
 export const getMedications = asyncHandler(async (req, res) => {
@@ -90,3 +91,9 @@ export const postMedicationReview = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: { review } });
 });
 
+
+export const removeMedication = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteMedication(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
+});

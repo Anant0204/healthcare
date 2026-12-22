@@ -7,6 +7,7 @@ import {
   listForumDepartments,
   listMessages,
   listTopics,
+  deleteTopic,
 } from '../services/forumService.js';
 import {
   broadcastMessageCreated,
@@ -53,4 +54,11 @@ export const removeForumMessage = asyncHandler(async (req, res) => {
   broadcastMessageDeleted(req.app.locals.io, { topicId, messageId: deletedId });
   broadcastTopic(req.app.locals.io, topicId, topic);
   res.status(200).json({ success: true, data: { deletedId, topicDeleted: !topic } });
+});
+
+export const removeForumTopic = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteTopic(req.params.id, req.user, prisma);
+  broadcastTopic(req.app.locals.io, data.deletedId, null);
+  res.status(200).json({ success: true, data });
 });

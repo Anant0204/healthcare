@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { ArrowLeft, AlertCircle, CheckCircle2, Pill, FileEdit } from 'lucide-react';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
+import { ArrowLeft, AlertCircle, CheckCircle2, Pill, FileEdit, Trash2 } from 'lucide-react';
 import {
   addAdministrationCorrection,
   createMedicationReview,
@@ -10,9 +10,11 @@ import {
   fetchMedicationStockCounts,
   recordMedicationAdministration,
   updateMedicationStatus,
+  deleteMedication,
 } from '@/services/medicationService';
 import { useAuth } from '@/hooks/useAuth';
 import { Drawer } from '@/components/common/Drawer';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +44,22 @@ export function MedicationDetailPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteMedication(id);
+      navigate('/medication-records', { state: { successMessage: 'Medication deleted.' } });
+    } catch (err) {
+      setError(err.message || 'Unable to delete this medication.');
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
   const [success, setSuccess] = useState(location.state?.flash || '');
 
   const [marForm, setMarForm] = useState({
@@ -266,6 +284,12 @@ export function MedicationDetailPage() {
             {canManage && med.status !== 'DISCONTINUED' && (
               <Button variant="outline" size="sm" disabled={isDemoMode || submitting} onClick={() => handleStatusChange('DISCONTINUED')}>
                 Discontinue
+              </Button>
+            )}
+            {canManage && !isDemoMode && !med.administrations?.length && stockCounts.length === 0 && reviews.length === 0 && (
+              <Button variant="outline" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleting}>
+                <Trash2 className="h-4 w-4" />
+                <span>Delete</span>
               </Button>
             )}
           </div>
@@ -748,6 +772,15 @@ export function MedicationDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this medication?"
+        description="This medication has no MAR, stock or review records. It will be permanently deleted."
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   patchCarePlanStatus,
   postCarePlan,
   postCarePlanReview,
+  removeCarePlan,
 } from '../controllers/carePlanController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -75,6 +76,12 @@ router.patch(
   requirePermissions('care_plans:archive'),
   validateRequest({ params: carePlanIdParamSchema, body: updateCarePlanStatusSchema }),
   patchCarePlanStatus
+);
+router.delete(
+  '/:id',
+  requirePermissions('care_plans:archive'),
+  validateRequest({ params: carePlanIdParamSchema }),
+  removeCarePlan
 );
 
 export default router;

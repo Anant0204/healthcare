@@ -28,7 +28,7 @@ export async function uploadPendingFiles({
       formData.append('file', file);
       formData.append('entityType', entityType);
       formData.append('entityId', entityId);
-      formData.append('category', category);
+      formData.append('category', file.attachmentCategory || category);
       formData.append(
         'title',
         titlePrefix ? `${titlePrefix}` : file.name.replace(/\.[^/.]+$/, '') || 'Attachment'
@@ -57,11 +57,17 @@ export function PendingFilePicker({
   required = false,
   error = '',
   helperText,
+  // Optional [{ value, label }]: lets the user pick a category for each file.
+  categories,
 }) {
   const handleSelect = (e) => {
     const picked = Array.from(e.target.files || []);
     e.target.value = '';
     if (!picked.length) return;
+
+    if (categories?.length) {
+      for (const file of picked) file.attachmentCategory = categories[0].value;
+    }
 
     if (!multiple) {
       onChange([picked[0]]);
@@ -70,6 +76,11 @@ export function PendingFilePicker({
 
     const merged = [...files, ...picked].slice(0, maxFiles);
     onChange(merged);
+  };
+
+  const setCategoryAt = (idx, value) => {
+    files[idx].attachmentCategory = value;
+    onChange([...files]);
   };
 
   const removeAt = (idx) => {
@@ -106,6 +117,21 @@ export function PendingFilePicker({
                   )}
                   <span className="truncate font-medium text-navy-900">{file.name}</span>
                 </div>
+                {categories?.length > 0 && (
+                  <select
+                    aria-label={`Category for ${file.name}`}
+                    value={file.attachmentCategory || categories[0].value}
+                    onChange={(e) => setCategoryAt(idx, e.target.value)}
+                    disabled={disabled}
+                    className="ml-auto h-7 shrink-0 rounded-md border border-slate-300 bg-white px-1.5 text-xs text-navy-900"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <Button
                   type="button"
                   variant="ghost"

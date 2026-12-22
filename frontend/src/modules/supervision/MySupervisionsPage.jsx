@@ -15,6 +15,7 @@ export function MySupervisionsPage() {
   const { isDemoMode } = useAuth();
   const [items, setItems] = useState([]);
   const [pendingCount, setPendingCount] = useState(0);
+  const [linked, setLinked] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -32,6 +33,7 @@ export function MySupervisionsPage() {
       const data = await fetchMySupervisions();
       setItems(data.items || []);
       setPendingCount(data.pendingCount || 0);
+      setLinked(data.linked !== false);
     } catch (err) {
       setError(err.message || 'Unable to load your supervisions.');
     } finally {
@@ -123,7 +125,7 @@ export function MySupervisionsPage() {
         </div>
       )}
 
-      {error && (
+      {error && !ackTarget && (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
           <span>{error}</span>
@@ -135,12 +137,34 @@ export function MySupervisionsPage() {
         onClose={() => setAckTarget(null)}
         busy={submitting}
         title={`Acknowledge ${ackTarget?.sessionType?.replaceAll('_', ' ') || ''} (${String(ackTarget?.sessionDate || '').slice(0, 10)})`}
-        description={ackTarget?.discussionNotes}
+        description="Read the record below, then confirm your acknowledgement."
       >
         {error && (
           <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span>{error}</span>
+          </div>
+        )}
+        {ackTarget && (
+          <div className="mb-5 space-y-3 text-sm">
+            <p className="text-xs text-slate-500">
+              Supervisor: {ackTarget.supervisor ? `${ackTarget.supervisor.firstName} ${ackTarget.supervisor.lastName}` : '--'}
+              {ackTarget.outcome ? ` · Outcome: ${ackTarget.outcome.replaceAll('_', ' ')}` : ''}
+            </p>
+            {[
+              ['Discussion Notes', ackTarget.discussionNotes],
+              ['Wellbeing', ackTarget.wellbeing],
+              ['Performance', ackTarget.performance],
+              ['Training Needs', ackTarget.trainingNeeds],
+              ['Agreed Actions', ackTarget.agreedActions],
+            ]
+              .filter(([, value]) => value)
+              .map(([label, value]) => (
+                <div key={label} className="rounded-lg border border-slate-200 p-3">
+                  <p className="text-xs font-semibold uppercase text-slate-500">{label}</p>
+                  <p className="mt-1 whitespace-pre-line break-words text-navy-900">{value}</p>
+                </div>
+              ))}
           </div>
         )}
             <form onSubmit={handleAck} className="space-y-4">
@@ -206,6 +230,11 @@ export function MySupervisionsPage() {
         <CardContent className="space-y-3">
           {loading ? (
             <p className="py-6 text-center text-sm text-slate-500">Loading your supervisions...</p>
+          ) : !linked ? (
+            <p className="py-6 text-center text-sm text-slate-500">
+              Your login is not linked to a staff record yet. Ask HR to link it in Staff Records, then your supervisions
+              will show here.
+            </p>
           ) : items.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">No supervision records yet.</p>
           ) : (

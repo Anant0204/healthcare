@@ -766,3 +766,23 @@ export async function getAuditSchedule(prisma, now = new Date()) {
   });
 }
 
+
+// Only a PLANNED audit with no findings can be deleted (e.g. scheduled by mistake). Its blank answers go with it.
+export async function deleteAudit(id, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.auditRecord.findUnique({
+    where: { id },
+    select: { id: true, status: true, signedOffAt: true, _count: { select: { findings: true } } },
+  });
+  if (!existing) {
+    throw new AppError('Audit record not found.', 404, 'AUDIT_NOT_FOUND');
+  }
+  if (existing.status !== 'PLANNED' || existing.signedOffAt) {
+    throw new AppError('Only PLANNED audits that have not started can be deleted.', 409, 'RECORD_LOCKED');
+  }
+  if (existing._count.findings > 0) {
+    throw new AppError('This audit already has findings and cannot be deleted.', 409, 'AUDIT_HAS_FINDINGS');
+  }
+  await prisma.auditRecord.delete({ where: { id } });
+  return { deletedId: id };
+}

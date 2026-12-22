@@ -26,6 +26,14 @@ function toDateInput(value) {
   return String(value).slice(0, 10);
 }
 
+const STAFF_DOC_CATEGORIES = [
+  { value: 'GENERAL', label: 'General' },
+  { value: 'EVIDENCE', label: 'Evidence' },
+  { value: 'CERTIFICATE', label: 'Certificate' },
+  { value: 'POLICY_DOCUMENT', label: 'Policy Document' },
+  { value: 'RISK_ASSESSMENT', label: 'Risk Assessment' },
+];
+
 export function StaffFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id);
@@ -127,7 +135,8 @@ export function StaffFormPage() {
         const selected =
           linkableUsers.find((u) => u.id === val) ||
           (currentlyLinkedUser?.id === val ? currentlyLinkedUser : null);
-        if (selected && !prev.email) {
+        // Staff email must match the login email to link, so take the login's email.
+        if (selected) {
           next.email = selected.email;
         }
       }
@@ -330,7 +339,7 @@ export function StaffFormPage() {
                   id="userId"
                   label="Linked System User (Optional)"
                   error={fieldErrors.userId}
-                  hint="Optional: link this employee to an active login account"
+                  hint="Link a login so this employee can sign in and see My Supervisions, policies, etc. Their email is set to the login email."
                 >
                   <Select
                     id="userId"
@@ -476,10 +485,12 @@ export function StaffFormPage() {
                   id="staff-pending-docs"
                   label={isEdit ? 'Add documents' : 'Documents'}
                   multiple
+                  maxFiles={10}
                   files={pendingDocs}
                   onChange={setPendingDocs}
+                  categories={STAFF_DOC_CATEGORIES}
                   disabled={submitting || isDemoMode}
-                  helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
+                  helperText="Optional. Pick one or more files (up to 10) and choose a category for each. JPG, PNG, WEBP, PDF, or DOCX."
                 />
               </div>
 

@@ -7,6 +7,7 @@ import {
   reviewKeyWorkerReport,
   submitKeyWorkerReport,
   updateKeyWorkerReport,
+  deleteKeyWorkerReport,
 } from '../services/keyWorkerReportService.js';
 
 export const getKeyWorkerReports = asyncHandler(async (req, res) => {
@@ -43,4 +44,10 @@ export const postReviewKeyWorkerReport = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const report = await reviewKeyWorkerReport(req.params.id, req.body, req.user, prisma);
   res.status(200).json({ success: true, data: { report } });
+});
+
+export const removeKeyWorkerReport = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteKeyWorkerReport(req.params.id, req.user, prisma);
+  res.status(200).json({ success: true, data });
 });

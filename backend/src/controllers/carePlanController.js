@@ -8,6 +8,7 @@ import {
   listCarePlans,
   updateCarePlan,
   updateCarePlanStatus,
+  deleteCarePlan,
 } from "../services/carePlanService.js";
 
 export const getCarePlans = asyncHandler(async (req, res) => {
@@ -65,4 +66,10 @@ export const patchCarePlanStatus = asyncHandler(async (req, res) => {
     prisma,
   );
   res.status(200).json({ success: true, data: { carePlan } });
+});
+
+export const removeCarePlan = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteCarePlan(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
 });

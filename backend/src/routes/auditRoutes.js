@@ -16,6 +16,7 @@ import {
   postCompleteAudit,
   postCustomAuditQuestion,
   postSignOffAudit,
+  removeAudit,
 } from '../controllers/auditController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -112,6 +113,7 @@ router.patch(
   validateRequest({ params: auditFindingParamSchema, body: updateAuditFindingSchema }),
   patchAuditFinding
 );
+router.delete('/:id', requirePermissions('audits:manage'), validateRequest({ params: auditIdParamSchema }), removeAudit);
 
 export default router;
 

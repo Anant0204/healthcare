@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchKeyWorkerReports({
   page = 1,
@@ -43,4 +43,9 @@ export async function submitKeyWorkerReport(id) {
 export async function reviewKeyWorkerReport(id, payload) {
   const res = await apiPost(`/key-worker-reports/${id}/review`, payload);
   return res.data.report;
+}
+
+export async function deleteKeyWorkerReport(id) {
+  const res = await apiDelete(`/key-worker-reports/${id}`);
+  return res.data;
 }

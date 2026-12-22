@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 
 const SUPERVISION_INCLUDE = {
   staffProfile: {
@@ -68,7 +69,7 @@ export async function listMySupervisions(actorId, prisma) {
   });
 
   if (!staffProfile) {
-    return { items: [], pendingCount: 0 };
+    return { items: [], pendingCount: 0, linked: false };
   }
 
   const items = await prisma.staffSupervision.findMany({
@@ -81,7 +82,7 @@ export async function listMySupervisions(actorId, prisma) {
   });
 
   const pendingCount = items.filter((item) => item.status === 'SUBMITTED').length;
-  return { items, pendingCount };
+  return { items, pendingCount, linked: true };
 }
 
 export async function getSupervisionById(id, actor, prisma) {
@@ -228,4 +229,27 @@ export async function acknowledgeSupervision(id, data, actorId, prisma) {
     },
     include: SUPERVISION_INCLUDE,
   });
+}
+
+// Only drafts can be deleted (e.g. created by mistake); submitted records are part of the staff file.
+export async function deleteSupervision(id, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.staffSupervision.findUnique({
+    where: { id },
+    select: { id: true, status: true },
+  });
+  if (!existing) {
+    throw new AppError('Supervision record not found.', 404, 'NOT_FOUND');
+  }
+  if (existing.status !== 'DRAFT') {
+    throw new AppError(
+      'Only DRAFT supervisions can be deleted. Submitted or acknowledged records are kept for the staff file.',
+      409,
+      'RECORD_LOCKED'
+    );
+  }
+  const files = await findAttachmentsForEntities([{ entityType: 'SUPERVISION', entityId: id }], prisma);
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.staffSupervision.delete({ where: { id } })]);
+  await destroyStoredFiles(files);
+  return { deletedId: id };
 }

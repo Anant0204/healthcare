@@ -8,6 +8,7 @@ import {
   listSupervisions,
   submitSupervision,
   updateSupervision,
+  deleteSupervision,
 } from '../services/supervisionService.js';
 
 export const getSupervisions = asyncHandler(async (req, res) => {
@@ -50,4 +51,10 @@ export const postAcknowledgeSupervision = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
   const supervision = await acknowledgeSupervision(req.params.id, req.body, req.user.id, prisma);
   res.status(200).json({ success: true, data: { supervision } });
+});
+
+export const removeSupervision = asyncHandler(async (req, res) => {
+  const prisma = req.app.locals.prisma || getPrismaClient();
+  const data = await deleteSupervision(req.params.id, prisma);
+  res.status(200).json({ success: true, data });
 });

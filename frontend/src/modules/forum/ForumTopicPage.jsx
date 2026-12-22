@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Send, Trash2 } from 'lucide-react';
 import {
   deleteForumMessage,
+  deleteForumTopic,
   fetchForumMessages,
   sendForumMessage,
 } from '@/services/forumService';
@@ -71,6 +72,9 @@ function ForumConversation({ topicId }) {
   const [sending, setSending] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [confirmTopicDelete, setConfirmTopicDelete] = useState(false);
+  const [deletingTopic, setDeletingTopic] = useState(false);
+  const navigate = useNavigate();
 
   const requestId = useRef(0);
   // Live changes that arrive while a load is in flight, so its older snapshot cannot undo them.
@@ -205,6 +209,22 @@ function ForumConversation({ topicId }) {
     }
   };
 
+  const handleDeleteTopic = async () => {
+    setDeletingTopic(true);
+    setError('');
+    try {
+      await deleteForumTopic(topicId);
+      navigate('/forum');
+    } catch (err) {
+      setError(err.message || 'Unable to delete this topic.');
+      setDeletingTopic(false);
+      setConfirmTopicDelete(false);
+    }
+  };
+
+  const canDeleteTopic =
+    !isDemoMode && Boolean(topic) && (canModerate || topic.createdById === user?.id);
+
   const backLink = (
     <Button variant="outline" size="sm" asChild>
       <Link to="/forum">
@@ -240,7 +260,17 @@ function ForumConversation({ topicId }) {
             )}
           </div>
         }
-        actions={backLink}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {canDeleteTopic && (
+              <Button variant="outline" onClick={() => setConfirmTopicDelete(true)}>
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                <span>Delete Topic</span>
+              </Button>
+            )}
+            {backLink}
+          </div>
+        }
       />
       <PrivacyNotice />
       {error && <ErrorNotice>{error}</ErrorNotice>}
@@ -317,6 +347,15 @@ function ForumConversation({ topicId }) {
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setPendingDelete(null)}
+      />
+
+      <ConfirmDialog
+        open={confirmTopicDelete}
+        title="Delete this topic?"
+        description="The topic and all its messages will be removed for everyone."
+        loading={deletingTopic}
+        onConfirm={handleDeleteTopic}
+        onCancel={() => setConfirmTopicDelete(false)}
       />
     </div>
   );

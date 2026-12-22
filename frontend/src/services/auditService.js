@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchAudits({
   page = 1,
@@ -95,3 +95,7 @@ export async function fetchAuditActionPlans(auditId) {
   return res.data.items;
 }
 
+export async function deleteAudit(id) {
+  const res = await apiDelete(`/audits/${id}`);
+  return res.data;
+}

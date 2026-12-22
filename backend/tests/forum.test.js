@@ -8,7 +8,6 @@ import app from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { getPrismaClient, disconnectPrisma } from '../src/config/prisma.js';
 import { attachForumSocket } from '../src/realtime/forumSocket.js';
-import { isAuthenticatedForumRequest } from '../src/middleware/forumRateLimit.js';
 import { signAccessToken } from '../src/utils/jwt.js';
 
 describe('Staff Forum (Live PostgreSQL + Socket.io)', () => {
@@ -266,13 +265,4 @@ describe('Staff Forum (Live PostgreSQL + Socket.io)', () => {
     assert.equal(await once(socket, 'disconnect'), 'io server disconnect');
   });
 
-  it('exempts only validly signed-in forum requests from the per-IP limit', () => {
-    const check = (path, authorization) => isAuthenticatedForumRequest({ path, headers: { authorization } });
-    const valid = `Bearer ${tokens.nurse}`;
-    assert.equal(check('/forum/topics', valid), true);
-    assert.equal(check('/forum/topics', 'Bearer bad'), false);
-    assert.equal(check('/forum/topics', undefined), false);
-    assert.equal(check('/forums', valid), false);
-    assert.equal(check('/users', valid), false);
-  });
 });

@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Printer, Send } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, CheckCircle2, Printer, Send, Trash2 } from 'lucide-react';
 import {
   fetchKeyWorkerReportById,
   reviewKeyWorkerReport,
   submitKeyWorkerReport,
   updateKeyWorkerReport,
+  deleteKeyWorkerReport,
 } from '@/services/keyWorkerReportService';
 import { useAuth } from '@/hooks/useAuth';
 import { Drawer } from '@/components/common/Drawer';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +22,9 @@ import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 export function KeyWorkerReportDetailPage() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { hasPermission, isDemoMode } = useAuth();
   const canWrite = hasPermission('daily_care_notes:create');
   const canReview = hasPermission('care_plans:edit');
@@ -113,6 +118,20 @@ export function KeyWorkerReportDetailPage() {
     }
   };
 
+  const handleDelete = async () => {
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteKeyWorkerReport(id);
+      navigate('/key-worker-reports', { state: { successMessage: 'Report draft deleted.' } });
+    } catch (err) {
+      setConfirmDelete(false);
+      setError(err.message || 'Unable to delete draft.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <style>
@@ -157,6 +176,15 @@ export function KeyWorkerReportDetailPage() {
                 <Button size="sm" onClick={handleSubmit} disabled={saving}>
                   <Send className="h-4 w-4" />
                   <span>Submit</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>Delete Draft</span>
                 </Button>
               </>
             )}
@@ -378,6 +406,15 @@ export function KeyWorkerReportDetailPage() {
           </div>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete Report Draft"
+        description="This draft report and its supporting documents will be permanently deleted."
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

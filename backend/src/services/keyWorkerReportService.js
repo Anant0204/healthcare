@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 import { assertAssignedServiceUserAccess, getAssignedServiceUserFilter } from '../utils/assignmentAccess.js';
 
 const REPORT_INCLUDE = {
@@ -186,4 +187,28 @@ export async function reviewKeyWorkerReport(id, data, actor, prisma) {
     },
     include: REPORT_INCLUDE,
   });
+}
+
+// Only drafts can be deleted; submitted and reviewed reports are part of the care record.
+export async function deleteKeyWorkerReport(id, actor, prisma) {
+  requireDb(prisma);
+  const existing = await prisma.keyWorkerReport.findUnique({
+    where: { id },
+    select: { id: true, serviceUserId: true, status: true },
+  });
+  if (!existing) {
+    throw new AppError('Key worker report not found.', 404, 'NOT_FOUND');
+  }
+  await assertAssignedServiceUserAccess(existing.serviceUserId, actor, prisma);
+  if (existing.status !== 'DRAFT') {
+    throw new AppError(
+      'Only DRAFT reports can be deleted. Submitted or reviewed reports are kept in the care record.',
+      409,
+      'RECORD_LOCKED'
+    );
+  }
+  const files = await findAttachmentsForEntities([{ entityType: 'KEY_WORKER_REPORT', entityId: id }], prisma);
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.keyWorkerReport.delete({ where: { id } })]);
+  await destroyStoredFiles(files);
+  return { deletedId: id };
 }

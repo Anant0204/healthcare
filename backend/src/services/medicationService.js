@@ -667,3 +667,28 @@ export async function addAdministrationCorrection(adminId, data, actor, prisma) 
   });
 }
 
+
+// Only a medication with nothing recorded against it (no MAR, stock count, or review) can be deleted.
+export async function deleteMedication(id, prisma) {
+  if (!prisma) {
+    throw new AppError('Database connection is not configured.', 503, 'DATABASE_UNAVAILABLE');
+  }
+
+  const existing = await prisma.medicationRecord.findUnique({
+    where: { id },
+    select: { id: true, _count: { select: { administrations: true, stockCounts: true, reviews: true } } },
+  });
+  if (!existing) {
+    throw new AppError('Medication record not found.', 404, 'RECORD_NOT_FOUND');
+  }
+  const c = existing._count;
+  if (c.administrations + c.stockCounts + c.reviews > 0) {
+    throw new AppError(
+      'This medication already has MAR entries, stock counts, or reviews. Discontinue it instead.',
+      409,
+      'MEDICATION_HAS_RECORDS'
+    );
+  }
+  await prisma.medicationRecord.delete({ where: { id } });
+  return { deletedId: id };
+}

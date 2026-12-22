@@ -8,6 +8,16 @@ import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/utils/cn';
 import { Button } from '@/components/ui/button';
 
+// '/compliance' also matches '/compliance/framework'; let the more specific sibling win.
+function isShadowedBySibling(siblings, child, pathname) {
+  return siblings.some(
+    (other) =>
+      other.path !== child.path &&
+      other.path.startsWith(`${child.path}/`) &&
+      (pathname === other.path || pathname.startsWith(`${other.path}/`))
+  );
+}
+
 function SidebarContent({ collapsed, onNavigate }) {
   const { user, hasPermission } = useAuth();
   const location = useLocation();
@@ -108,7 +118,7 @@ function SidebarContent({ collapsed, onNavigate }) {
                               className={({ isActive }) =>
                                 cn(
                                   'flex items-center rounded-md px-2.5 py-2 text-xs font-medium transition-colors min-h-[36px]',
-                                  isActive
+                                  isActive && !isShadowedBySibling(item.children, child, location.pathname)
                                     ? 'bg-teal-600 text-white'
                                     : 'text-navy-200 hover:bg-navy-800 hover:text-white'
                                 )

@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import { authenticateFamily, requireFamilyLinkAccess } from '../middleware/familyAuth.js';
 import { validateRequest } from '../middleware/validate.js';
 import * as familyController from '../controllers/familyController.js';
@@ -18,22 +17,13 @@ import {
 
 const router = Router();
 
-const familyAuthLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => process.env.NODE_ENV === 'test',
-  message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many attempts. Please try again later.' } },
-});
-
 router.get('/demo-status', familyController.getFamilyDemoStatus);
-router.post('/auth/accept-invite', familyAuthLimiter, validateRequest({ body: familyAcceptInviteSchema }), familyController.postAcceptInvite);
-// Login has no attempt limit (client request).
+router.post('/auth/accept-invite', validateRequest({ body: familyAcceptInviteSchema }), familyController.postAcceptInvite);
+// No request rate limits (client request).
 router.post('/auth/login', validateRequest({ body: familyLoginSchema }), familyController.postFamilyLogin);
-router.post('/auth/reset-password', familyAuthLimiter, validateRequest({ body: familyResetPasswordSchema }), familyController.postFamilyResetPassword);
+router.post('/auth/reset-password', validateRequest({ body: familyResetPasswordSchema }), familyController.postFamilyResetPassword);
 router.post('/auth/demo-login', familyController.postFamilyDemoLogin);
-router.post('/auth/refresh', familyAuthLimiter, familyController.postFamilyRefresh);
+router.post('/auth/refresh', familyController.postFamilyRefresh);
 router.post('/auth/logout', familyController.postFamilyLogout);
 
 router.use(authenticateFamily);

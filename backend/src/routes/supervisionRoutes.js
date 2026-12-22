@@ -7,6 +7,7 @@ import {
   postAcknowledgeSupervision,
   postSubmitSupervision,
   postSupervision,
+  removeSupervision,
 } from '../controllers/supervisionController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -41,6 +42,12 @@ router.patch(
   requirePermissions('staff_records:manage'),
   validateRequest({ params: supervisionIdParamSchema, body: updateSupervisionSchema }),
   patchSupervision
+);
+router.delete(
+  '/:id',
+  requirePermissions('staff_records:manage'),
+  validateRequest({ params: supervisionIdParamSchema }),
+  removeSupervision
 );
 router.post(
   '/:id/submit',

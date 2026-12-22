@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -9,6 +9,7 @@ import {
   Edit3,
   Plus,
   Printer,
+  Trash2,
 } from 'lucide-react';
 import {
   addAuditFinding,
@@ -17,11 +18,13 @@ import {
   signOffAudit,
   updateAudit,
   updateAuditFinding,
+  deleteAudit,
 } from '@/services/auditService';
 import { getActionAgeInfo } from '@/utils/actionAge';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { Drawer } from '@/components/common/Drawer';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -61,6 +64,22 @@ export function AuditDetailPage() {
   const [signOffOpen, setSignOffOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteAudit(id);
+      navigate('/audits', { state: { successMessage: 'Audit deleted.' } });
+    } catch (err) {
+      setError(err.message || 'Unable to delete this audit.');
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
 
   // Status update confirmation
@@ -272,6 +291,12 @@ export function AuditDetailPage() {
                   </Button>
                 )}
               </>
+            )}
+            {canManage && !isDemoMode && audit && audit.status === 'PLANNED' && !audit.signedOffAt && !audit.findings?.length && (
+              <Button variant="outline" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleting}>
+                <Trash2 className="h-4 w-4" />
+                <span>Delete Audit</span>
+              </Button>
             )}
           </div>
         }
@@ -715,6 +740,15 @@ export function AuditDetailPage() {
           )}
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this audit?"
+        description="This planned audit and its answers will be permanently deleted."
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
+      />
     </div>
   );
 }

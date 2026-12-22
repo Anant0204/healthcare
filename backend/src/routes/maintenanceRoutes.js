@@ -3,6 +3,7 @@ import {
   getMaintenanceList,
   patchMaintenanceRequest,
   postMaintenanceRequest,
+  removeMaintenanceRequest,
 } from '../controllers/maintenanceController.js';
 import { authenticate, rejectDemoWrites, requirePermissions } from '../middleware/auth.js';
 import { validateRequest } from '../middleware/validate.js';
@@ -34,6 +35,12 @@ router.patch(
   requirePermissions('compliance:manage'),
   validateRequest({ params: maintenanceIdParamSchema, body: updateMaintenanceSchema }),
   patchMaintenanceRequest
+);
+router.delete(
+  '/:id',
+  requirePermissions('compliance:manage'),
+  validateRequest({ params: maintenanceIdParamSchema }),
+  removeMaintenanceRequest
 );
 
 export default router;

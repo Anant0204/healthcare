@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useNavigate, useLocation, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Pencil,
@@ -9,6 +9,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import {
   addRiskControlAction,
@@ -16,9 +17,11 @@ import {
   fetchRiskOwners,
   updateRiskAssessmentStatus,
   updateRiskControlActionStatus,
+  deleteRiskAssessment,
 } from '@/services/riskAssessmentService';
 import { useAuth } from '@/hooks/useAuth';
 import { Drawer } from '@/components/common/Drawer';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -58,6 +61,22 @@ export function RiskAssessmentDetailPage() {
   const [saving, setSaving] = useState(false);
   const [actionFormOpen, setActionFormOpen] = useState(false);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    setError('');
+    try {
+      await deleteRiskAssessment(id);
+      navigate('/risk-assessments', { state: { successMessage: 'Risk assessment deleted.' } });
+    } catch (err) {
+      setError(err.message || 'Unable to delete this risk assessment.');
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
   const [success, setSuccess] = useState(location.state?.flash || '');
 
   useEffect(() => {
@@ -201,6 +220,12 @@ export function RiskAssessmentDetailPage() {
               <Button variant="secondary" size="sm" disabled={isDemoMode || saving} onClick={() => handleStatusChange('ACTIVE')}>
                 <RotateCcw className="h-4 w-4" />
                 <span>Restore</span>
+              </Button>
+            )}
+            {canArchive && !isDemoMode && assessment.status === 'DRAFT' && (
+              <Button variant="outline" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleting}>
+                <Trash2 className="h-4 w-4" />
+                <span>Delete Draft</span>
               </Button>
             )}
           </div>
@@ -398,6 +423,15 @@ export function RiskAssessmentDetailPage() {
         entityId={assessment.id}
         title="Pictures & Documents"
         canEdit={canEdit && assessment.status !== 'ARCHIVED' && !isDemoMode}
+      />
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete this risk assessment?"
+        description="This draft risk assessment and its attached files will be permanently deleted."
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setConfirmDelete(false)}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from './apiClient';
+import { apiDelete, apiGet, apiPatch, apiPost } from './apiClient';
 
 export async function fetchMaintenanceRequests({ page = 1, limit = 20, status = '' } = {}) {
   const params = new URLSearchParams();
@@ -18,4 +18,9 @@ export async function createMaintenanceRequest(payload) {
 export async function updateMaintenanceRequest(id, payload) {
   const res = await apiPatch(`/maintenance/${id}`, payload);
   return res.data.item;
+}
+
+export async function deleteMaintenanceRequest(id) {
+  const res = await apiDelete(`/maintenance/${id}`);
+  return res.data;
 }

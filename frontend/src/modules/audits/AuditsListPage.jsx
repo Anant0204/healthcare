@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useLocation } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -37,6 +37,8 @@ function scoreBadgeVariant(score) {
 }
 
 export function AuditsListPage() {
+  const location = useLocation();
+  const [flash] = useState(location.state?.successMessage || '');
   const { hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('audits:manage');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -230,6 +232,13 @@ export function AuditsListPage() {
           )
         }
       />
+
+      {flash && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{flash}</span>
+        </div>
+      )}
 
       <div role="tablist" aria-label="Audit views" className="flex flex-wrap gap-2">
         {[
