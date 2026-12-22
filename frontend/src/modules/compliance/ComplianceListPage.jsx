@@ -30,14 +30,6 @@ function getComplianceBadgeVariant(status) {
   return 'neutral';
 }
 
-const GROUP_TABS = [
-  { key: 'ALL', label: 'All' },
-  { key: 'Complaints', label: 'Complaints' },
-  { key: 'Meeting Minutes', label: 'Meeting Minutes' },
-  { key: 'Organisational Framework', label: 'Organisational Framework' },
-  { key: 'OTHER', label: 'Other' },
-];
-
 export function ComplianceListPage({
   fixedCategory = '',
   title = 'Compliance Management',
@@ -50,7 +42,6 @@ export function ComplianceListPage({
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [stats, setStats] = useState({ total: 0, compliant: 0, dueSoon: 0, attention: 0 });
-  const [activeGroup, setActiveGroup] = useState('ALL');
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState('');
@@ -61,11 +52,11 @@ export function ComplianceListPage({
 
   useEffect(() => {
     setPage(1);
-    setActiveGroup('ALL');
   }, [fixedCategory]);
 
-  const effectiveCategory = fixedCategory || (activeGroup !== 'ALL' && activeGroup !== 'OTHER' ? activeGroup : '');
-  const effectiveOther = !fixedCategory && activeGroup === 'OTHER';
+  // Category pages (Complaints, Meeting Minutes, Framework) show one category; the main page shows all.
+  const effectiveCategory = fixedCategory;
+  const isCategoryPage = Boolean(fixedCategory);
 
   useEffect(() => {
     let active = true;
@@ -73,7 +64,7 @@ export function ComplianceListPage({
       setLoading(true);
       setError('');
       try {
-        const catFilter = { category: effectiveCategory, other: effectiveOther };
+        const catFilter = { category: effectiveCategory };
         const [listRes, allRes, compRes, dueRes, overRes, nonCompRes] = await Promise.all([
           fetchComplianceRecords({
             page,
@@ -110,7 +101,7 @@ export function ComplianceListPage({
     return () => {
       active = false;
     };
-  }, [page, searchQuery, scopeFilter, statusFilter, effectiveCategory, effectiveOther]);
+  }, [page, searchQuery, scopeFilter, statusFilter, effectiveCategory]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -200,7 +191,7 @@ export function ComplianceListPage({
       <PageHeader
         title={title}
         description={description}
-        badge={<Badge variant="teal">{stats.compliant} Compliant</Badge>}
+        badge={!isCategoryPage && <Badge variant="teal">{stats.compliant} Compliant</Badge>}
         actions={
           canManage &&
           !isDemoMode && (
@@ -214,26 +205,6 @@ export function ComplianceListPage({
         }
       />
 
-      {!fixedCategory && (
-        <div role="tablist" aria-label="Compliance categories" className="flex flex-wrap gap-2">
-          {GROUP_TABS.map((tab) => (
-            <Button
-              key={tab.key}
-              type="button"
-              role="tab"
-              aria-selected={activeGroup === tab.key}
-              size="sm"
-              variant={activeGroup === tab.key ? 'default' : 'outline'}
-              onClick={() => {
-                setActiveGroup(tab.key);
-                setPage(1);
-              }}
-            >
-              {tab.label}
-            </Button>
-          ))}
-        </div>
-      )}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>
@@ -243,7 +214,7 @@ export function ComplianceListPage({
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold text-navy-900">{loading ? '...' : stats.total}</p>
-            <p className="text-xs text-slate-500">Tracked obligations</p>
+            <p className="text-xs text-slate-500">{isCategoryPage ? `${title} on record` : 'Tracked obligations'}</p>
           </CardContent>
         </Card>
         <Card>
@@ -280,8 +251,12 @@ export function ComplianceListPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>Compliance Register</CardTitle>
-          <CardDescription>Search by reference, title, or category and filter by scope/status.</CardDescription>
+          <CardTitle>{isCategoryPage ? `${title} Register` : 'Compliance Register'}</CardTitle>
+          <CardDescription>
+            {isCategoryPage
+              ? 'Search by reference or title and filter by scope/status.'
+              : 'Search by reference, title, or category and filter by scope/status.'}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -290,7 +265,7 @@ export function ComplianceListPage({
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search compliance ref, title, or category..."
+                placeholder={isCategoryPage ? 'Search reference or title...' : 'Search compliance ref, title, or category...'}
                 className="pl-9"
               />
             </div>
@@ -345,7 +320,7 @@ export function ComplianceListPage({
             </div>
           ) : items.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center text-sm text-slate-600">
-              No compliance records found.
+              {isCategoryPage ? `No ${title.toLowerCase()} records found.` : 'No compliance records found.'}
             </div>
           ) : (
             <ResponsiveTable columns={columns} data={items} />

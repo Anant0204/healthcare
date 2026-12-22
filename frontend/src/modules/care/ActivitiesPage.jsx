@@ -136,7 +136,7 @@ export function ActivitiesPage() {
         title="Activities & Social Engagement"
         description="Record activities, social events, engagement levels, and control Family Portal sharing."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Activity"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setForm((p) => ({ ...p, occurredAt: toLocalDateTimeInput() })); setFormOpen(true); }} addLabel="Add Activity"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}

@@ -23,6 +23,7 @@ import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 import { ServiceUserContextPanel } from './ServiceUserContextPanel';
 import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
+import { DateTimeField } from '@/components/forms/DateTimeField';
 
 const MODE_CONFIG = {
   incidents: {
@@ -341,7 +342,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
         title={cfg.title}
         description={cfg.description}
         badge={<Badge variant="danger">Governance</Badge>}
-        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Report"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
+        actions={<CareHeaderActions onAdd={() => { setError(''); setForm((p) => ({ ...p, occurredAt: toLocalDateTimeInput() })); setFormOpen(true); }} addLabel="Add Report"><Button variant="outline" size="sm" asChild><Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link></Button></CareHeaderActions>}
       />
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
@@ -486,7 +487,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
         <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-red-600" /><span>Submit {cfg.title}</span></CardTitle></CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField id="inc-cat" label="Category" required>
                 <Select id="inc-cat" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                   {cfg.categories.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -501,7 +502,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
                 </Select>
               </FormField>
               <FormField id="inc-time" label="Occurred At" required>
-                <Input id="inc-time" type="datetime-local" value={form.occurredAt} onChange={(e) => setForm({ ...form, occurredAt: e.target.value })} required />
+                <DateTimeField id="inc-time" value={form.occurredAt} onChange={(v) => setForm((p) => ({ ...p, occurredAt: v }))} required />
               </FormField>
               <FormField id="inc-loc" label="Location">
                 <Input id="inc-loc" maxLength={150} value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
@@ -542,30 +543,6 @@ export function IncidentsPage({ mode = 'incidents' }) {
             <FormField id="inc-desc" label="Detailed Description" hint="At least 5 characters" required>
               <Textarea id="inc-desc" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} minLength={5} maxLength={4000} required />
             </FormField>
-            <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-navy-900">
-                Type of incident <span className="text-red-600">*</span>
-              </legend>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {INCIDENT_TYPE_OPTIONS.map((opt) => {
-                  const checked = form.incidentTypes.includes(opt.value);
-                  return (
-                    <label
-                      key={opt.value}
-                      className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-navy-900 hover:bg-slate-100"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleIncidentType(opt.value)}
-                        className="h-4 w-4 rounded border-slate-300 text-teal-600"
-                      />
-                      <span>{opt.label}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField id="inc-imm" label="Immediate Action Taken">
                 <Textarea id="inc-imm" rows={2} value={form.immediateAction} onChange={(e) => setForm({ ...form, immediateAction: e.target.value })} />

@@ -24,6 +24,7 @@ import {
 /**
  * The 9 approved main sidebar menus, grouping related scoped modules.
  * Items marked `allStaff` are open to every signed-in user and need no permission.
+ * Items marked `linkedStaffOnly` are hidden when the login is not linked to a staff record.
  * Admin pages (/admin/users, /admin/roles) live in the authorised Admin area, not the main sidebar.
  */
 export const MAIN_SIDEBAR_MENUS = [
@@ -86,6 +87,7 @@ export const MAIN_SIDEBAR_MENUS = [
         path: '/my-supervisions',
         icon: FileText,
         allStaff: true,
+        linkedStaffOnly: true,
         description: 'Your own supervision and appraisal records.',
       },
     ],
@@ -272,8 +274,10 @@ export const PLACEHOLDER_MODULE_ROUTES = MAIN_SIDEBAR_MENUS.flatMap((item) =>
   item.children ? item.children : item.path !== '/' ? [item] : []
 );
 
-function hasMenuAccess(item, hasPermission, roleName) {
+function hasMenuAccess(item, hasPermission, roleName, user) {
   if (roleName && item.hideForRoles?.includes(roleName)) return false;
+  // Unknown (older API) counts as linked, so the menu only hides when we know there is no staff record.
+  if (item.linkedStaffOnly && user?.hasStaffProfile === false) return false;
   if (item.allStaff) return true;
   if (Array.isArray(item.anyOf) && item.anyOf.length > 0) {
     return item.anyOf.some((perm) => hasPermission(perm));
@@ -284,13 +288,15 @@ function hasMenuAccess(item, hasPermission, roleName) {
 /**
  * Filters the 9 main sidebar menus and their submenus based on the user's permissions.
  * @param {(permissionKey: string) => boolean} hasPermission
+ * @param {string} [roleName]
+ * @param {{ hasStaffProfile?: boolean }} [user]
  */
-export function getVisibleSidebarMenus(hasPermission, roleName) {
+export function getVisibleSidebarMenus(hasPermission, roleName, user) {
   return MAIN_SIDEBAR_MENUS.map((item) => {
     if (item.children) {
-      const visibleChildren = item.children.filter((child) => hasMenuAccess(child, hasPermission, roleName));
+      const visibleChildren = item.children.filter((child) => hasMenuAccess(child, hasPermission, roleName, user));
       return visibleChildren.length > 0 ? { ...item, children: visibleChildren } : null;
     }
-    return hasMenuAccess(item, hasPermission, roleName) ? item : null;
+    return hasMenuAccess(item, hasPermission, roleName, user) ? item : null;
   }).filter(Boolean);
 }

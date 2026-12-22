@@ -178,5 +178,15 @@ describe('Sidebar Navigation Permission Matching', () => {
     assert.deepEqual(manageOnlyMenus.map((m) => m.id), ['staff-hr', 'staff-forum', 'compliance-governance']);
     assert.deepEqual(manageOnlyMenus[2].children.map((c) => c.id), ['policies']);
   });
-});
 
+  it('My Supervisions shows only when the login is linked to a staff record', () => {
+    const childIds = (user) =>
+      getVisibleSidebarMenus(makeHasPermission(ROLE_PERMISSIONS.ADMIN), 'ADMIN', user)
+        .find((m) => m.id === 'staff-hr')
+        .children.map((c) => c.id);
+    assert.ok(!childIds({ hasStaffProfile: false }).includes('my-supervisions'));
+    assert.ok(childIds({ hasStaffProfile: true }).includes('my-supervisions'));
+    // Older API without the flag keeps the menu.
+    assert.ok(childIds({}).includes('my-supervisions'));
+  });
+});

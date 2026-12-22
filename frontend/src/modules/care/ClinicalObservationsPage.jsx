@@ -202,7 +202,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         title={cfg.title}
         description={cfg.description}
         badge={<Badge variant="teal">Clinical Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Observation"><div className="flex items-center gap-2">
+        actions={<CareHeaderActions onAdd={() => { setError(''); setForm((p) => ({ ...p, recordedAt: toLocalDateTimeInput() })); setFormOpen(true); }} addLabel="Add Observation"><div className="flex items-center gap-2">
             {mode === 'clinical' && (
               <Button variant="outline" size="sm" asChild>
                 <Link to="/care/appointments">Clinical Appointments</Link>

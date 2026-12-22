@@ -124,7 +124,7 @@ export function PersonalCarePage() {
         title="Personal Care"
         description="Personal care records, hygiene support, daily living activities, and independence monitoring."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Record"><Button variant="outline" size="sm" asChild>
+        actions={<CareHeaderActions onAdd={() => { setError(''); setForm((p) => ({ ...p, recordedAt: toLocalDateTimeInput() })); setFormOpen(true); }} addLabel="Add Record"><Button variant="outline" size="sm" asChild>
             <Link to="/"><ArrowLeft className="h-4 w-4" /><span>Dashboard</span></Link>
           </Button></CareHeaderActions>}
       />

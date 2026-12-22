@@ -34,6 +34,8 @@ export function sanitizeUser(user, configOverride = {}) {
         }
       : null,
     permissions,
+    // Only set where the staff link was loaded (login/refresh); drives the My Supervisions menu.
+    ...(user.staffProfile !== undefined ? { hasStaffProfile: Boolean(user.staffProfile) } : {}),
   };
 }
 
@@ -69,6 +71,7 @@ async function issueSessionForUser(user, { userAgent, ipAddress }, prisma, confi
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
       include: {
+        staffProfile: { select: { id: true } },
         role: {
           include: {
             permissions: {
@@ -199,6 +202,7 @@ export async function refreshUserSession({ rawRefreshToken, userAgent, ipAddress
     include: {
       user: {
         include: {
+          staffProfile: { select: { id: true } },
           role: {
             include: {
               permissions: {

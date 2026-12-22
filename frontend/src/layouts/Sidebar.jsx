@@ -31,7 +31,7 @@ function SidebarContent({ collapsed, onNavigate }) {
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const visibleMenus = getVisibleSidebarMenus(hasPermission, user?.role?.name);
+  const visibleMenus = getVisibleSidebarMenus(hasPermission, user?.role?.name, user);
   const canManageUsers = hasPermission('users:manage');
   const showAdminSection = canManageUsers;
 

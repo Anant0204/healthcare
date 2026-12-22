@@ -165,7 +165,7 @@ export function FoodNutritionPage() {
         title="Food & Nutrition"
         description="Food & fluid charts, meal records, nutrition monitoring, dietary requirements, and weight tracking."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => { setError(''); setFormOpen(true); }} addLabel="Add Entry"><Button variant="outline" size="sm" asChild>
+        actions={<CareHeaderActions onAdd={() => { setError(''); setForm((p) => ({ ...p, recordedAt: toLocalDateTimeInput() })); setFormOpen(true); }} addLabel="Add Entry"><Button variant="outline" size="sm" asChild>
             <Link to="/">
               <ArrowLeft className="h-4 w-4" />
               <span>Dashboard</span>
