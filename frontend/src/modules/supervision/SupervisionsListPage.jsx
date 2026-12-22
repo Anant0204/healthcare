@@ -4,6 +4,7 @@ import { AlertCircle, ArrowLeft, Eye, Plus } from 'lucide-react';
 import { createSupervision, fetchSupervisions } from '@/services/supervisionService';
 import { fetchStaffById, fetchStaffList } from '@/services/staffService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -239,7 +240,7 @@ export function SupervisionsListPage() {
               </Button>
             )}
             {canManage && !isDemoMode && (
-              <Button size="sm" onClick={() => setShowNewForm((p) => !p)}>
+              <Button size="sm" onClick={() => { setError(''); setShowNewForm(true); }}>
                 <Plus className="h-4 w-4" />
                 <span>New Supervision</span>
               </Button>
@@ -255,15 +256,21 @@ export function SupervisionsListPage() {
         </div>
       )}
 
-      {showNewForm && canManage && !isDemoMode && (
-        <Card>
-          <CardHeader>
-            <CardTitle>New Supervision / Appraisal</CardTitle>
-            <CardDescription>Create as draft, attach documents, and submit for staff acknowledgement.</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Drawer
+        open={showNewForm && canManage && !isDemoMode}
+        onClose={() => setShowNewForm(false)}
+        busy={saving}
+        title="New Supervision / Appraisal"
+        description="Create as draft, attach documents, and submit for staff acknowledgement."
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
             <form onSubmit={handleCreate} className="space-y-4">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {!staffProfileIdParam && (
                   <FormField id="sup-staff" label="Staff Member" required>
                     <Select
@@ -396,9 +403,7 @@ export function SupervisionsListPage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
       <Card>
         <CardHeader>

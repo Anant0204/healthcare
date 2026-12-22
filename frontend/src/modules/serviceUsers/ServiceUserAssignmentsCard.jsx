@@ -8,6 +8,7 @@ import {
 } from '@/services/assignmentService';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Drawer } from '@/components/common/Drawer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -20,6 +21,7 @@ export function ServiceUserAssignmentsCard({ serviceUserId, serviceUserStatus })
   const [selectedWorkerId, setSelectedWorkerId] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -56,6 +58,7 @@ export function ServiceUserAssignmentsCard({ serviceUserId, serviceUserStatus })
     try {
       await createAssignment({ serviceUserId, userId: selectedWorkerId });
       setSuccess('Support worker assigned.');
+      setAssignOpen(false);
       await loadData();
     } catch (err) {
       setError(err.message || 'Could not assign worker.');
@@ -133,11 +136,19 @@ export function ServiceUserAssignmentsCard({ serviceUserId, serviceUserStatus })
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Assigned Support Workers</CardTitle>
-        <CardDescription>
-          Manage support worker access to this service user&apos;s active care plans. Historical assignments are preserved.
-        </CardDescription>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+        <div>
+          <CardTitle>Assigned Support Workers</CardTitle>
+          <CardDescription>
+            Manage support worker access to this service user&apos;s active care plans. Historical assignments are preserved.
+          </CardDescription>
+        </div>
+        {serviceUserStatus !== 'ARCHIVED' && !isDemoMode && (
+          <Button size="sm" onClick={() => { setError(''); setAssignOpen(true); }}>
+            <UserPlus className="h-4 w-4" />
+            <span>Assign Worker</span>
+          </Button>
+        )}
       </CardHeader>
       <CardContent className="space-y-4">
         {error && (
@@ -154,7 +165,19 @@ export function ServiceUserAssignmentsCard({ serviceUserId, serviceUserStatus })
           </div>
         )}
 
-        {serviceUserStatus !== 'ARCHIVED' && (
+        <Drawer
+          open={assignOpen && serviceUserStatus !== 'ARCHIVED'}
+          onClose={() => setAssignOpen(false)}
+          busy={submitting}
+          title={'Assign Support Worker'}
+        >
+          {error && (
+            <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+          {assignOpen && serviceUserStatus !== 'ARCHIVED' && (
           <form onSubmit={handleAssign} className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex-1">
               <Select
@@ -185,7 +208,8 @@ export function ServiceUserAssignmentsCard({ serviceUserId, serviceUserStatus })
               <span>{isDemoMode ? 'Read-Only (Demo)' : 'Assign Worker'}</span>
             </Button>
           </form>
-        )}
+          )}
+        </Drawer>
 
         {loading ? (
           <p className="text-sm text-slate-500">Loading assignments...</p>

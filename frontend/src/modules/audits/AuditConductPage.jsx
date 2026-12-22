@@ -9,6 +9,7 @@ import {
   fetchAuditById,
 } from '@/services/auditService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -42,6 +43,7 @@ export function AuditConductPage() {
   const [newQSection, setNewQSection] = useState('');
   const [newQText, setNewQText] = useState('');
   const [addingQ, setAddingQ] = useState(false);
+  const [questionFormOpen, setQuestionFormOpen] = useState(false);
 
   const [findingAnswer, setFindingAnswer] = useState(null);
   const [findingSeverity, setFindingSeverity] = useState('MEDIUM');
@@ -124,6 +126,7 @@ export function AuditConductPage() {
         questionText: newQText.trim(),
       });
       setNewQText('');
+      setQuestionFormOpen(false);
       await loadAudit();
     } catch (err) {
       setError(err.message || 'Unable to add question.');
@@ -193,6 +196,12 @@ export function AuditConductPage() {
                 <span>Back to Audit</span>
               </Link>
             </Button>
+            {!isLocked && (
+              <Button variant="outline" size="sm" onClick={() => { setError(''); setQuestionFormOpen(true); }}>
+                <Plus className="h-4 w-4" />
+                <span>Add Custom Question</span>
+              </Button>
+            )}
             {!isLocked && (
               <Button size="sm" onClick={handleComplete} disabled={completing}>
                 <CheckCircle2 className="h-4 w-4" />
@@ -325,12 +334,18 @@ export function AuditConductPage() {
         })
       )}
 
-      {findingAnswer && !isLocked && (
-        <Card className="border-red-200 bg-red-50/40">
-          <CardHeader>
-            <CardTitle className="text-base">Raise Finding for: {findingAnswer.questionText}</CardTitle>
-          </CardHeader>
-          <CardContent>
+      <Drawer
+        open={Boolean(findingAnswer) && !isLocked}
+        onClose={() => setFindingAnswer(null)}
+        busy={false}
+        title={`Raise Finding for: ${findingAnswer?.questionText || ''}`}
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
             <form onSubmit={handleRaiseFinding} className="space-y-3">
               <FormField id="rf-sev" label="Severity" required>
                 <Select id="rf-sev" value={findingSeverity} onChange={(e) => setFindingSeverity(e.target.value)}>
@@ -360,17 +375,21 @@ export function AuditConductPage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
-      {!isLocked && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Add Custom Question to This Audit</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleAddQuestion} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <Drawer
+        open={questionFormOpen && !isLocked}
+        onClose={() => setQuestionFormOpen(false)}
+        busy={addingQ}
+        title="Add Custom Question to This Audit"
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
+            <form onSubmit={handleAddQuestion} className="grid grid-cols-1 gap-3">
               <Input
                 value={newQSection}
                 onChange={(e) => setNewQSection(e.target.value)}
@@ -392,9 +411,7 @@ export function AuditConductPage() {
                 <span>{addingQ ? 'Adding...' : 'Add Question'}</span>
               </Button>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -11,7 +11,6 @@ import {
   Plus,
   Search,
   Trash2,
-  X,
 } from 'lucide-react';
 import {
   createTrainingCourse,
@@ -30,6 +29,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
+import { Drawer } from '@/components/common/Drawer';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -107,8 +107,6 @@ export function TrainingPage() {
   const [courseFieldErrors, setCourseFieldErrors] = useState({});
   const [submittingCourse, setSubmittingCourse] = useState(false);
   const [pendingCourseFiles, setPendingCourseFiles] = useState([]);
-  const courseFormRef = useRef(null);
-  const courseFilesRef = useRef(null);
 
   // Record form
   const [showRecordForm, setShowRecordForm] = useState(false);
@@ -117,26 +115,6 @@ export function TrainingPage() {
   const [recordFieldErrors, setRecordFieldErrors] = useState({});
   const [submittingRecord, setSubmittingRecord] = useState(false);
   const [pendingRecordFiles, setPendingRecordFiles] = useState([]);
-  const recordFormRef = useRef(null);
-  const recordFilesRef = useRef(null);
-
-  // Forms and file panels open above/below long tables: bring them into view when opened.
-  useEffect(() => {
-    if (showCourseForm) courseFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [showCourseForm, editingCourseId]);
-  useEffect(() => {
-    if (showRecordForm) recordFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [showRecordForm, editingRecordId]);
-  useEffect(() => {
-    if (selectedCourseForFiles && !showCourseForm) {
-      courseFilesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [selectedCourseForFiles?.id]);
-  useEffect(() => {
-    if (selectedRecordForFiles && !showRecordForm) {
-      recordFilesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [selectedRecordForFiles?.id]);
 
   const loadAll = async () => {
     setLoading(true);
@@ -246,7 +224,6 @@ export function TrainingPage() {
     if (Object.keys(errs).length > 0) {
       setCourseFieldErrors(errs);
       setError('Please fix the highlighted fields in the course form.');
-      courseFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -351,7 +328,6 @@ export function TrainingPage() {
     if (Object.keys(errs).length > 0) {
       setRecordFieldErrors(errs);
       setError('Please fix the highlighted fields in the training record form.');
-      recordFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -443,9 +419,7 @@ export function TrainingPage() {
       header: 'Actions',
       render: (row) => (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() =>
-              setSelectedCourseForFiles((cur) => (cur?.id === row.id && !showCourseForm ? null : row))
-            }>
+          <Button variant="outline" size="sm" onClick={() => setSelectedCourseForFiles(row)}>
             <span>Files</span>
           </Button>
           {canManage && !isDemoMode ? (
@@ -547,9 +521,7 @@ export function TrainingPage() {
       header: 'Actions',
       render: (row) => (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() =>
-              setSelectedRecordForFiles((cur) => (cur?.id === row.id && !showRecordForm ? null : row))
-            }>
+          <Button variant="outline" size="sm" onClick={() => setSelectedRecordForFiles(row)}>
             <span>Certificates</span>
           </Button>
           {canManage && !isDemoMode ? (
@@ -701,121 +673,123 @@ export function TrainingPage() {
             </Button>
           </form>
 
-          {showCourseForm && (
-            <form
-              ref={courseFormRef}
-              onSubmit={handleCourseSubmit}
-              className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4"
-            >
-              <p className="text-sm font-semibold text-navy-900">
-                {editingCourseId ? 'Edit Training Course' : 'Create Training Course'}
-              </p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField id="courseCode" label="Course Code" required error={courseFieldErrors.code}>
-                  <Input
-                    id="courseCode"
-                    value={courseForm.code}
-                    onChange={(e) => setCourseForm((p) => ({ ...p, code: e.target.value }))}
-                    disabled={Boolean(editingCourseId) || submittingCourse}
-                    placeholder="TRN-001"
-                  />
-                </FormField>
-                <FormField id="courseTitle" label="Title" required error={courseFieldErrors.title}>
-                  <Input
-                    id="courseTitle"
-                    value={courseForm.title}
-                    onChange={(e) => setCourseForm((p) => ({ ...p, title: e.target.value }))}
-                  />
-                </FormField>
-                <FormField id="courseCat" label="Category" error={courseFieldErrors.category}>
-                  <Input
-                    id="courseCat"
-                    value={courseForm.category}
-                    onChange={(e) => setCourseForm((p) => ({ ...p, category: e.target.value }))}
-                    placeholder="Mandatory / Clinical"
-                  />
-                </FormField>
-                <FormField
-                  id="courseValidity"
-                  label="Validity (Months)"
-                  error={courseFieldErrors.validityMonths}
+          <Drawer
+            open={showCourseForm || Boolean(selectedCourseForFiles)}
+            onClose={closeCourseForm}
+            busy={submittingCourse}
+            title={showCourseForm ? (editingCourseId ? 'Edit Training Course' : 'Create Training Course') : `Course Documents: ${selectedCourseForFiles?.title || ''}`}
+          >
+            <div className="space-y-6">
+              {showCourseForm && (
+                <form
+                  onSubmit={handleCourseSubmit}
+                  className="space-y-4"
                 >
-                  <Input
-                    id="courseValidity"
-                    type="number"
-                    min="1"
-                    max="120"
-                    value={courseForm.validityMonths}
-                    onChange={(e) =>
-                      setCourseForm((p) => ({ ...p, validityMonths: e.target.value }))
-                    }
+                  {error && (
+                    <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField id="courseCode" label="Course Code" required error={courseFieldErrors.code}>
+                      <Input
+                        id="courseCode"
+                        value={courseForm.code}
+                        onChange={(e) => setCourseForm((p) => ({ ...p, code: e.target.value }))}
+                        disabled={Boolean(editingCourseId) || submittingCourse}
+                        placeholder="TRN-001"
+                      />
+                    </FormField>
+                    <FormField id="courseTitle" label="Title" required error={courseFieldErrors.title}>
+                      <Input
+                        id="courseTitle"
+                        value={courseForm.title}
+                        onChange={(e) => setCourseForm((p) => ({ ...p, title: e.target.value }))}
+                      />
+                    </FormField>
+                    <FormField id="courseCat" label="Category" error={courseFieldErrors.category}>
+                      <Input
+                        id="courseCat"
+                        value={courseForm.category}
+                        onChange={(e) => setCourseForm((p) => ({ ...p, category: e.target.value }))}
+                        placeholder="Mandatory / Clinical"
+                      />
+                    </FormField>
+                    <FormField
+                      id="courseValidity"
+                      label="Validity (Months)"
+                      error={courseFieldErrors.validityMonths}
+                    >
+                      <Input
+                        id="courseValidity"
+                        type="number"
+                        min="1"
+                        max="120"
+                        value={courseForm.validityMonths}
+                        onChange={(e) =>
+                          setCourseForm((p) => ({ ...p, validityMonths: e.target.value }))
+                        }
+                      />
+                    </FormField>
+                    <div className="flex items-center gap-4 pt-6">
+                      <label className="flex items-center gap-2 text-sm text-navy-900">
+                        <input
+                          type="checkbox"
+                          checked={courseForm.isMandatory}
+                          onChange={(e) =>
+                            setCourseForm((p) => ({ ...p, isMandatory: e.target.checked }))
+                          }
+                        />
+                        Mandatory
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-navy-900">
+                        <input
+                          type="checkbox"
+                          checked={courseForm.isActive}
+                          onChange={(e) =>
+                            setCourseForm((p) => ({ ...p, isActive: e.target.checked }))
+                          }
+                        />
+                        Active
+                      </label>
+                    </div>
+                  </div>
+                  <PendingFilePicker
+                    id="course-pending-files"
+                    label={editingCourseId ? 'Add more course documents' : 'Course documents'}
+                    multiple
+                    files={pendingCourseFiles}
+                    onChange={setPendingCourseFiles}
+                    disabled={submittingCourse}
+                    helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
                   />
-                </FormField>
-                <div className="flex items-center gap-4 pt-6">
-                  <label className="flex items-center gap-2 text-sm text-navy-900">
-                    <input
-                      type="checkbox"
-                      checked={courseForm.isMandatory}
-                      onChange={(e) =>
-                        setCourseForm((p) => ({ ...p, isMandatory: e.target.checked }))
-                      }
-                    />
-                    Mandatory
-                  </label>
-                  <label className="flex items-center gap-2 text-sm text-navy-900">
-                    <input
-                      type="checkbox"
-                      checked={courseForm.isActive}
-                      onChange={(e) =>
-                        setCourseForm((p) => ({ ...p, isActive: e.target.checked }))
-                      }
-                    />
-                    Active
-                  </label>
-                </div>
-              </div>
-              <PendingFilePicker
-                id="course-pending-files"
-                label={editingCourseId ? 'Add more course documents' : 'Course documents'}
-                multiple
-                files={pendingCourseFiles}
-                onChange={setPendingCourseFiles}
-                disabled={submittingCourse}
-                helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
-              />
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={closeCourseForm}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm" disabled={submittingCourse}>
-                  {submittingCourse ? 'Saving...' : editingCourseId ? 'Save Course' : 'Create Course'}
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {selectedCourseForFiles && (
-            <div ref={courseFilesRef} className="space-y-2 scroll-mt-4">
-              <div className="flex justify-end">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedCourseForFiles(null)}>
-                  <X className="h-3.5 w-3.5" />
-                  <span>Close files</span>
-                </Button>
-              </div>
-              <AttachmentsPanel
-                key={selectedCourseForFiles.id}
-                entityType="TRAINING_COURSE"
-                entityId={selectedCourseForFiles.id}
-                title={`Course Documents: ${selectedCourseForFiles.title}`}
-                canEdit={canManage && !isDemoMode}
-              />
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={closeCourseForm}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm" disabled={submittingCourse}>
+                      {submittingCourse ? 'Saving...' : editingCourseId ? 'Save Course' : 'Create Course'}
+                    </Button>
+                  </div>
+                </form>
+              )}
+              {selectedCourseForFiles && (
+                <AttachmentsPanel
+                  key={selectedCourseForFiles.id}
+                  entityId={selectedCourseForFiles.id}
+                  entityType="TRAINING_COURSE"
+                  title={editingCourseId ? 'Existing course documents' : `Course Documents: ${selectedCourseForFiles.title}`}
+                  canEdit={canManage && !isDemoMode}
+                />
+              )}
             </div>
-          )}
+          </Drawer>
 
           {loading ? (
             <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
@@ -904,193 +878,195 @@ export function TrainingPage() {
             </Select>
           </div>
 
-          {showRecordForm && (
-            <form
-              ref={recordFormRef}
-              onSubmit={handleRecordSubmit}
-              className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4"
-            >
-              <p className="text-sm font-semibold text-navy-900">
-                {editingRecordId ? 'Update Training Record' : 'Assign Staff Training'}
-              </p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <FormField id="recStaff" label="Staff Member" required error={recordFieldErrors.staffId}>
-                  <Select
-                    id="recStaff"
-                    value={recordForm.staffId}
-                    onChange={(e) => setRecordForm((p) => ({ ...p, staffId: e.target.value }))}
-                    disabled={Boolean(editingRecordId)}
-                  >
-                    <option value="">Select staff member...</option>
-                    {staffOptions.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.firstName} {s.lastName} ({s.employeeCode})
-                      </option>
-                    ))}
-                  </Select>
-                </FormField>
-                <FormField id="recCourse" label="Course" required error={recordFieldErrors.courseId}>
-                  <Select
-                    id="recCourse"
-                    value={recordForm.courseId}
-                    onChange={(e) => setRecordForm((p) => ({ ...p, courseId: e.target.value }))}
-                    disabled={Boolean(editingRecordId)}
-                  >
-                    <option value="">Select active course...</option>
-                    {courses
-                      .filter((c) => c.isActive || c.id === recordForm.courseId)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.title} ({c.code})
-                        </option>
-                      ))}
-                  </Select>
-                </FormField>
-                <FormField id="recStatus" label="Status" required error={recordFieldErrors.status}>
-                  <Select
-                    id="recStatus"
-                    value={recordForm.status}
-                    onChange={(e) => {
-                      const nextStatus = e.target.value;
-                      setRecordForm((p) => ({
-                        ...p,
-                        status: nextStatus,
-                        ...(nextStatus === 'SCHEDULED' || nextStatus === 'CANCELLED'
-                          ? { completedDate: '' }
-                          : {}),
-                      }));
-                    }}
-                  >
-                    <option value="SCHEDULED">SCHEDULED</option>
-                    <option value="COMPLETED">COMPLETED</option>
-                    <option value="EXPIRED">EXPIRED</option>
-                    <option value="CANCELLED">CANCELLED</option>
-                  </Select>
-                </FormField>
-                <FormField
-                  id="recScheduled"
-                  label="Scheduled Date"
-                  required={recordForm.status === 'SCHEDULED'}
-                  error={recordFieldErrors.scheduledDate}
+          <Drawer
+            open={showRecordForm || Boolean(selectedRecordForFiles)}
+            onClose={closeRecordForm}
+            busy={submittingRecord}
+            title={showRecordForm ? (editingRecordId ? 'Update Training Record' : 'Assign Staff Training') : `Training Certificates: ${selectedRecordForFiles?.staff?.firstName || ''} ${selectedRecordForFiles?.staff?.lastName || ''} (${selectedRecordForFiles?.course?.code || ''})`}
+          >
+            <div className="space-y-6">
+              {showRecordForm && (
+                <form
+                  onSubmit={handleRecordSubmit}
+                  className="space-y-4"
                 >
-                  <Input
-                    id="recScheduled"
-                    type="date"
-                    value={recordForm.scheduledDate}
-                    onChange={(e) =>
-                      setRecordForm((p) => ({ ...p, scheduledDate: e.target.value }))
-                    }
+                  {error && (
+                    <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField id="recStaff" label="Staff Member" required error={recordFieldErrors.staffId}>
+                      <Select
+                        id="recStaff"
+                        value={recordForm.staffId}
+                        onChange={(e) => setRecordForm((p) => ({ ...p, staffId: e.target.value }))}
+                        disabled={Boolean(editingRecordId)}
+                      >
+                        <option value="">Select staff member...</option>
+                        {staffOptions.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.firstName} {s.lastName} ({s.employeeCode})
+                          </option>
+                        ))}
+                      </Select>
+                    </FormField>
+                    <FormField id="recCourse" label="Course" required error={recordFieldErrors.courseId}>
+                      <Select
+                        id="recCourse"
+                        value={recordForm.courseId}
+                        onChange={(e) => setRecordForm((p) => ({ ...p, courseId: e.target.value }))}
+                        disabled={Boolean(editingRecordId)}
+                      >
+                        <option value="">Select active course...</option>
+                        {courses
+                          .filter((c) => c.isActive || c.id === recordForm.courseId)
+                          .map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.title} ({c.code})
+                            </option>
+                          ))}
+                      </Select>
+                    </FormField>
+                    <FormField id="recStatus" label="Status" required error={recordFieldErrors.status}>
+                      <Select
+                        id="recStatus"
+                        value={recordForm.status}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value;
+                          setRecordForm((p) => ({
+                            ...p,
+                            status: nextStatus,
+                            ...(nextStatus === 'SCHEDULED' || nextStatus === 'CANCELLED'
+                              ? { completedDate: '' }
+                              : {}),
+                          }));
+                        }}
+                      >
+                        <option value="SCHEDULED">SCHEDULED</option>
+                        <option value="COMPLETED">COMPLETED</option>
+                        <option value="EXPIRED">EXPIRED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                      </Select>
+                    </FormField>
+                    <FormField
+                      id="recScheduled"
+                      label="Scheduled Date"
+                      required={recordForm.status === 'SCHEDULED'}
+                      error={recordFieldErrors.scheduledDate}
+                    >
+                      <Input
+                        id="recScheduled"
+                        type="date"
+                        value={recordForm.scheduledDate}
+                        onChange={(e) =>
+                          setRecordForm((p) => ({ ...p, scheduledDate: e.target.value }))
+                        }
+                      />
+                    </FormField>
+                    <FormField
+                      id="recCompleted"
+                      label="Completed Date"
+                      required={recordForm.status === 'COMPLETED' || recordForm.status === 'EXPIRED'}
+                      error={recordFieldErrors.completedDate}
+                    >
+                      <Input
+                        id="recCompleted"
+                        type="date"
+                        value={recordForm.completedDate}
+                        disabled={recordForm.status === 'SCHEDULED' || recordForm.status === 'CANCELLED'}
+                        onChange={(e) =>
+                          setRecordForm((p) => ({ ...p, completedDate: e.target.value }))
+                        }
+                      />
+                    </FormField>
+                    <FormField
+                      id="recExpiry"
+                      label="Expiry Date"
+                      required={recordForm.status === 'EXPIRED'}
+                      error={recordFieldErrors.expiryDate}
+                    >
+                      <Input
+                        id="recExpiry"
+                        type="date"
+                        value={recordForm.expiryDate}
+                        onChange={(e) => setRecordForm((p) => ({ ...p, expiryDate: e.target.value }))}
+                      />
+                    </FormField>
+                    <FormField id="recProvider" label="Provider" error={recordFieldErrors.provider}>
+                      <Input
+                        id="recProvider"
+                        value={recordForm.provider}
+                        onChange={(e) => setRecordForm((p) => ({ ...p, provider: e.target.value }))}
+                      />
+                    </FormField>
+                    <FormField
+                      id="recCert"
+                      label="Certificate Ref"
+                      error={recordFieldErrors.certificateRef}
+                    >
+                      <Input
+                        id="recCert"
+                        value={recordForm.certificateRef}
+                        onChange={(e) =>
+                          setRecordForm((p) => ({ ...p, certificateRef: e.target.value }))
+                        }
+                      />
+                    </FormField>
+                  </div>
+                  <FormField id="recNotes" label="Notes" error={recordFieldErrors.notes}>
+                    <Textarea
+                      id="recNotes"
+                      rows={2}
+                      value={recordForm.notes}
+                      onChange={(e) => setRecordForm((p) => ({ ...p, notes: e.target.value }))}
+                    />
+                  </FormField>
+                  <PendingFilePicker
+                    id="record-pending-files"
+                    label={editingRecordId ? 'Add more certificates' : 'Certificates'}
+                    multiple
+                    files={pendingRecordFiles}
+                    onChange={setPendingRecordFiles}
+                    disabled={submittingRecord}
+                    helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
                   />
-                </FormField>
-                <FormField
-                  id="recCompleted"
-                  label="Completed Date"
-                  required={recordForm.status === 'COMPLETED' || recordForm.status === 'EXPIRED'}
-                  error={recordFieldErrors.completedDate}
-                >
-                  <Input
-                    id="recCompleted"
-                    type="date"
-                    value={recordForm.completedDate}
-                    disabled={recordForm.status === 'SCHEDULED' || recordForm.status === 'CANCELLED'}
-                    onChange={(e) =>
-                      setRecordForm((p) => ({ ...p, completedDate: e.target.value }))
-                    }
-                  />
-                </FormField>
-                <FormField
-                  id="recExpiry"
-                  label="Expiry Date"
-                  required={recordForm.status === 'EXPIRED'}
-                  error={recordFieldErrors.expiryDate}
-                >
-                  <Input
-                    id="recExpiry"
-                    type="date"
-                    value={recordForm.expiryDate}
-                    onChange={(e) => setRecordForm((p) => ({ ...p, expiryDate: e.target.value }))}
-                  />
-                </FormField>
-                <FormField id="recProvider" label="Provider" error={recordFieldErrors.provider}>
-                  <Input
-                    id="recProvider"
-                    value={recordForm.provider}
-                    onChange={(e) => setRecordForm((p) => ({ ...p, provider: e.target.value }))}
-                  />
-                </FormField>
-                <FormField
-                  id="recCert"
-                  label="Certificate Ref"
-                  error={recordFieldErrors.certificateRef}
-                >
-                  <Input
-                    id="recCert"
-                    value={recordForm.certificateRef}
-                    onChange={(e) =>
-                      setRecordForm((p) => ({ ...p, certificateRef: e.target.value }))
-                    }
-                  />
-                </FormField>
-              </div>
-              <FormField id="recNotes" label="Notes" error={recordFieldErrors.notes}>
-                <Textarea
-                  id="recNotes"
-                  rows={2}
-                  value={recordForm.notes}
-                  onChange={(e) => setRecordForm((p) => ({ ...p, notes: e.target.value }))}
+                  <div className="flex justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={closeRecordForm}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" size="sm" disabled={submittingRecord}>
+                      {submittingRecord
+                        ? 'Saving...'
+                        : editingRecordId
+                          ? 'Save Record'
+                          : 'Create Record'}
+                    </Button>
+                  </div>
+                </form>
+              )}
+              {selectedRecordForFiles && (
+                <AttachmentsPanel
+                  key={selectedRecordForFiles.id}
+                  entityId={selectedRecordForFiles.id}
+                  entityType="TRAINING_RECORD"
+                  title={editingRecordId ? 'Existing certificates' : 'Certificates'}
+                  defaultCategory="CERTIFICATE"
+                  categories={[
+                    { value: 'CERTIFICATE', label: 'Certificate' },
+                    { value: 'GENERAL', label: 'General' },
+                  ]}
+                  canEdit={canManage && !isDemoMode}
                 />
-              </FormField>
-              <PendingFilePicker
-                id="record-pending-files"
-                label={editingRecordId ? 'Add more certificates' : 'Certificates'}
-                multiple
-                files={pendingRecordFiles}
-                onChange={setPendingRecordFiles}
-                disabled={submittingRecord}
-                helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
-              />
-              <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={closeRecordForm}
-                >
-                  Cancel
-                </Button>
-                <Button type="submit" size="sm" disabled={submittingRecord}>
-                  {submittingRecord
-                    ? 'Saving...'
-                    : editingRecordId
-                      ? 'Save Record'
-                      : 'Create Record'}
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {selectedRecordForFiles && (
-            <div ref={recordFilesRef} className="space-y-2 scroll-mt-4">
-              <div className="flex justify-end">
-                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedRecordForFiles(null)}>
-                  <X className="h-3.5 w-3.5" />
-                  <span>Close certificates</span>
-                </Button>
-              </div>
-              <AttachmentsPanel
-                key={selectedRecordForFiles.id}
-                entityType="TRAINING_RECORD"
-                entityId={selectedRecordForFiles.id}
-                title={`Training Certificates: ${selectedRecordForFiles.staff?.firstName || ''} ${selectedRecordForFiles.staff?.lastName || ''} (${selectedRecordForFiles.course?.code || ''})`}
-                defaultCategory="CERTIFICATE"
-                categories={[
-                  { value: 'CERTIFICATE', label: 'Certificate' },
-                  { value: 'GENERAL', label: 'General' },
-                ]}
-                canEdit={canManage && !isDemoMode}
-              />
+              )}
             </div>
-          )}
+          </Drawer>
 
           {loading ? (
             <div className="h-24 animate-pulse rounded-lg bg-slate-100" />

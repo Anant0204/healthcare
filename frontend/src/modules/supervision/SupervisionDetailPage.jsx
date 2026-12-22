@@ -8,6 +8,7 @@ import {
   updateSupervision,
 } from '@/services/supervisionService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +39,7 @@ export function SupervisionDetailPage() {
   const [filesVersion, setFilesVersion] = useState(0);
 
   const [hasRead, setHasRead] = useState(false);
+  const [ackOpen, setAckOpen] = useState(false);
   const [staffAgrees, setStaffAgrees] = useState(true);
   const [staffComments, setStaffComments] = useState('');
 
@@ -162,10 +164,16 @@ export function SupervisionDetailPage() {
                 <span>Back</span>
               </Link>
             </Button>
+            {record?.status === 'SUBMITTED' && isOwner && !isDemoMode && (
+              <Button size="sm" onClick={() => { setError(''); setAckOpen(true); }}>
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Acknowledge</span>
+              </Button>
+            )}
             {canManage && !isDemoMode && record?.status === 'DRAFT' && (
               <>
-                <Button variant="outline" size="sm" onClick={() => setEditMode((p) => !p)}>
-                  {editMode ? 'Cancel Edit' : 'Edit Draft'}
+                <Button variant="outline" size="sm" onClick={() => { setError(''); setEditMode(true); }}>
+                  Edit Draft
                 </Button>
                 <Button size="sm" onClick={handleSubmit} disabled={saving}>
                   <Send className="h-4 w-4" />
@@ -202,14 +210,20 @@ export function SupervisionDetailPage() {
         <div className="h-48 animate-pulse rounded-xl bg-slate-100" />
       ) : record ? (
         <>
-          {editMode && record.status === 'DRAFT' ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Edit Supervision Draft</CardTitle>
-              </CardHeader>
-              <CardContent>
+          <Drawer
+            open={editMode && record.status === 'DRAFT'}
+            onClose={() => setEditMode(false)}
+            busy={saving}
+            title="Edit Supervision Draft"
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
                 <form onSubmit={handleSaveEdit} className="space-y-4">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField id="ed-loc" label="Location">
                       <Input
                         id="ed-loc"
@@ -275,9 +289,8 @@ export function SupervisionDetailPage() {
                     {saving ? 'Saving...' : 'Save Changes'}
                   </Button>
                 </form>
-              </CardContent>
-            </Card>
-          ) : (
+          </Drawer>
+
             <Card>
               <CardHeader>
                 <CardTitle>Session Summary</CardTitle>
@@ -318,17 +331,20 @@ export function SupervisionDetailPage() {
                 )}
               </CardContent>
             </Card>
-          )}
 
-          {record.status === 'SUBMITTED' && isOwner && !isDemoMode && (
-            <Card className="border-amber-200 bg-amber-50/40">
-              <CardHeader>
-                <CardTitle>Staff Acknowledgement Form</CardTitle>
-                <CardDescription>
-                  Please review this supervision record and submit your acknowledgement.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+          <Drawer
+            open={ackOpen && record.status === 'SUBMITTED' && isOwner && !isDemoMode}
+            onClose={() => setAckOpen(false)}
+            busy={saving}
+            title="Staff Acknowledgement Form"
+            description="Please review this supervision record and submit your acknowledgement."
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
                 <form onSubmit={handleAcknowledge} className="space-y-4">
                   <label className="flex items-center gap-2 text-sm font-medium text-navy-900 cursor-pointer">
                     <input
@@ -379,9 +395,7 @@ export function SupervisionDetailPage() {
                     {saving ? 'Submitting...' : 'Submit Acknowledgement'}
                   </Button>
                 </form>
-              </CardContent>
-            </Card>
-          )}
+          </Drawer>
 
           {record.status === 'ACKNOWLEDGED' && (
             <Card>

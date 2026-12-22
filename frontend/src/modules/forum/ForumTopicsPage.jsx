@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, MessagesSquare, Plus } from 'lucide-react';
 import { createForumTopic, fetchForumDepartments, fetchForumTopics } from '@/services/forumService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Drawer } from '@/components/common/Drawer';
 import { FormField } from '@/components/forms/FormField';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -55,11 +56,7 @@ function NewTopicForm({ onCancel }) {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>New Topic</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <Drawer open onClose={onCancel} busy={submitting} title="New Topic">
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && <ErrorNotice>{error}</ErrorNotice>}
           <FormField id="topic-title" label="Title" required>
@@ -116,8 +113,7 @@ function NewTopicForm({ onCancel }) {
             </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+    </Drawer>
   );
 }
 
@@ -184,8 +180,7 @@ export function ForumTopicsPage() {
         description="Ask questions, share updates and talk with the whole team."
         badge={<LiveBadge connected={connected} />}
         actions={
-          !isDemoMode &&
-          !showForm && (
+          !isDemoMode && (
             <Button onClick={() => setShowForm(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               <span>New Topic</span>

@@ -7,6 +7,7 @@ import {
 } from '@/services/keyWorkerReportService';
 import { fetchAuthorisedServiceUsers } from '@/services/careService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -169,7 +170,7 @@ export function KeyWorkerReportsPage() {
         actions={
           canCreate &&
           !isDemoMode && (
-            <Button size="sm" onClick={() => setShowNew((p) => !p)}>
+            <Button size="sm" onClick={() => { setError(''); setShowNew(true); }}>
               <Plus className="h-4 w-4" />
               <span>New Report</span>
             </Button>
@@ -184,13 +185,19 @@ export function KeyWorkerReportsPage() {
         </div>
       )}
 
-      {showNew && canCreate && !isDemoMode && (
-        <Card>
-          <CardHeader>
-            <CardTitle>New Key Worker Report</CardTitle>
-            <CardDescription>Create a draft report for an assigned service user.</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Drawer
+        open={showNew && canCreate && !isDemoMode}
+        onClose={() => setShowNew(false)}
+        busy={saving}
+        title="New Key Worker Report"
+        description="Create a draft report for an assigned service user."
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField id="kwr-su" label="Service User" required>
@@ -300,9 +307,7 @@ export function KeyWorkerReportsPage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
       <Card>
         <CardHeader>

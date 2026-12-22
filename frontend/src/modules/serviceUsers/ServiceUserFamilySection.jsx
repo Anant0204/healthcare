@@ -21,6 +21,7 @@ import {
 } from '@/modules/family/FamilyActionLinkBanner';
 import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Drawer } from '@/components/common/Drawer';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -50,6 +51,9 @@ export function ServiceUserFamilySection({ serviceUserId }) {
   const [success, setSuccess] = useState('');
   const [inviteInfo, setInviteInfo] = useState(null);
   const [consentOpenFor, setConsentOpenFor] = useState(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  const [docUploadOpen, setDocUploadOpen] = useState(false);
   const [consentForm, setConsentForm] = useState({
     consentStatus: 'GRANTED',
     capacityStatus: 'HAS_CAPACITY',
@@ -113,6 +117,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
         });
       }
       setInviteForm({ firstName: '', lastName: '', email: '', relationshipType: 'NEXT_OF_KIN' });
+      setInviteOpen(false);
       await loadLinks();
     } catch (err) {
       setError(err.message || 'Could not create family link.');
@@ -208,6 +213,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
       await staffCreateCareUpdate(serviceUserId, { ...updateForm, publishNow: true });
       setSuccess('Family Care Update published.');
       setUpdateForm({ title: '', summaryText: '', wellbeingMood: '' });
+      setUpdateOpen(false);
     } catch (err) {
       setError(err.message || 'Could not publish family update.');
     }
@@ -223,14 +229,37 @@ export function ServiceUserFamilySection({ serviceUserId }) {
         <CardDescription>
           Manage authorised family links, verify consent/legal authority, control per-module sharing (default deny), and publish curated updates.
         </CardDescription>
+        {canEdit && !isDemoMode && (
+          <div className="flex flex-wrap gap-2 pt-2">
+            <Button size="sm" onClick={() => { setError(''); setInviteOpen(true); }}>
+              <Plus className="h-4 w-4" />
+              <span>Invite Family</span>
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => { setError(''); setUpdateOpen(true); }}>
+              <span>Publish Family Update</span>
+            </Button>
+          </div>
+        )}
       </CardHeader>
       <CardContent className="space-y-6">
         {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"><AlertCircle className="h-4 w-4 shrink-0 mt-0.5" /><span>{error}</span></div>}
         {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-800"><CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" /><span>{success}</span></div>}
         <FamilyActionLinkBanner linkInfo={inviteInfo} onDismiss={() => setInviteInfo(null)} />
 
-        {canEdit && (
-          <form onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-5 items-end border-b border-slate-200 pb-4">
+        <Drawer
+          open={inviteOpen && canEdit}
+          onClose={() => setInviteOpen(false)}
+          busy={false}
+          title={'Invite Family Member'}
+        >
+          {error && (
+            <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+          {inviteOpen && canEdit && (
+          <form onSubmit={handleInvite} className="grid grid-cols-1 gap-3 sm:grid-cols-2 items-end">
             <FormField id="fl-fn" label="First Name" required><Input id="fl-fn" value={inviteForm.firstName} onChange={(e) => setInviteForm({ ...inviteForm, firstName: e.target.value })} required /></FormField>
             <FormField id="fl-ln" label="Last Name" required><Input id="fl-ln" value={inviteForm.lastName} onChange={(e) => setInviteForm({ ...inviteForm, lastName: e.target.value })} required /></FormField>
             <FormField id="fl-em" label="Email" required><Input id="fl-em" type="email" value={inviteForm.email} onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })} required /></FormField>
@@ -243,7 +272,8 @@ export function ServiceUserFamilySection({ serviceUserId }) {
             </FormField>
             <Button type="submit" disabled={isDemoMode}><Plus className="h-4 w-4" /><span>Invite Family</span></Button>
           </form>
-        )}
+          )}
+        </Drawer>
 
         <div className="space-y-3">
           {links.length === 0 ? (
@@ -276,8 +306,8 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                         </Button>
                       )}
                       {canEdit && !isDemoMode && (
-                        <Button size="sm" variant="outline" onClick={() => (consentOpenFor === l.id ? setConsentOpenFor(null) : openConsentForm(l))}>
-                          <ShieldCheck className="h-3.5 w-3.5" /><span>{consentOpenFor === l.id ? 'Close Consent' : 'Record Consent'}</span>
+                        <Button size="sm" variant="outline" onClick={() => { setError(''); openConsentForm(l); }}>
+                          <ShieldCheck className="h-3.5 w-3.5" /><span>Record Consent</span>
                         </Button>
                       )}
                     </div>
@@ -296,8 +326,20 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                       </p>
                     </div>
                   )}
-                  {consentOpenFor === l.id && canEdit && !isDemoMode && (
-                    <form onSubmit={(e) => handleSubmitConsent(e, l.id)} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-3">
+                  <Drawer
+                    open={consentOpenFor === l.id && canEdit && !isDemoMode}
+                    onClose={() => setConsentOpenFor(null)}
+                    busy={false}
+                    title={`Record Consent: ${l.familyAccount.firstName} ${l.familyAccount.lastName}`}
+                  >
+                    {error && (
+                      <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <span>{error}</span>
+                      </div>
+                    )}
+                    {consentOpenFor === l.id && canEdit && !isDemoMode && (
+                    <form onSubmit={(e) => handleSubmitConsent(e, l.id)} className="space-y-3">
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <FormField id={`cs-status-${l.id}`} label="Consent Status">
                           <Select id={`cs-status-${l.id}`} value={consentForm.consentStatus} onChange={(e) => setConsentForm({ ...consentForm, consentStatus: e.target.value })}>
@@ -335,7 +377,8 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                         <Button type="submit" size="sm">Save Consent</Button>
                       </div>
                     </form>
-                  )}
+                    )}
+                  </Drawer>
                   <div className="flex flex-wrap gap-1.5">
                     {FAMILY_MODULES.map((mod) => {
                       const enabled = Boolean(l.modulePermissions?.find((p) => p.module === mod)?.canView);
@@ -359,9 +402,20 @@ export function ServiceUserFamilySection({ serviceUserId }) {
           )}
         </div>
 
-        {canEdit && (
-          <form onSubmit={handlePublishUpdate} className="space-y-3 border-t border-slate-200 pt-4">
-            <p className="text-sm font-semibold text-navy-900">Publish Curated Family Care Update</p>
+        <Drawer
+          open={updateOpen && canEdit}
+          onClose={() => setUpdateOpen(false)}
+          busy={false}
+          title={'Publish Curated Family Care Update'}
+        >
+          {error && (
+            <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+          {updateOpen && canEdit && (
+          <form onSubmit={handlePublishUpdate} className="space-y-3">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField id="fu-title" label="Update Title" required><Input id="fu-title" value={updateForm.title} onChange={(e) => setUpdateForm({ ...updateForm, title: e.target.value })} required /></FormField>
               <FormField id="fu-mood" label="Wellbeing Summary"><Input id="fu-mood" value={updateForm.wellbeingMood} onChange={(e) => setUpdateForm({ ...updateForm, wellbeingMood: e.target.value })} placeholder="e.g. Settled & cheerful" /></FormField>
@@ -369,7 +423,8 @@ export function ServiceUserFamilySection({ serviceUserId }) {
             <FormField id="fu-text" label="Approved Family Summary" required><Textarea id="fu-text" rows={2} value={updateForm.summaryText} onChange={(e) => setUpdateForm({ ...updateForm, summaryText: e.target.value })} required /></FormField>
             <Button type="submit" variant="secondary" disabled={isDemoMode}>Publish Family Update</Button>
           </form>
-        )}
+          )}
+        </Drawer>
 
         <div className="space-y-3 border-t border-slate-200 pt-4">
           <p className="text-sm font-semibold text-navy-900">Documents shared with family</p>
@@ -378,7 +433,27 @@ export function ServiceUserFamilySection({ serviceUserId }) {
               File uploads are not set up yet.
             </p>
           )}
-          {canEdit && !docStorageDisabled && (
+          {canEdit && !docStorageDisabled && !isDemoMode && (
+            <div>
+              <Button size="sm" variant="outline" onClick={() => { setError(''); setDocUploadOpen(true); }}>
+                <Upload className="h-4 w-4" />
+                <span>Upload Document</span>
+              </Button>
+            </div>
+          )}
+          <Drawer
+            open={docUploadOpen && canEdit && !docStorageDisabled}
+            onClose={() => setDocUploadOpen(false)}
+            busy={docUploading}
+            title={'Upload Document for Family'}
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            {docUploadOpen && canEdit && !docStorageDisabled && (
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -394,6 +469,7 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                   await staffUploadFamilyDocument(serviceUserId, fd);
                   setDocFile(null);
                   setDocTitle('');
+                  setDocUploadOpen(false);
                   setSuccess('Document uploaded as DRAFT. Publish it when ready for family.');
                   await loadSharedDocs();
                 } catch (err) {
@@ -458,7 +534,8 @@ export function ServiceUserFamilySection({ serviceUserId }) {
                 )}
               </Button>
             </form>
-          )}
+            )}
+          </Drawer>
 
           {sharedDocs.length === 0 ? (
             <p className="text-sm text-slate-500">No family documents uploaded yet.</p>

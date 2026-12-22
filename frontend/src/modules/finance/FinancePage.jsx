@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Plus, PoundSterling } from 'lucide-react';
 import { createFinanceEntry, fetchFinanceEntries } from '@/services/financeService';
 import { fetchServiceUsers } from '@/services/serviceUserService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -28,6 +29,7 @@ export function FinancePage() {
   const [currentBalance, setCurrentBalance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -79,6 +81,7 @@ export function FinancePage() {
       });
       setForm((p) => ({ ...p, description: '', amount: '' }));
       setSuccess('Finance entry recorded.');
+      setFormOpen(false);
       await loadEntries(selectedAccount);
     } catch (err) {
       setError(err.message || 'Unable to record finance entry.');
@@ -141,6 +144,14 @@ export function FinancePage() {
             Current Balance: {formatGbp(currentBalance)}
           </Badge>
         }
+        actions={
+          canManage && !isDemoMode && (
+            <Button size="sm" onClick={() => { setError(''); setFormOpen(true); }}>
+              <Plus className="h-4 w-4" />
+              <span>Add Entry</span>
+            </Button>
+          )
+        }
       />
 
       {error && (
@@ -183,14 +194,20 @@ export function FinancePage() {
         </CardHeader>
       </Card>
 
-      {canManage && !isDemoMode && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Add Entry</CardTitle>
-            <CardDescription>Entries are append-only; add a reverse entry to correct mistakes.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <Drawer
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        busy={submitting}
+        title="Add Finance Entry"
+        description="Entries are append-only; add a reverse entry to correct mistakes."
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField id="fin-date" label="Date" required>
                 <Input
                   id="fin-date"
@@ -233,16 +250,14 @@ export function FinancePage() {
                   placeholder="0.00"
                 />
               </FormField>
-              <div className="sm:col-span-2 lg:col-span-5">
+              <div className="sm:col-span-2">
                 <Button type="submit" disabled={submitting} className="min-h-[44px]">
                   <Plus className="h-4 w-4" />
                   <span>{submitting ? 'Saving...' : 'Add Entry'}</span>
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
       <Card>
         <CardHeader>

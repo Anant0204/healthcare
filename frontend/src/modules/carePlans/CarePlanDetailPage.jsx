@@ -38,6 +38,7 @@ export function CarePlanDetailPage() {
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(location.state?.flash || '');
 
@@ -110,6 +111,13 @@ export function CarePlanDetailPage() {
                 <span>Back</span>
               </Button>
             </Link>
+
+            {canReview && plan.status !== 'ARCHIVED' && !isDemoMode && (
+              <Button variant="outline" size="sm" onClick={() => setReviewOpen(true)}>
+                <History className="h-4 w-4" />
+                <span>Record Review</span>
+              </Button>
+            )}
 
             {canEdit && plan.status !== 'ARCHIVED' && (
               <Link
@@ -249,11 +257,14 @@ export function CarePlanDetailPage() {
       {/* Record Review */}
       {canReview && plan.status !== 'ARCHIVED' && (
         <CarePlanReviewForm
+          open={reviewOpen}
+          onClose={() => setReviewOpen(false)}
           carePlanId={plan.id}
           defaultNextReviewDate={String(plan.nextReviewDate).slice(0, 10)}
           onSuccess={(updated) => {
             setPlan(updated);
             setSuccess('Care plan review recorded.');
+            setReviewOpen(false);
           }}
         />
       )}

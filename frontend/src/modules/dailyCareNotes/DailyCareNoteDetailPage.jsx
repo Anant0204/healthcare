@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, AlertCircle, CheckCircle2, FilePlus2 } from 'lucide-react';
 import { addDailyCareNoteAmendment, fetchDailyCareNoteById } from '@/services/dailyCareNoteService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,6 +23,7 @@ export function DailyCareNoteDetailPage() {
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [amendOpen, setAmendOpen] = useState(false);
   const [error, setError] = useState(location.state?.warningMessage || '');
   const [success, setSuccess] = useState(location.state?.flash || '');
 
@@ -61,6 +63,7 @@ export function DailyCareNoteDetailPage() {
       setAmendmentText('');
       setReason('');
       setSuccess('Amendment appended to care note.');
+      setAmendOpen(false);
     } catch (err) {
       setError(err.message || 'Unable to append amendment.');
     } finally {
@@ -143,9 +146,17 @@ export function DailyCareNoteDetailPage() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Amendments / Corrections ({note.amendments?.length || 0})</CardTitle>
-          <CardDescription>Sequenced append-only corrections preserving original note text.</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>Amendments / Corrections ({note.amendments?.length || 0})</CardTitle>
+            <CardDescription>Sequenced append-only corrections preserving original note text.</CardDescription>
+          </div>
+          {canAmend && !isDemoMode && (
+            <Button size="sm" variant="secondary" onClick={() => { setError(''); setAmendOpen(true); }}>
+              <FilePlus2 className="h-4 w-4" />
+              <span>Append Amendment</span>
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           {!note.amendments?.length ? (
@@ -167,8 +178,20 @@ export function DailyCareNoteDetailPage() {
             </div>
           )}
 
-          {canAmend && (
-            <form onSubmit={handleAmend} className="space-y-3 border-t border-slate-200 pt-4">
+          <Drawer
+            open={amendOpen && canAmend}
+            onClose={() => setAmendOpen(false)}
+            busy={submitting}
+            title={'Append Amendment'}
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            {amendOpen && canAmend && (
+            <form onSubmit={handleAmend} className="space-y-3">
               <FormField id="am-text" label="Amendment Text" required>
                 <Textarea
                   id="am-text"
@@ -194,7 +217,8 @@ export function DailyCareNoteDetailPage() {
                 <span>{isDemoMode ? 'Read-Only (Demo)' : 'Append Amendment'}</span>
               </Button>
             </form>
-          )}
+            )}
+          </Drawer>
         </CardContent>
       </Card>
 

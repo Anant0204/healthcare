@@ -22,6 +22,7 @@ import {
 import { fetchLinkableUsers } from '@/services/staffService';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -471,19 +472,30 @@ export function VacancyDetailPage() {
                 </CardDescription>
               </div>
               {canManage && !isDemoMode && vacancy.status !== 'CLOSED' && (
-                <Button size="sm" onClick={() => setShowAddApplicant((v) => !v)}>
+                <Button size="sm" onClick={() => { setError(''); setShowAddApplicant(true); }}>
                   <Plus className="h-4 w-4" />
                   <span>Add Applicant</span>
                 </Button>
               )}
             </CardHeader>
             <CardContent className="space-y-4">
-              {showAddApplicant && (
+              <Drawer
+                open={showAddApplicant}
+                onClose={() => setShowAddApplicant(false)}
+                busy={submittingApp}
+                title={'Register Applicant'}
+              >
+                {error && (
+                  <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                {showAddApplicant && (
                 <form
                   onSubmit={handleAddApplicant}
-                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4"
+                  className="space-y-4"
                 >
-                  <p className="text-sm font-semibold text-navy-900">Register Applicant</p>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField
                       id="appFirstName"
@@ -547,16 +559,26 @@ export function VacancyDetailPage() {
                     </Button>
                   </div>
                 </form>
-              )}
+                )}
+              </Drawer>
 
-              {stageTarget && (
+              <Drawer
+                open={stageTarget}
+                onClose={() => setStageTarget(null)}
+                busy={false}
+                title={`Update Stage: ${stageTarget?.firstName || ''} ${stageTarget?.lastName || ''}`}
+              >
+                {error && (
+                  <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                {stageTarget && (
                 <form
                   onSubmit={handleStageSubmit}
-                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3"
+                  className="space-y-3"
                 >
-                  <p className="text-sm font-semibold text-navy-900">
-                    Update Stage: {stageTarget.firstName} {stageTarget.lastName}
-                  </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FormField id="stageSelect" label="Stage" required>
                       <Select
@@ -594,18 +616,27 @@ export function VacancyDetailPage() {
                     </Button>
                   </div>
                 </form>
-              )}
+                )}
+              </Drawer>
 
-              {hireTarget && (
+              <Drawer
+                open={hireTarget}
+                onClose={() => setHireTarget(null)}
+                busy={hiring}
+                title={`Hire Applicant & Create Staff Profile: ${hireTarget?.firstName || ''} ${hireTarget?.lastName || ''}`}
+              >
+                {error && (
+                  <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                {hireTarget && (
                 <form
                   onSubmit={handleHireValidate}
-                  className="rounded-xl border border-teal-200 bg-teal-50/50 p-4 space-y-4"
+                  className="space-y-4"
                 >
-                  <p className="text-sm font-semibold text-navy-900">
-                    Hire Applicant & Create Staff Profile: {hireTarget.firstName}{' '}
-                    {hireTarget.lastName}
-                  </p>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField
                       id="hireEmpCode"
                       label="Employee Code"
@@ -730,7 +761,8 @@ export function VacancyDetailPage() {
                     </div>
                   )}
                 </form>
-              )}
+                )}
+              </Drawer>
 
               {vacancy.applicants?.length ? (
                 <ResponsiveTable columns={applicantColumns} data={vacancy.applicants} />

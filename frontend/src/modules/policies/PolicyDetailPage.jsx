@@ -19,6 +19,7 @@ import {
 } from '@/services/policyService';
 import { fetchLinkableUsers, fetchStaffList } from '@/services/staffService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { getAttachmentUrl, listAttachments } from '@/services/attachmentService';
@@ -60,6 +61,7 @@ export function PolicyDetailPage() {
   // Self-service ack confirmation
   const [confirmSelfAck, setConfirmSelfAck] = useState(false);
   const [acknowledging, setAcknowledging] = useState(false);
+  const [adminAckOpen, setAdminAckOpen] = useState(false);
 
   // Admin-recorded ack form
   const [adminSubjectType, setAdminSubjectType] = useState('STAFF');
@@ -161,6 +163,7 @@ export function PolicyDetailPage() {
       setAdminStaffId('');
       setAdminUserId('');
       setSuccessMsg('Administrator-recorded acknowledgement saved.');
+      setAdminAckOpen(false);
       await loadPolicy();
     } catch (err) {
       setError(err.message || 'Unable to record acknowledgement.');
@@ -529,16 +532,32 @@ export function PolicyDetailPage() {
                   ? 'Full staff acknowledgement log including self-service and administrator-recorded entries.'
                   : 'Your personal acknowledgement status for this active policy.'}
               </CardDescription>
+              {canManage && policy.status === 'ACTIVE' && !isDemoMode && (
+                <div className="pt-2">
+                  <Button size="sm" onClick={() => { setError(''); setAdminAckOpen(true); }}>
+                    <span>Record Acknowledgement</span>
+                  </Button>
+                </div>
+              )}
             </CardHeader>
             <CardContent className="space-y-4">
-              {canManage && policy.status === 'ACTIVE' && !isDemoMode && (
+              <Drawer
+                open={adminAckOpen && canManage && policy.status === 'ACTIVE' && !isDemoMode}
+                onClose={() => setAdminAckOpen(false)}
+                busy={acknowledging}
+                title={'Record Acknowledgement on Behalf of Staff'}
+              >
+                {error && (
+                  <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                {adminAckOpen && canManage && policy.status === 'ACTIVE' && !isDemoMode && (
                 <form
                   onSubmit={handleAdminAck}
-                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-3"
+                  className="space-y-3"
                 >
-                  <p className="text-sm font-semibold text-navy-900">
-                    Record Acknowledgement on Behalf of Staff (ADMIN_RECORDED)
-                  </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <FormField id="ackSubjectType" label="Subject Type">
                       <Select
@@ -589,7 +608,8 @@ export function PolicyDetailPage() {
                     </Button>
                   </div>
                 </form>
-              )}
+                )}
+              </Drawer>
 
               {latestVersion?.acknowledgements?.length ? (
                 <ResponsiveTable columns={ackColumns} data={latestVersion.acknowledgements} />

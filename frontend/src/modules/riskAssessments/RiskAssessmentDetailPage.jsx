@@ -18,6 +18,7 @@ import {
   updateRiskControlActionStatus,
 } from '@/services/riskAssessmentService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -55,6 +56,7 @@ export function RiskAssessmentDetailPage() {
   const [actionDueDate, setActionDueDate] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [actionFormOpen, setActionFormOpen] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(location.state?.flash || '');
 
@@ -117,6 +119,7 @@ export function RiskAssessmentDetailPage() {
       setActionDesc('');
       setActionDueDate('');
       setSuccess('Control action added.');
+      setActionFormOpen(false);
     } catch (err) {
       setError(err.message || 'Unable to add control action.');
     } finally {
@@ -267,13 +270,32 @@ export function RiskAssessmentDetailPage() {
 
       {/* Control Actions */}
       <Card>
-        <CardHeader>
-          <CardTitle>Risk Control Actions ({assessment.actions?.length || 0})</CardTitle>
-          <CardDescription>Assigned mitigation actions and completion status.</CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+          <div>
+            <CardTitle>Risk Control Actions ({assessment.actions?.length || 0})</CardTitle>
+            <CardDescription>Assigned mitigation actions and completion status.</CardDescription>
+          </div>
+          {canEdit && assessment.status !== 'ARCHIVED' && !isDemoMode && (
+            <Button size="sm" onClick={() => { setError(''); setActionFormOpen(true); }}>
+              <Plus className="h-4 w-4" />
+              <span>Add Action</span>
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {canEdit && assessment.status !== 'ARCHIVED' && (
-            <form onSubmit={handleAddAction} className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
+          <Drawer
+            open={actionFormOpen}
+            onClose={() => setActionFormOpen(false)}
+            busy={saving}
+            title="Add Control Action"
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            <form onSubmit={handleAddAction} className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
               <FormField id="act-desc" label="Action Description" className="sm:col-span-2" required>
                 <Input
                   id="act-desc"
@@ -314,7 +336,7 @@ export function RiskAssessmentDetailPage() {
                 </Button>
               </div>
             </form>
-          )}
+          </Drawer>
 
           {!assessment.actions?.length ? (
             <p className="text-sm text-slate-500">No control actions recorded.</p>

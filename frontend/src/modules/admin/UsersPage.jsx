@@ -3,6 +3,7 @@ import { UserPlus, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { createUser, fetchRoles, fetchUsers, updateUser } from '@/services/adminService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { Drawer } from '@/components/common/Drawer';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ export function UsersPage() {
     roleId: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
   const [resetTarget, setResetTarget] = useState(null);
 
   const loadData = async () => {
@@ -68,6 +70,7 @@ export function UsersPage() {
     try {
       await createUser(form);
       setSuccess('User account created.');
+      setFormOpen(false);
       setForm((prev) => ({
         ...prev,
         firstName: '',
@@ -150,6 +153,14 @@ export function UsersPage() {
         title="User Management"
         description="Create and manage staff user accounts and role assignments."
         badge={<Badge variant="teal">Admin Area</Badge>}
+        actions={
+          !isDemoMode && (
+            <Button size="sm" onClick={() => { setError(''); setFormOpen(true); }}>
+              <UserPlus className="h-4 w-4" />
+              <span>Create User</span>
+            </Button>
+          )
+        }
       />
 
       {error && (
@@ -166,16 +177,21 @@ export function UsersPage() {
         </div>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Create User Account</CardTitle>
-          <CardDescription>
-            Administrator-only user provisioning. Passwords require 6+ characters with uppercase, lowercase, and a number.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Drawer
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        busy={submitting}
+        title="Create User Account"
+        description="Passwords require 6+ characters with uppercase, lowercase, and a number."
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
           <form onSubmit={handleCreateUser} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <FormField id="user-first" label="First Name" required>
                 <Input
                   id="user-first"
@@ -229,8 +245,7 @@ export function UsersPage() {
               <span>{isDemoMode ? 'Read-Only in Demo Mode' : submitting ? 'Creating...' : 'Create User'}</span>
             </Button>
           </form>
-        </CardContent>
-      </Card>
+      </Drawer>
 
       <Card>
         <CardHeader>

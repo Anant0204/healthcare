@@ -11,6 +11,7 @@ import {
   updateServiceUserStatus,
 } from '@/services/serviceUserService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
@@ -287,16 +288,29 @@ export function ServiceUserDetailPage() {
                 setEditingDiagId(null);
                 setDiagForm({ condition: '', diagnosedOn: '', status: 'ACTIVE', notes: '' });
                 setDiagPendingFiles([]);
-                setDiagFormOpen((v) => !v);
+                setError('');
+                setDiagFormOpen(true);
               }}
             >
-              {diagFormOpen && !editingDiagId ? 'Cancel' : '+ Add Diagnosis'}
+              + Add Diagnosis
             </Button>
           )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {diagFormOpen && canEdit && !isDemoMode && (
-            <form onSubmit={handleSaveDiagnosis} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+          <Drawer
+            open={diagFormOpen && canEdit && !isDemoMode}
+            onClose={() => { setDiagFormOpen(false); setEditingDiagId(null); }}
+            busy={diagSaving}
+            title={editingDiagId ? 'Update Diagnosis' : 'Add Diagnosis'}
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            {diagFormOpen && canEdit && !isDemoMode && (
+            <form onSubmit={handleSaveDiagnosis} className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <FormField id="diag-condition" label="Condition" required>
                   <Input
@@ -363,7 +377,8 @@ export function ServiceUserDetailPage() {
                 </Button>
               </div>
             </form>
-          )}
+            )}
+          </Drawer>
 
           {diagnoses.length === 0 ? (
             <p className="text-sm text-slate-500">No diagnoses recorded yet.</p>

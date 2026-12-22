@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, BellRing, CheckCircle2, Eye } from 'lucide-react';
 import { acknowledgeSupervision, fetchMySupervisions } from '@/services/supervisionService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -129,16 +130,19 @@ export function MySupervisionsPage() {
         </div>
       )}
 
-      {ackTarget && (
-        <Card className="border-amber-200">
-          <CardHeader>
-            <CardTitle>
-              Acknowledge {ackTarget.sessionType.replaceAll('_', ' ')} (
-              {String(ackTarget.sessionDate).slice(0, 10)})
-            </CardTitle>
-            <CardDescription>{ackTarget.discussionNotes}</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Drawer
+        open={Boolean(ackTarget)}
+        onClose={() => setAckTarget(null)}
+        busy={submitting}
+        title={`Acknowledge ${ackTarget?.sessionType?.replaceAll('_', ' ') || ''} (${String(ackTarget?.sessionDate || '').slice(0, 10)})`}
+        description={ackTarget?.discussionNotes}
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
             <form onSubmit={handleAck} className="space-y-4">
               <label className="flex items-center gap-2 text-sm font-medium text-navy-900 cursor-pointer">
                 <input
@@ -193,9 +197,7 @@ export function MySupervisionsPage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
       <Card>
         <CardHeader>

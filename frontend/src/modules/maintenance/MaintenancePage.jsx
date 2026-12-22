@@ -6,6 +6,7 @@ import {
   updateMaintenanceRequest,
 } from '@/services/maintenanceService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -213,7 +214,7 @@ export function MaintenancePage() {
         actions={
           canManage &&
           !isDemoMode && (
-            <Button size="sm" onClick={() => setShowForm((p) => !p)}>
+            <Button size="sm" onClick={() => { setError(''); setShowForm(true); }}>
               <Plus className="h-4 w-4" />
               <span>New Request</span>
             </Button>
@@ -235,13 +236,19 @@ export function MaintenancePage() {
         </div>
       )}
 
-      {showForm && canManage && !isDemoMode && (
-        <Card>
-          <CardHeader>
-            <CardTitle>New Maintenance Request</CardTitle>
-            <CardDescription>Report an issue or repair needed.</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Drawer
+        open={showForm && canManage && !isDemoMode}
+        onClose={() => setShowForm(false)}
+        busy={saving}
+        title="New Maintenance Request"
+        description="Report an issue or repair needed."
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
             <form onSubmit={handleCreate} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <FormField id="maint-title" label="Title" required>
@@ -292,17 +299,21 @@ export function MaintenancePage() {
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
-      {completingRow && (
-        <Card className="border-teal-200 bg-teal-50/40">
-          <CardHeader>
-            <CardTitle>Complete Request: {completingRow.title}</CardTitle>
-            <CardDescription>Enter completion notes to close this request.</CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Drawer
+        open={Boolean(completingRow)}
+        onClose={() => setCompletingRow(null)}
+        busy={Boolean(completingRow && updatingId === completingRow.id)}
+        title={`Complete Request: ${completingRow?.title || ''}`}
+        description="Enter completion notes to close this request."
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
             <form onSubmit={handleCompleteSubmit} className="space-y-3">
               <FormField id="maint-notes" label="Completion Notes" required>
                 <Textarea
@@ -324,14 +335,12 @@ export function MaintenancePage() {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" size="sm" disabled={updatingId === completingRow.id}>
+                <Button type="submit" size="sm" disabled={updatingId === completingRow?.id}>
                   Confirm Complete
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

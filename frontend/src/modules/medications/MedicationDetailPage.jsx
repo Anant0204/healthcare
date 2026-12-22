@@ -12,6 +12,7 @@ import {
   updateMedicationStatus,
 } from '@/services/medicationService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -53,6 +54,7 @@ export function MedicationDetailPage() {
   });
 
   const [correctingId, setCorrectingId] = useState(null);
+  const [marFormOpen, setMarFormOpen] = useState(false);
   const [correctionForm, setCorrectionForm] = useState({
     outcome: 'OMITTED',
     outcomeReason: '',
@@ -183,6 +185,7 @@ export function MedicationDetailPage() {
         escalationNotes: '',
       }));
       setSuccess('MAR administration recorded.');
+      setMarFormOpen(false);
       await loadMedication();
     } catch (err) {
       setError(err.message || 'Unable to record MAR administration.');
@@ -284,15 +287,19 @@ export function MedicationDetailPage() {
       )}
 
       {/* Record Administration */}
-      {canAdminister && med.status === 'ACTIVE' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Record MAR Administration</CardTitle>
-            <CardDescription>
-              Captures an immutable snapshot of medication details ({med.medicationName}, {med.dose}, {med.route}).
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+      <Drawer
+        open={marFormOpen && canAdminister && med.status === 'ACTIVE'}
+        onClose={() => setMarFormOpen(false)}
+        busy={submitting}
+        title="Record MAR Administration"
+        description={`Captures an immutable snapshot of medication details (${med.medicationName}, ${med.dose}, ${med.route}).`}
+      >
+        {error && (
+          <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span>{error}</span>
+          </div>
+        )}
             <form onSubmit={handleRecordMar} className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormField id="mar-time" label="Administration Time" required>
@@ -374,15 +381,20 @@ export function MedicationDetailPage() {
                 <span>{isDemoMode ? 'Read-Only in Demo Mode' : 'Record MAR Entry'}</span>
               </Button>
             </form>
-          </CardContent>
-        </Card>
-      )}
+      </Drawer>
 
       {/* Administration History & Corrections */}
       <Card>
-        <CardHeader>
-          <CardTitle>Administration History ({med.administrations?.length || 0})</CardTitle>
-          <CardDescription>Immutable MAR entries with append-only correction chains.</CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Administration History ({med.administrations?.length || 0})</CardTitle>
+            <CardDescription>Immutable MAR entries with append-only correction chains.</CardDescription>
+          </div>
+          {canAdminister && med.status === 'ACTIVE' && !isDemoMode && (
+            <Button type="button" size="sm" onClick={() => { setError(''); setMarFormOpen(true); }}>
+              + Record administration
+            </Button>
+          )}
         </CardHeader>
         <CardContent className="space-y-4">
           {!med.administrations?.length ? (
@@ -448,9 +460,20 @@ export function MedicationDetailPage() {
             })
           )}
 
-          {correctingId && (
-            <form onSubmit={handleSubmitCorrection} className="space-y-3 rounded-lg border border-amber-200 bg-amber-50/50 p-4">
-              <p className="text-sm font-semibold text-navy-900">Append MAR Correction</p>
+          <Drawer
+            open={correctingId}
+            onClose={() => setCorrectingId(null)}
+            busy={submitting}
+            title={'Append-only MAR Correction'}
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            {correctingId && (
+            <form onSubmit={handleSubmitCorrection} className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FormField id="corr-out" label="Corrected Outcome" required>
                   <Select
@@ -496,7 +519,8 @@ export function MedicationDetailPage() {
                 </Button>
               </div>
             </form>
-          )}
+            )}
+          </Drawer>
         </CardContent>
       </Card>
 
@@ -512,14 +536,26 @@ export function MedicationDetailPage() {
             </CardDescription>
           </div>
           {(canAdminister || canManage) && !isDemoMode && (
-            <Button type="button" size="sm" onClick={() => setStockFormOpen((v) => !v)}>
-              {stockFormOpen ? 'Cancel' : '+ Record count'}
+            <Button type="button" size="sm" onClick={() => { setError(''); setStockFormOpen(true); }}>
+              + Record count
             </Button>
           )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {stockFormOpen && (canAdminister || canManage) && !isDemoMode && (
-            <form onSubmit={handleRecordStockCount} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+          <Drawer
+            open={stockFormOpen && (canAdminister || canManage) && !isDemoMode}
+            onClose={() => setStockFormOpen(false)}
+            busy={submitting}
+            title={'Record Stock Count'}
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            {stockFormOpen && (canAdminister || canManage) && !isDemoMode && (
+            <form onSubmit={handleRecordStockCount} className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <FormField id="stock-counted" label="Quantity Counted" required>
                   <Input
@@ -576,7 +612,8 @@ export function MedicationDetailPage() {
                 {submitting ? 'Saving...' : 'Save Stock Count'}
               </Button>
             </form>
-          )}
+            )}
+          </Drawer>
 
           {stockCounts.length === 0 ? (
             <p className="text-sm text-slate-500">No stock count history recorded.</p>
@@ -625,14 +662,26 @@ export function MedicationDetailPage() {
             <CardDescription>Clinical medication review history and next review dates.</CardDescription>
           </div>
           {canManage && !isDemoMode && (
-            <Button type="button" size="sm" onClick={() => setReviewFormOpen((v) => !v)}>
-              {reviewFormOpen ? 'Cancel' : '+ Add review'}
+            <Button type="button" size="sm" onClick={() => { setError(''); setReviewFormOpen(true); }}>
+              + Add review
             </Button>
           )}
         </CardHeader>
         <CardContent className="space-y-4">
-          {reviewFormOpen && canManage && !isDemoMode && (
-            <form onSubmit={handleAddReview} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+          <Drawer
+            open={reviewFormOpen && canManage && !isDemoMode}
+            onClose={() => setReviewFormOpen(false)}
+            busy={submitting}
+            title={'Add Medication Review'}
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+            {reviewFormOpen && canManage && !isDemoMode && (
+            <form onSubmit={handleAddReview} className="space-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <FormField id="rev-outcome" label="Review Outcome" required>
                   <Select
@@ -669,7 +718,8 @@ export function MedicationDetailPage() {
                 {submitting ? 'Saving...' : 'Save Review'}
               </Button>
             </form>
-          )}
+            )}
+          </Drawer>
 
           {reviews.length === 0 ? (
             <p className="text-sm text-slate-500">No medication reviews recorded yet.</p>

@@ -22,6 +22,7 @@ import {
 } from '@/services/staffService';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { ProfilePhoto } from '@/components/attachments/ProfilePhoto';
@@ -153,7 +154,13 @@ export function StaffDetailPage() {
     setEditingDocId(null);
     setDocForm(EMPTY_DOC_FORM);
     setDocFieldErrors({});
+    setSelectedDocForFiles(null);
     setShowDocForm(true);
+  };
+
+  const closeDocDrawer = () => {
+    setShowDocForm(false);
+    setSelectedDocForFiles(null);
   };
 
   const openEditDocument = (doc) => {
@@ -168,6 +175,7 @@ export function StaffDetailPage() {
       notes: doc.notes || '',
     });
     setDocFieldErrors({});
+    setSelectedDocForFiles(doc);
     setShowDocForm(true);
   };
 
@@ -225,7 +233,7 @@ export function StaffDetailPage() {
         }
         setSuccessMsg('Staff document added.');
       }
-      setShowDocForm(false);
+      closeDocDrawer();
       setEditingDocId(null);
       setDocForm(EMPTY_DOC_FORM);
       setDocPendingFiles([]);
@@ -604,15 +612,24 @@ export function StaffDetailPage() {
               )}
             </CardHeader>
             <CardContent className="space-y-4">
-              {showDocForm && (
+              <Drawer
+                open={showDocForm || Boolean(selectedDocForFiles)}
+                onClose={closeDocDrawer}
+                busy={docSubmitting}
+                title={showDocForm ? (editingDocId ? 'Update Staff Document' : 'Add Staff Document') : `Files: ${selectedDocForFiles?.title || ''}`}
+              >
+                {error && (
+                  <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                {showDocForm && (
                 <form
                   onSubmit={handleDocSubmit}
-                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4"
+                  className="space-y-4"
                 >
-                  <p className="text-sm font-semibold text-navy-900">
-                    {editingDocId ? 'Update Staff Document' : 'Add Staff Document'}
-                  </p>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField
                       id="docType"
                       label="Document Type"
@@ -694,7 +711,7 @@ export function StaffDetailPage() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setShowDocForm(false)}
+                      onClick={closeDocDrawer}
                     >
                       Cancel
                     </Button>
@@ -703,7 +720,19 @@ export function StaffDetailPage() {
                     </Button>
                   </div>
                 </form>
-              )}
+                )}
+                {selectedDocForFiles && (
+                  <div className="mt-6">
+                    <AttachmentsPanel
+                      key={selectedDocForFiles.id}
+                      entityType="STAFF_DOCUMENT"
+                      entityId={selectedDocForFiles.id}
+                      title={showDocForm ? 'Existing files' : `Files: ${selectedDocForFiles.title}`}
+                      canEdit={canManage && !isDemoMode}
+                    />
+                  </div>
+                )}
+              </Drawer>
 
               {archiveConfirmDoc && (
                 <div
@@ -739,14 +768,6 @@ export function StaffDetailPage() {
             </CardContent>
           </Card>
 
-          {selectedDocForFiles && (
-            <AttachmentsPanel
-              entityType="STAFF_DOCUMENT"
-              entityId={selectedDocForFiles.id}
-              title={`Files: ${selectedDocForFiles.title}`}
-              canEdit={canManage && !isDemoMode}
-            />
-          )}
 
           <AttachmentsPanel
             entityType="STAFF_PROFILE"

@@ -8,6 +8,7 @@ import {
   updateKeyWorkerReport,
 } from '@/services/keyWorkerReportService';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +32,7 @@ export function KeyWorkerReportDetailPage() {
   const [saving, setSaving] = useState(false);
 
   const [editMode, setEditMode] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [editForm, setEditForm] = useState({});
   const [reviewNotes, setReviewNotes] = useState('');
 
@@ -102,6 +104,7 @@ export function KeyWorkerReportDetailPage() {
     try {
       await reviewKeyWorkerReport(id, { reviewNotes: reviewNotes.trim() || null });
       setSuccess('Report reviewed and locked.');
+      setReviewOpen(false);
       await load();
     } catch (err) {
       setError(err.message || 'Unable to review report.');
@@ -140,10 +143,16 @@ export function KeyWorkerReportDetailPage() {
               <Printer className="h-4 w-4" />
               <span>Print</span>
             </Button>
+            {report?.status === 'SUBMITTED' && canReview && !isDemoMode && (
+              <Button size="sm" onClick={() => { setError(''); setReviewOpen(true); }}>
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Review Report</span>
+              </Button>
+            )}
             {canWrite && !isDemoMode && report?.status === 'DRAFT' && (
               <>
-                <Button variant="outline" size="sm" onClick={() => setEditMode((p) => !p)}>
-                  {editMode ? 'Cancel Edit' : 'Edit Draft'}
+                <Button variant="outline" size="sm" onClick={() => { setError(''); setEditMode(true); }}>
+                  Edit Draft
                 </Button>
                 <Button size="sm" onClick={handleSubmit} disabled={saving}>
                   <Send className="h-4 w-4" />
@@ -180,12 +189,18 @@ export function KeyWorkerReportDetailPage() {
         <div className="h-48 animate-pulse rounded-xl bg-slate-100" />
       ) : report ? (
         <>
-          {editMode && report.status === 'DRAFT' ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Edit Draft Report</CardTitle>
-              </CardHeader>
-              <CardContent>
+          <Drawer
+            open={editMode && report.status === 'DRAFT'}
+            onClose={() => setEditMode(false)}
+            busy={saving}
+            title="Edit Draft Report"
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
                 <form onSubmit={handleSaveEdit} className="space-y-4">
                   <FormField id="ed-hw" label="Health & Wellbeing" required>
                     <Textarea
@@ -248,9 +263,8 @@ export function KeyWorkerReportDetailPage() {
                     {saving ? 'Saving...' : 'Save Changes'}
                   </Button>
                 </form>
-              </CardContent>
-            </Card>
-          ) : (
+          </Drawer>
+
             <Card>
               <CardHeader>
                 <CardTitle>Report Summary</CardTitle>
@@ -309,17 +323,20 @@ export function KeyWorkerReportDetailPage() {
                 )}
               </CardContent>
             </Card>
-          )}
 
-          {report.status === 'SUBMITTED' && canReview && !isDemoMode && (
-            <Card className="no-print border-teal-200 bg-teal-50/40">
-              <CardHeader>
-                <CardTitle>Manager Review</CardTitle>
-                <CardDescription>
-                  Reviewing this report marks it as REVIEWED and locks it from further edits.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
+          <Drawer
+            open={reviewOpen && report.status === 'SUBMITTED' && canReview && !isDemoMode}
+            onClose={() => setReviewOpen(false)}
+            busy={saving}
+            title="Manager Review"
+            description="Reviewing this report marks it as REVIEWED and locks it from further edits."
+          >
+            {error && (
+              <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
                 <form onSubmit={handleReview} className="space-y-3">
                   <FormField id="rev-notes" label="Review Notes (Optional)">
                     <Textarea
@@ -334,9 +351,7 @@ export function KeyWorkerReportDetailPage() {
                     {saving ? 'Reviewing...' : 'Approve & Lock Report'}
                   </Button>
                 </form>
-              </CardContent>
-            </Card>
-          )}
+          </Drawer>
 
           {report.status === 'REVIEWED' && (
             <Card>

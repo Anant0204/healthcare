@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { ClipboardCheck, Loader2, AlertCircle } from 'lucide-react';
 import { addCarePlanReview } from '@/services/carePlanService';
 import { useAuth } from '@/hooks/useAuth';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Drawer } from '@/components/common/Drawer';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 
-export function CarePlanReviewForm({ carePlanId, defaultNextReviewDate, onSuccess }) {
+export function CarePlanReviewForm({ open, onClose, carePlanId, defaultNextReviewDate, onSuccess }) {
   const { isDemoMode } = useAuth();
   const [outcome, setOutcome] = useState('NO_CHANGES_REQUIRED');
   const [notes, setNotes] = useState('');
@@ -37,14 +37,13 @@ export function CarePlanReviewForm({ carePlanId, defaultNextReviewDate, onSucces
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Record Care Plan Review</CardTitle>
-        <CardDescription>
-          Appends an immutable review entry and updates the next scheduled review date.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Drawer
+      open={open}
+      onClose={onClose}
+      busy={submitting}
+      title="Record Care Plan Review"
+      description="Appends an immutable review entry and updates the next scheduled review date."
+    >
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (
             <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -104,8 +103,7 @@ export function CarePlanReviewForm({ carePlanId, defaultNextReviewDate, onSucces
             )}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+    </Drawer>
   );
 }
 

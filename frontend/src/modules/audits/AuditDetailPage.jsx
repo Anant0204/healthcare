@@ -21,6 +21,7 @@ import {
 import { getActionAgeInfo } from '@/utils/actionAge';
 import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
+import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -57,6 +58,7 @@ export function AuditDetailPage() {
   const [detailTab, setDetailTab] = useState('answers');
   const [signOffNotes, setSignOffNotes] = useState('');
   const [signingOff, setSigningOff] = useState(false);
+  const [signOffOpen, setSignOffOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState(location.state?.successMessage || '');
@@ -104,6 +106,7 @@ export function AuditDetailPage() {
       await signOffAudit(id, { managerReviewNotes: signOffNotes.trim() });
       setSignOffNotes('');
       setSuccessMsg('Audit signed off by manager.');
+      setSignOffOpen(false);
       await loadAudit();
     } catch (err) {
       setError(err.message || 'Unable to sign off audit.');
@@ -386,6 +389,22 @@ export function AuditDetailPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
+                  <Button size="sm" onClick={() => { setError(''); setSignOffOpen(true); }}>
+                    Review &amp; Sign Off
+                  </Button>
+                  <Drawer
+                    open={signOffOpen}
+                    onClose={() => setSignOffOpen(false)}
+                    busy={signingOff}
+                    title="Manager Review & Sign-Off"
+                    description="Signed-off audits become read-only."
+                  >
+                    {error && (
+                      <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <span>{error}</span>
+                      </div>
+                    )}
                   <form onSubmit={handleSignOff} className="space-y-3">
                     <FormField id="audit-signoff-notes" label="Management Review Notes" required>
                       <Textarea
@@ -403,6 +422,7 @@ export function AuditDetailPage() {
                       {signingOff ? 'Signing off...' : 'Sign Off Audit'}
                     </Button>
                   </form>
+                  </Drawer>
                 </CardContent>
               </Card>
             )
@@ -525,14 +545,23 @@ export function AuditDetailPage() {
               )}
             </CardHeader>
             <CardContent className="space-y-4">
-              {showAddFinding && (
+              <Drawer
+                open={showAddFinding}
+                onClose={() => setShowAddFinding(false)}
+                busy={submittingFinding}
+                title={editingFindingId ? 'Update Audit Finding' : 'Record Audit Finding'}
+              >
+                {error && (
+                  <div role="alert" className="mb-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+                {showAddFinding && (
                 <form
                   onSubmit={handleFindingSubmit}
-                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4"
+                  className="space-y-4"
                 >
-                  <p className="text-sm font-semibold text-navy-900">
-                    {editingFindingId ? 'Update Audit Finding' : 'Record Audit Finding'}
-                  </p>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <FormField id="findingSeverity" label="Severity" required>
                       <Select
@@ -611,7 +640,8 @@ export function AuditDetailPage() {
                     </Button>
                   </div>
                 </form>
-              )}
+                )}
+              </Drawer>
 
               {audit.findings?.length ? (
                 <div className="space-y-3">
