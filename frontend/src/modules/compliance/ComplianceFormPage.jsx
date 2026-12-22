@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { listPathForCategory, nounForCategory } from './complianceCategories';
 
 const COMPLIANCE_REF_REGEX = /^[A-Z0-9-]{3,32}$/;
 const FIXED_COMPLIANCE_CATEGORIES = [
@@ -190,7 +191,7 @@ export function ComplianceFormPage() {
 
       navigate(`/compliance/${saved.id}`, {
         state: {
-          successMessage: isEdit ? 'Compliance record updated.' : 'Compliance record created.',
+          successMessage: `${nounForCategory(form.category)} ${isEdit ? 'updated' : 'created'}.`,
         },
       });
     } catch (err) {
@@ -205,11 +206,11 @@ export function ComplianceFormPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={isEdit ? 'Edit Compliance Record' : 'Add Compliance Record'}
+        title={`${isEdit ? 'Edit' : 'Add'} ${nounForCategory(form.category)}`}
         description="Configure scope, target entity, due date, and compliance status."
         actions={
           <Button variant="outline" size="sm" asChild>
-            <Link to={isEdit ? `/compliance/${id}` : '/compliance'}>
+            <Link to={isEdit ? `/compliance/${id}` : listPathForCategory(presetCategory)}>
               <ArrowLeft className="h-4 w-4" />
               <span>Back</span>
             </Link>
@@ -425,7 +426,7 @@ export function ComplianceFormPage() {
 
               <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
                 <Button variant="outline" type="button" asChild>
-                  <Link to={isEdit ? `/compliance/${id}` : '/compliance'}>Cancel</Link>
+                  <Link to={isEdit ? `/compliance/${id}` : listPathForCategory(presetCategory)}>Cancel</Link>
                 </Button>
                 <Button type="submit" disabled={submitting || isDemoMode}>
                   <Save className="h-4 w-4" />

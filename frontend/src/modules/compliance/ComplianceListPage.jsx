@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AlertCircle,
   AlertTriangle,
@@ -37,6 +37,8 @@ export function ComplianceListPage({
   addLabel = 'Add Compliance Record',
 }) {
   const { hasPermission, isDemoMode } = useAuth();
+  const location = useLocation();
+  const [flash] = useState(location.state?.successMessage || '');
   const canManage = hasPermission('compliance:manage');
 
   const [items, setItems] = useState([]);
@@ -204,6 +206,13 @@ export function ComplianceListPage({
           )
         }
       />
+
+      {flash && (
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
+          <CheckCircle2 className="h-5 w-5 shrink-0" />
+          <span>{flash}</span>
+        </div>
+      )}
 
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

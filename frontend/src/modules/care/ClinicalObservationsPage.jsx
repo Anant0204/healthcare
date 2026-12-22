@@ -57,6 +57,8 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
   const { isDemoMode } = useAuth();
   const [serviceUsers, setServiceUsers] = useState([]);
   const [selectedSuId, setSelectedSuId] = useState('');
+  // Records wait for the service user list, so the page doesn't flash every user's records first.
+  const [suListLoaded, setSuListLoaded] = useState(false);
   const [context, setContext] = useState(null);
   const [loadingContext, setLoadingContext] = useState(false);
 
@@ -94,7 +96,8 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
         setServiceUsers(list || []);
         if (list?.length > 0) setSelectedSuId(list[0].id);
       })
-      .catch((err) => setError(err.message || 'Unable to load service users.'));
+      .catch((err) => setError(err.message || 'Unable to load service users.'))
+      .finally(() => setSuListLoaded(true));
   }, []);
 
   const loadRecords = async (suId = selectedSuId, catFilter = categoryFilter) => {
@@ -114,6 +117,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
   };
 
   useEffect(() => {
+    if (!suListLoaded) return;
     if (!selectedSuId) {
       loadRecords('', categoryFilter);
       setContext(null);
@@ -125,7 +129,7 @@ export function ClinicalObservationsPage({ mode = 'clinical' }) {
       .catch(() => setContext(null))
       .finally(() => setLoadingContext(false));
     loadRecords(selectedSuId, categoryFilter);
-  }, [selectedSuId, mode, categoryFilter]);
+  }, [selectedSuId, mode, categoryFilter, suListLoaded]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();

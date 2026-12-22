@@ -12,6 +12,7 @@ import {
 import { deleteComplianceRecord, fetchComplianceById, updateComplianceRecord } from '@/services/complianceService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
+import { listPathForCategory, nounForCategory } from './complianceCategories';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -124,7 +125,7 @@ export function ComplianceDetailPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
-              <Link to="/compliance">
+              <Link to={listPathForCategory(record?.category)}>
                 <ArrowLeft className="h-4 w-4" />
                 <span>Back to Compliance</span>
               </Link>
@@ -297,8 +298,8 @@ export function ComplianceDetailPage() {
           try {
             await deleteComplianceRecord(record.id);
             setConfirmDelete(false);
-            navigate('/compliance', {
-              state: { successMessage: `Compliance record ${record.complianceRef} deleted.` },
+            navigate(listPathForCategory(record.category), {
+              state: { successMessage: `${nounForCategory(record.category)} ${record.complianceRef} deleted.` },
             });
           } catch (err) {
             setConfirmDelete(false);

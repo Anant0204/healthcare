@@ -67,6 +67,8 @@ export function IncidentsPage({ mode = 'incidents' }) {
   const canSignOff = hasPermission('care_plans:review');
   const [serviceUsers, setServiceUsers] = useState([]);
   const [selectedSuId, setSelectedSuId] = useState('');
+  // Records wait for the service user list, so the page doesn't flash every user's records first.
+  const [suListLoaded, setSuListLoaded] = useState(false);
   const [context, setContext] = useState(null);
   const [loadingContext, setLoadingContext] = useState(false);
 
@@ -113,7 +115,8 @@ export function IncidentsPage({ mode = 'incidents' }) {
         setServiceUsers(list || []);
         if (list?.length > 0) setSelectedSuId(list[0].id);
       })
-      .catch((err) => setError(err.message || 'Unable to load service users.'));
+      .catch((err) => setError(err.message || 'Unable to load service users.'))
+      .finally(() => setSuListLoaded(true));
   }, []);
 
   const loadRecords = async (
@@ -140,6 +143,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
   };
 
   useEffect(() => {
+    if (!suListLoaded) return;
     if (!selectedSuId) {
       loadRecords('', categoryFilter, statusFilter, debriefPendingFilter);
       setContext(null);
@@ -148,7 +152,7 @@ export function IncidentsPage({ mode = 'incidents' }) {
     setLoadingContext(true);
     fetchServiceUserContext(selectedSuId).then(setContext).catch(() => setContext(null)).finally(() => setLoadingContext(false));
     loadRecords(selectedSuId, categoryFilter, statusFilter, debriefPendingFilter);
-  }, [selectedSuId, mode, categoryFilter, statusFilter, debriefPendingFilter]);
+  }, [selectedSuId, mode, categoryFilter, statusFilter, debriefPendingFilter, suListLoaded]);
 
   const toggleIncidentType = (value) => {
     setForm((prev) => ({

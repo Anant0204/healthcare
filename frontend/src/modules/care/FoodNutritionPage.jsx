@@ -33,6 +33,8 @@ export function FoodNutritionPage() {
   const { isDemoMode } = useAuth();
   const [serviceUsers, setServiceUsers] = useState([]);
   const [selectedSuId, setSelectedSuId] = useState('');
+  // Records wait for the service user list, so the page doesn't flash every user's records first.
+  const [suListLoaded, setSuListLoaded] = useState(false);
   const [context, setContext] = useState(null);
   const [loadingContext, setLoadingContext] = useState(false);
 
@@ -67,7 +69,8 @@ export function FoodNutritionPage() {
         setServiceUsers(list || []);
         if (list?.length > 0) setSelectedSuId(list[0].id);
       })
-      .catch((err) => setError(err.message || 'Unable to load service users.'));
+      .catch((err) => setError(err.message || 'Unable to load service users.'))
+      .finally(() => setSuListLoaded(true));
   }, []);
 
   const loadRecords = async (suId = selectedSuId, rType = typeFilter) => {
@@ -83,6 +86,7 @@ export function FoodNutritionPage() {
   };
 
   useEffect(() => {
+    if (!suListLoaded) return;
     if (!selectedSuId) {
       loadRecords('', typeFilter);
       setContext(null);
@@ -94,7 +98,7 @@ export function FoodNutritionPage() {
       .catch(() => setContext(null))
       .finally(() => setLoadingContext(false));
     loadRecords(selectedSuId, typeFilter);
-  }, [selectedSuId, typeFilter]);
+  }, [selectedSuId, typeFilter, suListLoaded]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
