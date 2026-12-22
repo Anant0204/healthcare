@@ -362,6 +362,7 @@ export async function deleteStaffProfile(id, prisma) {
           trainingRecords: true,
           complianceItems: true,
           policyAcks: true,
+          supervisions: true,
         },
       },
     },
@@ -370,10 +371,10 @@ export async function deleteStaffProfile(id, prisma) {
     throw new AppError('Staff profile not found.', 404, 'RECORD_NOT_FOUND');
   }
 
-  const { trainingRecords, complianceItems, policyAcks } = existing._count;
-  if (trainingRecords + complianceItems + policyAcks > 0 || existing.hiredFrom) {
+  const { trainingRecords, complianceItems, policyAcks, supervisions } = existing._count;
+  if (trainingRecords + complianceItems + policyAcks + supervisions > 0 || existing.hiredFrom) {
     throw new AppError(
-      'Cannot delete staff profile with linked training, compliance, policy acknowledgement, or hire records. Set employment status to TERMINATED instead.',
+      'Cannot delete staff profile with linked training, compliance, policy acknowledgement, supervision, or hire records. Set employment status to TERMINATED instead.',
       409,
       'STAFF_HAS_HISTORICAL_RECORDS'
     );

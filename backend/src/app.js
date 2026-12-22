@@ -14,13 +14,19 @@ const app = express();
 
 app.set('trust proxy', 1);
 
+// Login has no attempt limit (client request), so the general API limit skips it too.
+const LOGIN_PATHS = new Set(['/auth/login', '/auth/demo-login', '/family/auth/login', '/family/auth/demo-login']);
+
 const apiRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 300,
   standardHeaders: true,
   legacyHeaders: false,
   // Signed-in forum traffic has its own per-user limit, so staff sharing one office IP don't block each other.
-  skip: (req) => process.env.NODE_ENV !== 'production' || isAuthenticatedForumRequest(req),
+  skip: (req) =>
+    process.env.NODE_ENV !== 'production' ||
+    isAuthenticatedForumRequest(req) ||
+    LOGIN_PATHS.has(req.path),
   message: {
     success: false,
     error: {

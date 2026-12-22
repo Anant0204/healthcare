@@ -7,21 +7,6 @@ import { changePasswordSchema, demoLoginSchema, loginSchema } from '../validator
 
 const router = Router();
 
-const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => process.env.NODE_ENV !== 'production',
-  message: {
-    success: false,
-    error: {
-      code: 'RATE_LIMITED',
-      message: 'Too many authentication attempts. Please try again later.',
-    },
-  },
-});
-
 const refreshRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
@@ -54,8 +39,9 @@ const changePasswordRateLimiter = rateLimit({
   },
 });
 
-router.post('/login', authRateLimiter, validateRequest({ body: loginSchema }), login);
-router.post('/demo-login', authRateLimiter, validateRequest({ body: demoLoginSchema }), demoLogin);
+// Login has no attempt limit (client request).
+router.post('/login', validateRequest({ body: loginSchema }), login);
+router.post('/demo-login', validateRequest({ body: demoLoginSchema }), demoLogin);
 router.post('/refresh', refreshRateLimiter, refresh);
 router.post('/logout', logout);
 router.get('/me', authenticate, me);
