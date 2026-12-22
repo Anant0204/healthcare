@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { AppError } from '../utils/AppError.js';
 import { rethrowIfConflict } from '../utils/staffLinking.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 
 function requireDb(prisma) {
   if (!prisma) {
@@ -558,10 +559,13 @@ export async function deletePolicy(id, prisma) {
     );
   }
 
+  const files = await findAttachmentsForEntities([{ entityType: 'POLICY', entityId: id }], prisma);
   await prisma.$transaction([
+    attachmentDeleteOp(files, prisma),
     prisma.policyVersion.deleteMany({ where: { policyId: id } }),
     prisma.policyDocument.delete({ where: { id } }),
   ]);
+  await destroyStoredFiles(files);
 
   return { deletedId: id };
 }

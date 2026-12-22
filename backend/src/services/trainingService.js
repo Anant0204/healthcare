@@ -1,5 +1,6 @@
 import { AppError } from '../utils/AppError.js';
 import { rethrowIfConflict } from '../utils/staffLinking.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 
 function requireDb(prisma) {
   if (!prisma) {
@@ -234,7 +235,9 @@ export async function deleteTrainingCourse(id, prisma) {
     );
   }
 
-  await prisma.trainingCourse.delete({ where: { id } });
+  const files = await findAttachmentsForEntities([{ entityType: 'TRAINING_COURSE', entityId: id }], prisma);
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.trainingCourse.delete({ where: { id } })]);
+  await destroyStoredFiles(files);
   return { deletedId: id };
 }
 
@@ -258,7 +261,9 @@ export async function deleteTrainingRecord(id, prisma) {
     );
   }
 
-  await prisma.trainingRecord.delete({ where: { id } });
+  const files = await findAttachmentsForEntities([{ entityType: 'TRAINING_RECORD', entityId: id }], prisma);
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.trainingRecord.delete({ where: { id } })]);
+  await destroyStoredFiles(files);
   return { deletedId: id };
 }
 

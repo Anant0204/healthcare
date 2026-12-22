@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 
 const INITIAL_FORM = {
   planReference: '',
@@ -44,6 +45,7 @@ export function CarePlanFormPage() {
   const [owners, setOwners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState([]);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -143,12 +145,21 @@ export function CarePlanFormPage() {
         });
       }
 
+      const upload = await uploadPendingFiles({
+        files: pendingFiles,
+        entityType: 'CARE_PLAN',
+        entityId: saved.id,
+        category: 'GENERAL',
+      });
+      const savedMsg = isEdit
+        ? `Care plan updated to version ${saved.currentVersion}.`
+        : 'Care plan created (Version 1).';
       navigate(`/care-plans/${saved.id}`, {
         replace: true,
         state: {
-          flash: isEdit
-            ? `Care plan updated to version ${saved.currentVersion}.`
-            : 'Care plan created (Version 1).',
+          flash: upload.ok
+            ? savedMsg
+            : `${savedMsg} The file could not be uploaded (${upload.error}); you can add it on this page.`,
         },
       });
     } catch (err) {
@@ -348,6 +359,16 @@ export function CarePlanFormPage() {
                   />
                 </FormField>
               )}
+
+              <PendingFilePicker
+                id="cp-pending-files"
+                label={isEdit ? 'Add pictures & documents' : 'Pictures & documents'}
+                multiple
+                files={pendingFiles}
+                onChange={setPendingFiles}
+                disabled={submitting || isDemoMode}
+                helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
+              />
             </CardContent>
           </Card>
 

@@ -37,6 +37,7 @@ export const getAttachmentUrl = asyncHandler(async (req, res) => {
 
 export const removeAttachment = asyncHandler(async (req, res) => {
   const prisma = req.app.locals.prisma || getPrismaClient();
-  const deleted = await softDeleteAttachment(req.params.id, req.user, prisma);
+  const storage = req.app.locals.storage;
+  const deleted = await softDeleteAttachment(req.params.id, req.user, prisma, storage);
   res.status(200).json({ success: true, data: { attachment: deleted } });
 });

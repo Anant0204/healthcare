@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 
 function getStatusVariant(status) {
@@ -43,6 +44,7 @@ export function KeyWorkerReportsPage() {
 
   const [showNew, setShowNew] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState([]);
   const [form, setForm] = useState({
     serviceUserId: searchParams.get('serviceUserId') || '',
     periodStart: '',
@@ -93,7 +95,17 @@ export function KeyWorkerReportsPage() {
     setError('');
     try {
       const created = await createKeyWorkerReport(form);
-      navigate(`/key-worker-reports/${created.id}`);
+      const upload = await uploadPendingFiles({
+        files: pendingFiles,
+        entityType: 'KEY_WORKER_REPORT',
+        entityId: created.id,
+        category: 'GENERAL',
+      });
+      navigate(`/key-worker-reports/${created.id}`, {
+        state: upload.ok
+          ? undefined
+          : { warningMessage: `Report created, but the file could not be uploaded: ${upload.error}. You can add it on this page.` },
+      });
     } catch (err) {
       setError(err.details?.[0]?.message || err.message || 'Unable to create report.');
     } finally {
@@ -270,6 +282,15 @@ export function KeyWorkerReportsPage() {
                   onChange={(e) => setForm((p) => ({ ...p, nextSteps: e.target.value }))}
                 />
               </FormField>
+              <PendingFilePicker
+                id="kwr-pending-files"
+                label="Supporting documents"
+                multiple
+                files={pendingFiles}
+                onChange={setPendingFiles}
+                disabled={saving}
+                helperText="Optional. Uploaded when you create the draft."
+              />
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setShowNew(false)}>
                   Cancel

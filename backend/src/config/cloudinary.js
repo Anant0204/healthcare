@@ -54,6 +54,17 @@ export const cloudinaryStorage = {
     });
   },
 
+  async destroy(key, resourceType) {
+    if (!ensureConfigured()) {
+      throw new Error('Cloudinary storage is not configured.');
+    }
+    return cloudinary.uploader.destroy(key, {
+      resource_type: resourceType,
+      type: 'authenticated',
+      invalidate: true,
+    });
+  },
+
   async signedUrl(key, resourceType, ttlSeconds = 300, format = '') {
     if (!ensureConfigured()) {
       throw new Error('Cloudinary storage is not configured.');

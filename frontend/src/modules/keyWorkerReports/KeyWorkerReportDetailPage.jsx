@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, Printer, Send } from 'lucide-react';
 import {
   fetchKeyWorkerReportById,
@@ -18,6 +18,7 @@ import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 
 export function KeyWorkerReportDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const { hasPermission, isDemoMode } = useAuth();
   const canWrite = hasPermission('daily_care_notes:create');
   const canReview = hasPermission('care_plans:edit');
@@ -25,6 +26,7 @@ export function KeyWorkerReportDetailPage() {
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [warning] = useState(location.state?.warningMessage || '');
   const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -157,6 +159,13 @@ export function KeyWorkerReportDetailPage() {
         <div role="status" className="no-print flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-800">
           <CheckCircle2 className="h-5 w-5 shrink-0" />
           <span>{success}</span>
+        </div>
+      )}
+
+      {warning && (
+        <div role="status" className="no-print flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+          <span>{warning}</span>
         </div>
       )}
 

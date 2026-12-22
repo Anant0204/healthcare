@@ -1,6 +1,7 @@
 import { AppError } from '../utils/AppError.js';
 import { migrateUserPolicyAcknowledgementsToStaff, rethrowIfConflict, syncLinkedUserEmail } from '../utils/staffLinking.js';
 import { deactivateTerminatedLogin } from './userService.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 
 const STAFF_USER_SELECT = {
   id: true,
@@ -340,7 +341,9 @@ export async function deleteStaffDocument(staffId, docId, prisma) {
     throw new AppError('Staff document not found.', 404, 'RECORD_NOT_FOUND');
   }
 
-  await prisma.staffDocument.delete({ where: { id: docId } });
+  const files = await findAttachmentsForEntities([{ entityType: 'STAFF_DOCUMENT', entityId: docId }], prisma);
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.staffDocument.delete({ where: { id: docId } })]);
+  await destroyStoredFiles(files);
   return { deletedId: docId };
 }
 
@@ -376,10 +379,21 @@ export async function deleteStaffProfile(id, prisma) {
     );
   }
 
+  const docs = await prisma.staffDocument.findMany({ where: { staffId: id }, select: { id: true } });
+  const files = await findAttachmentsForEntities(
+    [
+      { entityType: 'STAFF_PROFILE', entityId: id },
+      ...docs.map((d) => ({ entityType: 'STAFF_DOCUMENT', entityId: d.id })),
+    ],
+    prisma
+  );
+
   await prisma.$transaction([
+    attachmentDeleteOp(files, prisma),
     prisma.staffDocument.deleteMany({ where: { staffId: id } }),
     prisma.staffProfile.delete({ where: { id } }),
   ]);
+  await destroyStoredFiles(files);
 
   return { deletedId: id };
 }

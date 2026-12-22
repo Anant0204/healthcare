@@ -62,6 +62,7 @@ export function StaffFormPage() {
   const [savedStatus, setSavedStatus] = useState('');
   const [confirmingTermination, setConfirmingTermination] = useState(false);
   const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [pendingDocs, setPendingDocs] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
@@ -221,17 +222,22 @@ export function StaffFormPage() {
         });
       }
       let uploadWarning = '';
-      if (!isEdit && pendingPhotos.length > 0) {
-        const res = await uploadPendingFiles({
-          files: pendingPhotos,
-          entityType: 'STAFF_PROFILE',
-          entityId: saved.id,
-          category: 'PROFILE_PHOTO',
-          titlePrefix: `${saved.firstName} ${saved.lastName} Photo`,
-        });
-        if (!res.ok) {
-          uploadWarning = `Saved, but the photo/file could not be uploaded: ${res.error}. You can add it on this page.`;
-        }
+      const photoRes = await uploadPendingFiles({
+        files: pendingPhotos,
+        entityType: 'STAFF_PROFILE',
+        entityId: saved.id,
+        category: 'PROFILE_PHOTO',
+        titlePrefix: `${saved.firstName} ${saved.lastName} Photo`,
+      });
+      const docRes = await uploadPendingFiles({
+        files: pendingDocs,
+        entityType: 'STAFF_PROFILE',
+        entityId: saved.id,
+        category: 'GENERAL',
+      });
+      const uploadError = (!photoRes.ok && photoRes.error) || (!docRes.ok && docRes.error);
+      if (uploadError) {
+        uploadWarning = `Saved, but the photo/file could not be uploaded: ${uploadError}. You can add it on this page.`;
       }
       navigate(`/staff-records/${saved.id}`, {
         state: {
@@ -456,17 +462,26 @@ export function StaffFormPage() {
                 </FormField>
               </div>
 
-              {!isEdit && (
+              <div className="grid gap-4 md:grid-cols-2">
                 <PendingFilePicker
                   id="staff-pending-photo"
-                  label="Add photo"
+                  label={isEdit ? 'Change photo' : 'Add photo'}
                   accept="images"
                   files={pendingPhotos}
                   onChange={setPendingPhotos}
                   disabled={submitting || isDemoMode}
                   helperText="Optional. JPG, PNG, or WEBP."
                 />
-              )}
+                <PendingFilePicker
+                  id="staff-pending-docs"
+                  label={isEdit ? 'Add documents' : 'Documents'}
+                  multiple
+                  files={pendingDocs}
+                  onChange={setPendingDocs}
+                  disabled={submitting || isDemoMode}
+                  helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
+                />
+              </div>
 
               <div className="space-y-4 border-t border-slate-200 pt-4">
                 <div>

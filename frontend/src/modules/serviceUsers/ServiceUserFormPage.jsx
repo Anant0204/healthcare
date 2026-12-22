@@ -45,6 +45,7 @@ export function ServiceUserFormPage() {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [pendingPhotos, setPendingPhotos] = useState([]);
+  const [pendingDocs, setPendingDocs] = useState([]);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -119,17 +120,22 @@ export function ServiceUserFormPage() {
         : await createServiceUser(payload);
 
       let uploadWarning = '';
-      if (!isEdit && pendingPhotos.length > 0) {
-        const res = await uploadPendingFiles({
-          files: pendingPhotos,
-          entityType: 'SERVICE_USER',
-          entityId: saved.id,
-          category: 'PROFILE_PHOTO',
-          titlePrefix: `${saved.firstName} ${saved.lastName} Photo`,
-        });
-        if (!res.ok) {
-          uploadWarning = `Saved, but the photo/file could not be uploaded: ${res.error}. You can add it on this page.`;
-        }
+      const photoRes = await uploadPendingFiles({
+        files: pendingPhotos,
+        entityType: 'SERVICE_USER',
+        entityId: saved.id,
+        category: 'PROFILE_PHOTO',
+        titlePrefix: `${saved.firstName} ${saved.lastName} Photo`,
+      });
+      const docRes = await uploadPendingFiles({
+        files: pendingDocs,
+        entityType: 'SERVICE_USER',
+        entityId: saved.id,
+        category: 'GENERAL',
+      });
+      const uploadError = (!photoRes.ok && photoRes.error) || (!docRes.ok && docRes.error);
+      if (uploadError) {
+        uploadWarning = `Saved, but the photo/file could not be uploaded: ${uploadError}. You can add it on this page.`;
       }
 
       navigate(`/service-users/${saved.id}`, {
@@ -378,25 +384,33 @@ export function ServiceUserFormPage() {
             </CardContent>
           </Card>
 
-          {!isEdit && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Profile Photo</CardTitle>
-                <CardDescription>Optional photo for the service user profile.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <PendingFilePicker
-                  id="su-pending-photo"
-                  label="Add photo"
-                  accept="images"
-                  files={pendingPhotos}
-                  onChange={setPendingPhotos}
-                  disabled={isDemoMode || submitting}
-                  helperText="Optional. JPG, PNG, or WEBP."
-                />
-              </CardContent>
-            </Card>
-          )}
+          <Card>
+            <CardHeader>
+              <CardTitle>Photo & Documents</CardTitle>
+              <CardDescription>Optional. Files are uploaded when you save.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-2">
+              <PendingFilePicker
+                id="su-pending-photo"
+                label={isEdit ? 'Change photo' : 'Add photo'}
+                accept="images"
+                files={pendingPhotos}
+                onChange={setPendingPhotos}
+                disabled={isDemoMode || submitting}
+                helperText="Optional. JPG, PNG, or WEBP."
+              />
+              <PendingFilePicker
+                id="su-pending-docs"
+                label={isEdit ? 'Add documents' : 'Documents'}
+                accept="documents"
+                multiple
+                files={pendingDocs}
+                onChange={setPendingDocs}
+                disabled={isDemoMode || submitting}
+                helperText="Optional. PDF or DOCX."
+              />
+            </CardContent>
+          </Card>
 
           <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" disabled={isDemoMode || submitting}>

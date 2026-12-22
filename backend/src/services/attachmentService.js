@@ -476,7 +476,43 @@ export async function getAttachmentSignedUrl(attachmentId, actor, prisma, custom
   return storage.signedUrl(row.storageKey, row.resourceType, 300, format);
 }
 
-export async function softDeleteAttachment(attachmentId, actor, prisma) {
+async function destroyStoredFile(row, customStorage) {
+  let storage = customStorage;
+  if (!storage) {
+    if (!isStorageConfigured()) return;
+    storage = cloudinaryStorage;
+  }
+  if (typeof storage.destroy !== 'function') return;
+  try {
+    await storage.destroy(row.storageKey, row.resourceType);
+  } catch (err) {
+    // The database row goes either way; a leftover file in storage must not block the delete.
+    console.error(`Could not delete stored file ${row.storageKey}:`, err?.message || err);
+  }
+}
+
+// For deleting a parent record: find its attachments, delete the rows in the same
+// transaction as the parent (see attachmentDeleteOp), then remove the stored files.
+export async function findAttachmentsForEntities(targets, prisma) {
+  const or = targets
+    .filter((t) => t.entityId)
+    .map((t) => ({ entityType: t.entityType, entityId: t.entityId }));
+  if (or.length === 0) return [];
+  return prisma.attachment.findMany({
+    where: { OR: or },
+    select: { id: true, storageKey: true, resourceType: true },
+  });
+}
+
+export function attachmentDeleteOp(rows, prisma) {
+  return prisma.attachment.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+}
+
+export async function destroyStoredFiles(rows, customStorage) {
+  await Promise.all(rows.map((row) => destroyStoredFile(row, customStorage)));
+}
+
+export async function softDeleteAttachment(attachmentId, actor, prisma, customStorage) {
   const row = await prisma.attachment.findFirst({
     where: { id: attachmentId, deletedAt: null },
   });
@@ -492,18 +528,12 @@ export async function softDeleteAttachment(attachmentId, actor, prisma) {
     await assertAssignedServiceUserAccess(row.serviceUserId, actor, prisma);
   }
 
-  const updated = await prisma.attachment.update({
-    where: { id: row.id },
-    data: {
-      deletedAt: new Date(),
-      deletedById: actor.id,
-    },
-    select: {
-      id: true,
-      deletedAt: true,
-      deletedById: true,
-    },
-  });
+  await prisma.attachment.delete({ where: { id: row.id } });
+  await destroyStoredFile(row, customStorage);
 
-  return updated;
+  return {
+    id: row.id,
+    deletedAt: new Date(),
+    deletedById: actor.id,
+  };
 }

@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 
 const INITIAL_FORM = {
   assessmentRef: '',
@@ -44,6 +45,7 @@ export function RiskAssessmentFormPage() {
   const [owners, setOwners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState([]);
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
 
@@ -138,12 +140,21 @@ export function RiskAssessmentFormPage() {
             nextReviewDate: form.nextReviewDate,
           });
 
+      const upload = await uploadPendingFiles({
+        files: pendingFiles,
+        entityType: 'RISK_ASSESSMENT',
+        entityId: saved.id,
+        category: 'GENERAL',
+      });
+      const savedMsg = isEdit
+        ? `Risk assessment updated to version ${saved.currentVersion}.`
+        : 'Risk assessment created (Version 1).';
       navigate(`/risk-assessments/${saved.id}`, {
         replace: true,
         state: {
-          flash: isEdit
-            ? `Risk assessment updated to version ${saved.currentVersion}.`
-            : 'Risk assessment created (Version 1).',
+          flash: upload.ok
+            ? savedMsg
+            : `${savedMsg} The file could not be uploaded (${upload.error}); you can add it on this page.`,
         },
       });
     } catch (err) {
@@ -336,6 +347,16 @@ export function RiskAssessmentFormPage() {
                   />
                 </FormField>
               )}
+
+              <PendingFilePicker
+                id="ra-pending-files"
+                label={isEdit ? 'Add pictures & documents' : 'Pictures & documents'}
+                multiple
+                files={pendingFiles}
+                onChange={setPendingFiles}
+                disabled={submitting || isDemoMode}
+                helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
+              />
             </CardContent>
           </Card>
 

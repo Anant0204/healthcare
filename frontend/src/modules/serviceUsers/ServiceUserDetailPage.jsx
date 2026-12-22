@@ -13,6 +13,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 import { ProfilePhoto } from '@/components/attachments/ProfilePhoto';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -61,6 +62,8 @@ export function ServiceUserDetailPage() {
   const [editingDiagId, setEditingDiagId] = useState(null);
   const [diagForm, setDiagForm] = useState({ condition: '', diagnosedOn: '', status: 'ACTIVE', notes: '' });
   const [diagSaving, setDiagSaving] = useState(false);
+  const [diagPendingFiles, setDiagPendingFiles] = useState([]);
+  const [diagFilesVersion, setDiagFilesVersion] = useState(0);
 
   const loadClinicalSections = async () => {
     const [diagList, ovData] = await Promise.all([
@@ -112,13 +115,21 @@ export function ServiceUserDetailPage() {
         status: diagForm.status,
         notes: diagForm.notes || null,
       };
-      if (editingDiagId) {
-        await updateServiceUserDiagnosis(id, editingDiagId, payload);
-        setSuccess('Diagnosis updated.');
-      } else {
-        await createServiceUserDiagnosis(id, payload);
-        setSuccess('Diagnosis added.');
+      const saved = editingDiagId
+        ? await updateServiceUserDiagnosis(id, editingDiagId, payload)
+        : await createServiceUserDiagnosis(id, payload);
+      setSuccess(editingDiagId ? 'Diagnosis updated.' : 'Diagnosis added.');
+      const upload = await uploadPendingFiles({
+        files: diagPendingFiles,
+        entityType: 'DIAGNOSIS',
+        entityId: saved?.id || editingDiagId,
+        category: 'GENERAL',
+      });
+      if (!upload.ok) {
+        setError(`Diagnosis saved, but the file could not be uploaded: ${upload.error}`);
       }
+      setDiagPendingFiles([]);
+      setDiagFilesVersion((v) => v + 1);
       setDiagFormOpen(false);
       setEditingDiagId(null);
       setDiagForm({ condition: '', diagnosedOn: '', status: 'ACTIVE', notes: '' });
@@ -275,6 +286,7 @@ export function ServiceUserDetailPage() {
               onClick={() => {
                 setEditingDiagId(null);
                 setDiagForm({ condition: '', diagnosedOn: '', status: 'ACTIVE', notes: '' });
+                setDiagPendingFiles([]);
                 setDiagFormOpen((v) => !v);
               }}
             >
@@ -325,6 +337,15 @@ export function ServiceUserDetailPage() {
                   placeholder="Clinical summary or management notes..."
                 />
               </FormField>
+              <PendingFilePicker
+                id="diag-pending-files"
+                label={editingDiagId ? 'Add documents' : 'Documents'}
+                multiple
+                files={diagPendingFiles}
+                onChange={setDiagPendingFiles}
+                disabled={diagSaving}
+                helperText="Optional. Clinical letters, test results, or reports. Uploaded when you save."
+              />
               <div className="flex flex-wrap gap-2">
                 <Button type="submit" size="sm" disabled={diagSaving}>
                   {diagSaving ? 'Saving...' : editingDiagId ? 'Update Diagnosis' : 'Save Diagnosis'}
@@ -375,6 +396,7 @@ export function ServiceUserDetailPage() {
                               status: d.status || 'ACTIVE',
                               notes: d.notes || '',
                             });
+                            setDiagPendingFiles([]);
                             setDiagFormOpen(true);
                           }}
                         >
@@ -400,6 +422,7 @@ export function ServiceUserDetailPage() {
                     )}
                   </div>
                   <AttachmentsPanel
+                    key={`${d.id}-${diagFilesVersion}`}
                     entityType="DIAGNOSIS"
                     entityId={d.id}
                     canEdit={canEdit}

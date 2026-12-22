@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, CheckCircle2, Send } from 'lucide-react';
 import {
   acknowledgeSupervision,
@@ -17,20 +17,25 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 
 export function SupervisionDetailPage() {
   const { id } = useParams();
+  const location = useLocation();
   const { user, hasPermission, isDemoMode } = useAuth();
   const canManage = hasPermission('staff_records:manage');
 
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [warning] = useState(location.state?.warningMessage || '');
   const [success, setSuccess] = useState('');
   const [saving, setSaving] = useState(false);
 
   const [editMode, setEditMode] = useState(false);
   const [editForm, setEditForm] = useState({});
+  const [pendingFiles, setPendingFiles] = useState([]);
+  const [filesVersion, setFilesVersion] = useState(0);
 
   const [hasRead, setHasRead] = useState(false);
   const [staffAgrees, setStaffAgrees] = useState(true);
@@ -77,6 +82,17 @@ export function SupervisionDetailPage() {
         outcome: editForm.outcome || null,
         nextSessionDue: editForm.nextSessionDue || null,
       });
+      const upload = await uploadPendingFiles({
+        files: pendingFiles,
+        entityType: 'SUPERVISION',
+        entityId: id,
+        category: 'GENERAL',
+      });
+      setPendingFiles([]);
+      setFilesVersion((v) => v + 1);
+      if (!upload.ok) {
+        setError(`Supervision updated, but the file could not be uploaded: ${upload.error}`);
+      }
       setEditMode(false);
       setSuccess('Supervision updated.');
       await load();
@@ -168,6 +184,13 @@ export function SupervisionDetailPage() {
         </div>
       )}
 
+      {warning && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
+          <span>{warning}</span>
+        </div>
+      )}
+
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" />
@@ -239,6 +262,15 @@ export function SupervisionDetailPage() {
                       }
                     />
                   </FormField>
+                  <PendingFilePicker
+                    id="ed-pending-files"
+                    label="Add reference documents"
+                    multiple
+                    files={pendingFiles}
+                    onChange={setPendingFiles}
+                    disabled={saving}
+                    helperText="Optional. Uploaded when you save."
+                  />
                   <Button type="submit" disabled={saving}>
                     {saving ? 'Saving...' : 'Save Changes'}
                   </Button>
@@ -372,6 +404,7 @@ export function SupervisionDetailPage() {
           )}
 
           <AttachmentsPanel
+            key={filesVersion}
             entityType="SUPERVISION"
             entityId={record.id}
             title="Reference Documents (Meeting Notes, Warnings, etc.)"

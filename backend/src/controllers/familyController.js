@@ -3,9 +3,11 @@ import * as familyService from '../services/familyService.js';
 import { env } from '../config/env.js';
 
 const FAMILY_COOKIE_NAME = 'br_family_refresh';
+// Frontend and API are on different sites in production, so the refresh cookie must be
+// SameSite=None (same rule as the staff cookie) or the browser drops it on reload.
 const COOKIE_OPTIONS = {
   httpOnly: true,
-  sameSite: 'lax',
+  sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
   secure: env.NODE_ENV === 'production',
   path: '/api/family/auth',
   maxAge: 7 * 24 * 60 * 60 * 1000,

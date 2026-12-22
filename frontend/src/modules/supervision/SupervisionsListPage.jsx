@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
 
 const SESSION_TYPES = [
@@ -61,6 +62,7 @@ export function SupervisionsListPage() {
 
   const [showNewForm, setShowNewForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState([]);
   const [form, setForm] = useState({
     staffProfileId: staffProfileIdParam || '',
     sessionType: 'SUPERVISION',
@@ -120,7 +122,17 @@ export function SupervisionsListPage() {
         outcome: form.outcome || null,
         nextSessionDue: form.nextSessionDue || null,
       });
-      navigate(`/supervisions/${created.id}`);
+      const upload = await uploadPendingFiles({
+        files: pendingFiles,
+        entityType: 'SUPERVISION',
+        entityId: created.id,
+        category: 'GENERAL',
+      });
+      navigate(`/supervisions/${created.id}`, {
+        state: upload.ok
+          ? undefined
+          : { warningMessage: `Supervision created, but the file could not be uploaded: ${upload.error}. You can add it on this page.` },
+      });
     } catch (err) {
       setError(err.details?.[0]?.message || err.message || 'Unable to create supervision.');
     } finally {
@@ -366,6 +378,15 @@ export function SupervisionsListPage() {
                   />
                 </FormField>
               </div>
+              <PendingFilePicker
+                id="sup-pending-files"
+                label="Reference documents"
+                multiple
+                files={pendingFiles}
+                onChange={setPendingFiles}
+                disabled={saving}
+                helperText="Optional. Meeting notes, warnings, etc. Uploaded when you create the draft."
+              />
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setShowNewForm(false)}>
                   Cancel

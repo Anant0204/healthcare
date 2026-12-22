@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   createTrainingCourse,
@@ -27,6 +28,7 @@ import { extractFieldErrors } from '@/utils/formErrors';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
+import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -104,6 +106,9 @@ export function TrainingPage() {
   const [courseForm, setCourseForm] = useState(EMPTY_COURSE_FORM);
   const [courseFieldErrors, setCourseFieldErrors] = useState({});
   const [submittingCourse, setSubmittingCourse] = useState(false);
+  const [pendingCourseFiles, setPendingCourseFiles] = useState([]);
+  const courseFormRef = useRef(null);
+  const courseFilesRef = useRef(null);
 
   // Record form
   const [showRecordForm, setShowRecordForm] = useState(false);
@@ -111,6 +116,27 @@ export function TrainingPage() {
   const [recordForm, setRecordForm] = useState(EMPTY_RECORD_FORM);
   const [recordFieldErrors, setRecordFieldErrors] = useState({});
   const [submittingRecord, setSubmittingRecord] = useState(false);
+  const [pendingRecordFiles, setPendingRecordFiles] = useState([]);
+  const recordFormRef = useRef(null);
+  const recordFilesRef = useRef(null);
+
+  // Forms and file panels open above/below long tables: bring them into view when opened.
+  useEffect(() => {
+    if (showCourseForm) courseFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [showCourseForm, editingCourseId]);
+  useEffect(() => {
+    if (showRecordForm) recordFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [showRecordForm, editingRecordId]);
+  useEffect(() => {
+    if (selectedCourseForFiles && !showCourseForm) {
+      courseFilesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [selectedCourseForFiles?.id]);
+  useEffect(() => {
+    if (selectedRecordForFiles && !showRecordForm) {
+      recordFilesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [selectedRecordForFiles?.id]);
 
   const loadAll = async () => {
     setLoading(true);
@@ -173,7 +199,16 @@ export function TrainingPage() {
     setEditingCourseId(null);
     setCourseForm(EMPTY_COURSE_FORM);
     setCourseFieldErrors({});
+    setPendingCourseFiles([]);
+    setSelectedCourseForFiles(null);
     setShowCourseForm(true);
+  };
+
+  const closeCourseForm = () => {
+    setShowCourseForm(false);
+    setEditingCourseId(null);
+    setPendingCourseFiles([]);
+    setSelectedCourseForFiles(null);
   };
 
   const openEditCourse = (c) => {
@@ -187,6 +222,8 @@ export function TrainingPage() {
       isActive: Boolean(c.isActive),
     });
     setCourseFieldErrors({});
+    setPendingCourseFiles([]);
+    setSelectedCourseForFiles(c);
     setShowCourseForm(true);
   };
 
@@ -208,6 +245,8 @@ export function TrainingPage() {
     }
     if (Object.keys(errs).length > 0) {
       setCourseFieldErrors(errs);
+      setError('Please fix the highlighted fields in the course form.');
+      courseFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -222,18 +261,23 @@ export function TrainingPage() {
         validityMonths: courseForm.validityMonths ? Number(courseForm.validityMonths) : null,
         isActive: Boolean(courseForm.isActive),
       };
-      if (editingCourseId) {
-        await updateTrainingCourse(editingCourseId, basePayload);
-        setSuccessMsg('Training course updated.');
-      } else {
-        await createTrainingCourse({
-          code: courseForm.code.trim().toUpperCase(),
-          ...basePayload,
-        });
-        setSuccessMsg('Training course created.');
+      const saved = editingCourseId
+        ? await updateTrainingCourse(editingCourseId, basePayload)
+        : await createTrainingCourse({
+            code: courseForm.code.trim().toUpperCase(),
+            ...basePayload,
+          });
+      const upload = await uploadPendingFiles({
+        files: pendingCourseFiles,
+        entityType: 'TRAINING_COURSE',
+        entityId: saved?.id || editingCourseId,
+        category: 'GENERAL',
+      });
+      setSuccessMsg(editingCourseId ? 'Training course updated.' : 'Training course created.');
+      if (!upload.ok) {
+        setError(`Course saved, but the file could not be uploaded: ${upload.error}`);
       }
-      setShowCourseForm(false);
-      setEditingCourseId(null);
+      closeCourseForm();
       await loadAll();
     } catch (err) {
       const mapped = extractFieldErrors(err);
@@ -248,23 +292,37 @@ export function TrainingPage() {
     setEditingRecordId(null);
     setRecordForm(EMPTY_RECORD_FORM);
     setRecordFieldErrors({});
+    setPendingRecordFiles([]);
+    setSelectedRecordForFiles(null);
     setShowRecordForm(true);
+  };
+
+  const closeRecordForm = () => {
+    setShowRecordForm(false);
+    setEditingRecordId(null);
+    setPendingRecordFiles([]);
+    setSelectedRecordForFiles(null);
   };
 
   const openEditRecord = (r) => {
     setEditingRecordId(r.id);
+    const status = r.status || 'SCHEDULED';
+    // The completed date field is locked for SCHEDULED/CANCELLED, so a leftover value could never be cleared.
+    const completedLocked = status === 'SCHEDULED' || status === 'CANCELLED';
     setRecordForm({
       staffId: r.staffId || '',
       courseId: r.courseId || '',
-      status: r.status || 'SCHEDULED',
+      status,
       scheduledDate: r.scheduledDate ? String(r.scheduledDate).slice(0, 10) : '',
-      completedDate: r.completedDate ? String(r.completedDate).slice(0, 10) : '',
+      completedDate: !completedLocked && r.completedDate ? String(r.completedDate).slice(0, 10) : '',
       expiryDate: r.expiryDate ? String(r.expiryDate).slice(0, 10) : '',
       provider: r.provider || '',
       certificateRef: r.certificateRef || '',
       notes: r.notes || '',
     });
     setRecordFieldErrors({});
+    setPendingRecordFiles([]);
+    setSelectedRecordForFiles(r);
     setShowRecordForm(true);
   };
 
@@ -292,6 +350,8 @@ export function TrainingPage() {
 
     if (Object.keys(errs).length > 0) {
       setRecordFieldErrors(errs);
+      setError('Please fix the highlighted fields in the training record form.');
+      recordFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -308,19 +368,24 @@ export function TrainingPage() {
         certificateRef: recordForm.certificateRef.trim() || null,
         notes: recordForm.notes.trim() || null,
       };
-      if (editingRecordId) {
-        await updateTrainingRecord(editingRecordId, commonPayload);
-        setSuccessMsg('Training record updated.');
-      } else {
-        await createTrainingRecord({
-          staffId: recordForm.staffId,
-          courseId: recordForm.courseId,
-          ...commonPayload,
-        });
-        setSuccessMsg('Training record created.');
+      const saved = editingRecordId
+        ? await updateTrainingRecord(editingRecordId, commonPayload)
+        : await createTrainingRecord({
+            staffId: recordForm.staffId,
+            courseId: recordForm.courseId,
+            ...commonPayload,
+          });
+      const upload = await uploadPendingFiles({
+        files: pendingRecordFiles,
+        entityType: 'TRAINING_RECORD',
+        entityId: saved?.id || editingRecordId,
+        category: 'CERTIFICATE',
+      });
+      setSuccessMsg(editingRecordId ? 'Training record updated.' : 'Training record created.');
+      if (!upload.ok) {
+        setError(`Record saved, but the certificate could not be uploaded: ${upload.error}`);
       }
-      setShowRecordForm(false);
-      setEditingRecordId(null);
+      closeRecordForm();
       await loadAll();
     } catch (err) {
       const mapped = extractFieldErrors(err);
@@ -378,7 +443,9 @@ export function TrainingPage() {
       header: 'Actions',
       render: (row) => (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setSelectedCourseForFiles(row)}>
+          <Button variant="outline" size="sm" onClick={() =>
+              setSelectedCourseForFiles((cur) => (cur?.id === row.id && !showCourseForm ? null : row))
+            }>
             <span>Files</span>
           </Button>
           {canManage && !isDemoMode ? (
@@ -402,6 +469,7 @@ export function TrainingPage() {
                         await deleteTrainingCourse(row.id);
                         setDeleteDialog(null);
                         setSuccessMsg('Training course deleted.');
+                        setSelectedCourseForFiles((cur) => (cur?.id === row.id ? null : cur));
                         await loadAll();
                       } catch (err) {
                         setDeleteDialog(null);
@@ -479,7 +547,9 @@ export function TrainingPage() {
       header: 'Actions',
       render: (row) => (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setSelectedRecordForFiles(row)}>
+          <Button variant="outline" size="sm" onClick={() =>
+              setSelectedRecordForFiles((cur) => (cur?.id === row.id && !showRecordForm ? null : row))
+            }>
             <span>Certificates</span>
           </Button>
           {canManage && !isDemoMode ? (
@@ -504,6 +574,7 @@ export function TrainingPage() {
                           await deleteTrainingRecord(row.id);
                           setDeleteDialog(null);
                           setSuccessMsg('Training record deleted.');
+                          setSelectedRecordForFiles((cur) => (cur?.id === row.id ? null : cur));
                           await loadAll();
                         } catch (err) {
                           setDeleteDialog(null);
@@ -632,6 +703,7 @@ export function TrainingPage() {
 
           {showCourseForm && (
             <form
+              ref={courseFormRef}
               onSubmit={handleCourseSubmit}
               className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4"
             >
@@ -702,12 +774,21 @@ export function TrainingPage() {
                   </label>
                 </div>
               </div>
+              <PendingFilePicker
+                id="course-pending-files"
+                label={editingCourseId ? 'Add more course documents' : 'Course documents'}
+                multiple
+                files={pendingCourseFiles}
+                onChange={setPendingCourseFiles}
+                disabled={submittingCourse}
+                helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
+              />
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setShowCourseForm(false)}
+                  onClick={closeCourseForm}
                 >
                   Cancel
                 </Button>
@@ -716,6 +797,24 @@ export function TrainingPage() {
                 </Button>
               </div>
             </form>
+          )}
+
+          {selectedCourseForFiles && (
+            <div ref={courseFilesRef} className="space-y-2 scroll-mt-4">
+              <div className="flex justify-end">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedCourseForFiles(null)}>
+                  <X className="h-3.5 w-3.5" />
+                  <span>Close files</span>
+                </Button>
+              </div>
+              <AttachmentsPanel
+                key={selectedCourseForFiles.id}
+                entityType="TRAINING_COURSE"
+                entityId={selectedCourseForFiles.id}
+                title={`Course Documents: ${selectedCourseForFiles.title}`}
+                canEdit={canManage && !isDemoMode}
+              />
+            </div>
           )}
 
           {loading ? (
@@ -807,6 +906,7 @@ export function TrainingPage() {
 
           {showRecordForm && (
             <form
+              ref={recordFormRef}
               onSubmit={handleRecordSubmit}
               className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-4"
             >
@@ -940,12 +1040,21 @@ export function TrainingPage() {
                   onChange={(e) => setRecordForm((p) => ({ ...p, notes: e.target.value }))}
                 />
               </FormField>
+              <PendingFilePicker
+                id="record-pending-files"
+                label={editingRecordId ? 'Add more certificates' : 'Certificates'}
+                multiple
+                files={pendingRecordFiles}
+                onChange={setPendingRecordFiles}
+                disabled={submittingRecord}
+                helperText="Optional. Uploaded when you save. JPG, PNG, WEBP, PDF, or DOCX."
+              />
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setShowRecordForm(false)}
+                  onClick={closeRecordForm}
                 >
                   Cancel
                 </Button>
@@ -958,6 +1067,29 @@ export function TrainingPage() {
                 </Button>
               </div>
             </form>
+          )}
+
+          {selectedRecordForFiles && (
+            <div ref={recordFilesRef} className="space-y-2 scroll-mt-4">
+              <div className="flex justify-end">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedRecordForFiles(null)}>
+                  <X className="h-3.5 w-3.5" />
+                  <span>Close certificates</span>
+                </Button>
+              </div>
+              <AttachmentsPanel
+                key={selectedRecordForFiles.id}
+                entityType="TRAINING_RECORD"
+                entityId={selectedRecordForFiles.id}
+                title={`Training Certificates: ${selectedRecordForFiles.staff?.firstName || ''} ${selectedRecordForFiles.staff?.lastName || ''} (${selectedRecordForFiles.course?.code || ''})`}
+                defaultCategory="CERTIFICATE"
+                categories={[
+                  { value: 'CERTIFICATE', label: 'Certificate' },
+                  { value: 'GENERAL', label: 'General' },
+                ]}
+                canEdit={canManage && !isDemoMode}
+              />
+            </div>
           )}
 
           {loading ? (
@@ -999,29 +1131,6 @@ export function TrainingPage() {
           )}
         </CardContent>
       </Card>
-
-      {selectedCourseForFiles && (
-        <AttachmentsPanel
-          entityType="TRAINING_COURSE"
-          entityId={selectedCourseForFiles.id}
-          title={`Course Documents: ${selectedCourseForFiles.title}`}
-          canEdit={canManage && !isDemoMode}
-        />
-      )}
-
-      {selectedRecordForFiles && (
-        <AttachmentsPanel
-          entityType="TRAINING_RECORD"
-          entityId={selectedRecordForFiles.id}
-          title={`Training Certificates: ${selectedRecordForFiles.staff?.firstName || ''} ${selectedRecordForFiles.staff?.lastName || ''} (${selectedRecordForFiles.course?.code || ''})`}
-          defaultCategory="CERTIFICATE"
-          categories={[
-            { value: 'CERTIFICATE', label: 'Certificate' },
-            { value: 'GENERAL', label: 'General' },
-          ]}
-          canEdit={canManage && !isDemoMode}
-        />
-      )}
 
       <ConfirmDialog
         open={Boolean(deleteDialog)}
