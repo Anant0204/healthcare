@@ -17,7 +17,7 @@ export function Header() {
   const adminTarget = canManageUsers ? '/admin/users' : null;
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 shrink-0">
+    <header className="print:hidden sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 backdrop-blur px-4 sm:px-6 shrink-0">
       <div className="flex items-center gap-3 min-w-0">
         <Button
           variant="outline"

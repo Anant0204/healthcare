@@ -38,3 +38,47 @@
   }
 }
 
+
+/* Print / Save PDF: only the page's main content, on as many pages as it needs. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Pop-ups, drawers and toasts are never part of a printout. */
+  [role='dialog'] {
+    display: none !important;
+  }
+
+  table {
+    font-size: 10px;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  img {
+    break-inside: avoid;
+  }
+
+  th,
+  td {
+    padding: 4px 6px !important;
+  }
+}

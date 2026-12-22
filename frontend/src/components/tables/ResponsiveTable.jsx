@@ -17,7 +17,7 @@ export function ResponsiveTable({ columns, data, emptyMessage = 'No records avai
   return (
     <div className={cn('w-full', className)}>
       {/* Desktop / Tablet Table */}
-      <div className="hidden md:block w-full overflow-x-auto rounded-lg border border-slate-200">
+      <div className="hidden md:block print:block w-full overflow-x-auto print:overflow-visible rounded-lg border border-slate-200">
         <table className="w-full border-collapse text-left text-sm">
           <thead className="bg-slate-50 border-b border-slate-200">
             <tr>
@@ -46,7 +46,7 @@ export function ResponsiveTable({ columns, data, emptyMessage = 'No records avai
       </div>
 
       {/* Mobile Stacked Cards */}
-      <div className="md:hidden space-y-3">
+      <div className="md:hidden print:hidden space-y-3">
         {data.map((row, idx) => (
           <div
             key={row.id || idx}
