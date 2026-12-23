@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, CheckCircle2, Plus } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Camera, CheckCircle2, Plus } from 'lucide-react';
 import {
   addAuditFinding,
   addCustomAuditQuestion,
@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
+import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 
 function scoreBadgeVariant(score) {
   if (score === null || score === undefined) return 'neutral';
@@ -35,6 +36,8 @@ export function AuditConductPage() {
   const [scoreSummary, setScoreSummary] = useState(null);
   const [drafts, setDrafts] = useState({});
   const [savingId, setSavingId] = useState(null);
+  // Question ids whose photo panel is open (loaded only when opened).
+  const [openPhotos, setOpenPhotos] = useState({});
   const [loading, setLoading] = useState(true);
   const [completing, setCompleting] = useState(false);
   const [error, setError] = useState('');
@@ -307,6 +310,32 @@ export function AuditConductPage() {
                           placeholder="Document evidence, observations, or findings..."
                         />
                       </FormField>
+
+                      <div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          aria-expanded={Boolean(openPhotos[ans.id])}
+                          onClick={() => setOpenPhotos((p) => ({ ...p, [ans.id]: !p[ans.id] }))}
+                        >
+                          <Camera className="h-4 w-4" />
+                          <span>{openPhotos[ans.id] ? 'Hide photos' : 'Photos'}</span>
+                        </Button>
+                        {openPhotos[ans.id] && (
+                          <div className="mt-2">
+                            <AttachmentsPanel
+                              entityType="AUDIT_ANSWER"
+                              entityId={ans.id}
+                              title="Question photos"
+                              accept="images"
+                              categories={[{ value: 'PHOTO', label: 'Photo' }]}
+                              defaultCategory="PHOTO"
+                              canEdit={!isLocked}
+                            />
+                          </div>
+                        )}
+                      </div>
 
                       {draft.result === 'NON_COMPLIANT' && !isLocked && (
                         <div className="flex flex-wrap items-center gap-2">

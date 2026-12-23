@@ -13,6 +13,7 @@ export const ENTITY_TYPES = [
   'DIAGNOSIS',
   'SUPERVISION',
   'KEY_WORKER_REPORT',
+  'AUDIT_ANSWER',
 ];
 
 export const ATTACHMENT_CATEGORIES = [

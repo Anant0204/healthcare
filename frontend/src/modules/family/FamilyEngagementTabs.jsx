@@ -20,11 +20,11 @@ export function FamilyFeedbackTab({
     <Card className="border-slate-200 bg-white shadow-xs">
       <CardHeader>
         <CardTitle className="text-navy-900">
-          {isConcerns ? 'Raise a Question or Concern' : 'Submit Feedback'}
+          {isConcerns ? 'Make a Complaint or Ask a Question' : 'Send a Compliment or Suggestion'}
         </CardTitle>
         <CardDescription>
           {isConcerns
-            ? 'Your concerns are logged securely for management review and follow-up.'
+            ? 'Your complaint is sent privately to the management team for review and follow-up.'
             : 'Share compliments or suggestions with the Beaumont Connect team.'}
         </CardDescription>
       </CardHeader>
@@ -38,7 +38,7 @@ export function FamilyFeedbackTab({
             >
               {isConcerns ? (
                 <>
-                  <option value="CONCERN">Concern</option>
+                  <option value="CONCERN">Complaint</option>
                   <option value="QUESTION">Question</option>
                 </>
               ) : (
@@ -70,13 +70,14 @@ export function FamilyFeedbackTab({
         </form>
 
         <div className="space-y-2">
+          <h3 className="text-sm font-semibold text-navy-900">What you have sent</h3>
           {tabLoading ? (
             <div className="flex items-center gap-2 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
               Loading submissions...
             </div>
           ) : items.length === 0 ? (
-            <p className="text-sm text-slate-500">No submissions recorded yet.</p>
+            <p className="text-sm text-slate-500">You have not sent anything yet.</p>
           ) : (
             items.map((f) => (
               <div key={f.id} className="rounded-xl border border-slate-200 p-3.5 text-sm">

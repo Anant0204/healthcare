@@ -45,6 +45,7 @@ async function validateScopeAndTargets(tx, scope, staffId, serviceUserId) {
 
 const FIXED_COMPLIANCE_CATEGORIES = [
   'Complaints',
+  'Compliments',
   'Meeting Minutes',
   'Organisational Framework',
 ];

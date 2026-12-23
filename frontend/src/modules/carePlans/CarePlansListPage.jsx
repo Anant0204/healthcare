@@ -47,8 +47,8 @@ export function CarePlansListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [reviewDueOnly, setReviewDueOnly] = useState(false);
-  const [groupByDomain, setGroupByDomain] = useState(true);
-  const [collapsedDomains, setCollapsedDomains] = useState({});
+  const [groupByServiceUser, setGroupByServiceUser] = useState(true);
+  const [collapsedGroups, setCollapsedGroups] = useState({});
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -61,7 +61,7 @@ export function CarePlansListPage() {
       try {
         const data = await fetchCarePlans({
           page,
-          limit: groupByDomain ? 50 : 10,
+          limit: groupByServiceUser ? 50 : 10,
           status: statusFilter,
           reviewDueOnly,
           search: searchQuery,
@@ -80,17 +80,21 @@ export function CarePlansListPage() {
     return () => {
       active = false;
     };
-  }, [page, searchQuery, statusFilter, reviewDueOnly, groupByDomain]);
+  }, [page, searchQuery, statusFilter, reviewDueOnly, groupByServiceUser]);
 
-  const groupedByDomain = items.reduce((acc, plan) => {
-    const key = plan.domain?.trim() || 'General';
+  // Grouped by service user (like Daily Care Notes), sorted by name.
+  const groupedByServiceUser = items.reduce((acc, plan) => {
+    const su = plan.serviceUser;
+    const key = su
+      ? `${su.firstName} ${su.lastName}${su.referenceCode ? ` (${su.referenceCode})` : ''}`
+      : 'Unknown service user';
     if (!acc[key]) acc[key] = [];
     acc[key].push(plan);
     return acc;
   }, {});
 
-  const toggleDomain = (domain) => {
-    setCollapsedDomains((prev) => ({ ...prev, [domain]: !prev[domain] }));
+  const toggleGroup = (key) => {
+    setCollapsedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const handleSearchSubmit = (e) => {
@@ -247,43 +251,43 @@ export function CarePlansListPage() {
 
             <Button
               type="button"
-              variant={groupByDomain ? 'default' : 'outline'}
+              variant={groupByServiceUser ? 'default' : 'outline'}
               className="shrink-0"
               onClick={() => {
-                setGroupByDomain((prev) => !prev);
+                setGroupByServiceUser((prev) => !prev);
                 setPage(1);
               }}
             >
-              {groupByDomain ? 'Group by domain: On' : 'Flat list'}
+              {groupByServiceUser ? 'Group by service user: On' : 'Flat list'}
             </Button>
           </form>
 
           {loading ? (
             <p className="py-6 text-center text-sm text-slate-500">Loading care plans...</p>
-          ) : groupByDomain ? (
+          ) : groupByServiceUser ? (
             items.length === 0 ? (
               <p className="py-6 text-center text-sm text-slate-500">
                 No care plans match your current filters.
               </p>
             ) : (
               <div className="space-y-4">
-                {Object.entries(groupedByDomain)
+                {Object.entries(groupedByServiceUser)
                   .sort(([a], [b]) => a.localeCompare(b))
-                  .map(([domain, domainPlans]) => {
-                    const isCollapsed = Boolean(collapsedDomains[domain]);
+                  .map(([groupName, groupPlans]) => {
+                    const isCollapsed = Boolean(collapsedGroups[groupName]);
                     return (
-                      <div key={domain} className="rounded-xl border border-slate-200 overflow-hidden">
+                      <div key={groupName} className="rounded-xl border border-slate-200 overflow-hidden">
                         <button
                           type="button"
-                          onClick={() => toggleDomain(domain)}
+                          onClick={() => toggleGroup(groupName)}
                           className="flex w-full items-center justify-between gap-2 bg-slate-50 px-4 py-3 text-left hover:bg-slate-100"
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <ChevronDown
                               className={`h-4 w-4 text-slate-500 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
                             />
-                            <span className="truncate font-semibold text-navy-900">{domain}</span>
-                            <Badge variant="teal">{domainPlans.length}</Badge>
+                            <span className="truncate font-semibold text-navy-900">{groupName}</span>
+                            <Badge variant="teal">{groupPlans.length}</Badge>
                           </div>
                           <span className="text-xs text-slate-500 shrink-0">
                             {isCollapsed ? 'Show' : 'Hide'}
@@ -291,7 +295,7 @@ export function CarePlansListPage() {
                         </button>
                         {!isCollapsed && (
                           <div className="p-3">
-                            <ResponsiveTable columns={columns} data={domainPlans} />
+                            <ResponsiveTable columns={columns} data={groupPlans} />
                           </div>
                         )}
                       </div>

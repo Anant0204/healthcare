@@ -200,6 +200,14 @@ export const MAIN_SIDEBAR_MENUS = [
         description: 'Track and resolve service user, family, and operational complaints.',
       },
       {
+        id: 'compliance-compliments',
+        name: 'Compliments',
+        path: '/compliance/compliments',
+        icon: ShieldCheck,
+        permission: 'compliance:view',
+        description: 'Record compliments from service users, families, and visitors.',
+      },
+      {
         id: 'compliance-meeting-minutes',
         name: 'Meeting Minutes',
         path: '/compliance/meeting-minutes',

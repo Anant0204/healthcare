@@ -186,6 +186,28 @@ const ENTITY_CONFIG = {
       return Boolean(parent?.ownerUserId && actor?.id && parent.ownerUserId === actor.id);
     },
   },
+  // Photos on audit questions. Same rule as answering: the auditor or an audit manager,
+  // and nothing changes once the audit is signed off.
+  AUDIT_ANSWER: {
+    viewPerms: ['audits:view'],
+    writePerms: ['audits:view'],
+    async loadParent(entityId, prisma) {
+      const record = await prisma.auditAnswer.findUnique({
+        where: { id: entityId },
+        select: { id: true, audit: { select: { auditorId: true, signedOffAt: true } } },
+      });
+      if (!record) throw new AppError('Audit question not found.', 404, 'NOT_FOUND');
+      return { serviceUserId: null, staffProfileId: null, audit: record.audit };
+    },
+    assertCanWrite(actor, parent) {
+      if (parent.audit.signedOffAt) {
+        throw new AppError('Signed-off audits are read-only and cannot be edited.', 409, 'AUDIT_SIGNED_OFF');
+      }
+      if (parent.audit.auditorId !== actor.id && !actor.permissions?.includes('audits:manage')) {
+        throw new AppError('Only the assigned auditor or an audit manager can conduct this audit.', 403, 'FORBIDDEN');
+      }
+    },
+  },
   KEY_WORKER_REPORT: {
     viewPerms: ['daily_care_notes:view', 'care_plans:view'],
     writePerms: ['daily_care_notes:create', 'care_plans:edit'],
@@ -331,7 +353,9 @@ export async function uploadAttachment(body, file, actor, prisma, customStorage)
   }
 
   assertHasAnyPermission(actor, config.writePerms);
-  const { serviceUserId, staffProfileId } = await config.loadParent(body.entityId, prisma);
+  const parent = await config.loadParent(body.entityId, prisma);
+  config.assertCanWrite?.(actor, parent);
+  const { serviceUserId, staffProfileId } = parent;
 
   if (serviceUserId) {
     await assertAssignedServiceUserAccess(serviceUserId, actor, prisma);
@@ -523,6 +547,9 @@ export async function softDeleteAttachment(attachmentId, actor, prisma, customSt
 
   const config = ENTITY_CONFIG[row.entityType];
   assertHasAnyPermission(actor, config.writePerms);
+  if (config.assertCanWrite) {
+    config.assertCanWrite(actor, await config.loadParent(row.entityId, prisma));
+  }
 
   if (row.serviceUserId) {
     await assertAssignedServiceUserAccess(row.serviceUserId, actor, prisma);

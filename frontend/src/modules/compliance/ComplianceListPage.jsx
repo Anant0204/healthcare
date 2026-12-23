@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { fetchComplianceRecords } from '@/services/complianceService';
+import { staffFetchFamilyFeedback } from '@/services/familyPortalService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -29,6 +30,9 @@ function getComplianceBadgeVariant(status) {
   if (status === 'OVERDUE' || status === 'NON_COMPLIANT') return 'danger';
   return 'neutral';
 }
+
+// Family portal submissions shown on these pages (family "Complaint" is stored as CONCERN).
+const FAMILY_FEEDBACK_TYPE = { Complaints: 'CONCERN', Compliments: 'COMPLIMENT' };
 
 export function ComplianceListPage({
   fixedCategory = '',
@@ -51,6 +55,34 @@ export function ComplianceListPage({
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const familyType = FAMILY_FEEDBACK_TYPE[fixedCategory] || '';
+  const canSeeFamily = hasPermission('service_users:view');
+  const [familyItems, setFamilyItems] = useState([]);
+  const [familyLoading, setFamilyLoading] = useState(false);
+
+  useEffect(() => {
+    if (!familyType || !canSeeFamily) {
+      setFamilyItems([]);
+      return undefined;
+    }
+    let active = true;
+    setFamilyLoading(true);
+    staffFetchFamilyFeedback()
+      .then((res) => {
+        if (!active) return;
+        const all = res?.data?.items || res?.items || [];
+        setFamilyItems(all.filter((item) => item.type === familyType));
+      })
+      .catch(() => {
+        if (active) setFamilyItems([]);
+      })
+      .finally(() => {
+        if (active) setFamilyLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [familyType, canSeeFamily]);
 
   useEffect(() => {
     setPage(1);
@@ -364,6 +396,59 @@ export function ComplianceListPage({
           )}
         </CardContent>
       </Card>
+
+      {familyType && canSeeFamily && (
+        <Card>
+          <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle>From the Family Portal</CardTitle>
+              <CardDescription>
+                {familyType === 'CONCERN' ? 'Complaints' : 'Compliments'} sent by family members. Families only see
+                what they sent themselves.
+              </CardDescription>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/family-hub?tab=feedback">Respond in Family Hub</Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {familyLoading ? (
+              <p className="py-4 text-center text-sm text-slate-500">Loading...</p>
+            ) : familyItems.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-sm text-slate-600">
+                Nothing received from families yet.
+              </div>
+            ) : (
+              <ul className="space-y-2">
+                {familyItems.map((item) => {
+                  const family = item.link?.familyAccount;
+                  return (
+                    <li key={item.id} className="rounded-xl border border-slate-200 p-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-navy-900">{item.subject}</span>
+                        <Badge variant={item.status === 'OPEN' ? 'warning' : 'neutral'}>
+                          {item.status.replaceAll('_', ' ')}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 whitespace-pre-line break-words text-slate-700">{item.description}</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        {family ? `${family.firstName} ${family.lastName}` : 'Family member'} · about{' '}
+                        {item.serviceUser ? `${item.serviceUser.firstName} ${item.serviceUser.lastName}` : '--'} ·{' '}
+                        {new Date(item.createdAt).toLocaleString()}
+                      </p>
+                      {item.staffResponse && (
+                        <p className="mt-2 rounded-lg bg-teal-50 p-2 text-xs text-teal-800">
+                          Response: {item.staffResponse}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

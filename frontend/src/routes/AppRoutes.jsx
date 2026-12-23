@@ -431,6 +431,19 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/compliance/compliments"
+          element={
+            <PermissionRoute permission="compliance:view">
+              <ComplianceListPage
+                fixedCategory="Compliments"
+                title="Compliments"
+                description="Record compliments from service users, families, and visitors."
+                addLabel="Add Compliment"
+              />
+            </PermissionRoute>
+          }
+        />
+        <Route
           path="/compliance/meeting-minutes"
           element={
             <PermissionRoute permission="compliance:view">

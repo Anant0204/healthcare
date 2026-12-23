@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 import { rethrowIfConflict } from '../utils/staffLinking.js';
 
 function requireDb(prisma) {
@@ -783,6 +784,13 @@ export async function deleteAudit(id, prisma) {
   if (existing._count.findings > 0) {
     throw new AppError('This audit already has findings and cannot be deleted.', 409, 'AUDIT_HAS_FINDINGS');
   }
-  await prisma.auditRecord.delete({ where: { id } });
+  // Question photos are attachments on each answer; remove them with the audit.
+  const answers = await prisma.auditAnswer.findMany({ where: { auditId: id }, select: { id: true } });
+  const files = await findAttachmentsForEntities(
+    answers.map((a) => ({ entityType: 'AUDIT_ANSWER', entityId: a.id })),
+    prisma
+  );
+  await prisma.$transaction([attachmentDeleteOp(files, prisma), prisma.auditRecord.delete({ where: { id } })]);
+  await destroyStoredFiles(files);
   return { deletedId: id };
 }

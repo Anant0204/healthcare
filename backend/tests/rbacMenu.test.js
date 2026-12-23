@@ -85,7 +85,7 @@ describe('Role-Based Sidebar Visibility', () => {
     assert.equal(menus.find((m) => m.id === 'staff-hr').children.length, 6);
     assert.equal(menus.find((m) => m.id === 'care-plans-risk').children.length, 2);
     assert.equal(menus.find((m) => m.id === 'care').path, '/care');
-    assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 9);
+    assert.equal(menus.find((m) => m.id === 'compliance-governance').children.length, 10);
   });
 
   it('CARE_MANAGER sees all 12 main menus without Admin permissions', () => {

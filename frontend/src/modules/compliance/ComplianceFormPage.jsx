@@ -22,6 +22,7 @@ import { listPathForCategory, nounForCategory } from './complianceCategories';
 const COMPLIANCE_REF_REGEX = /^[A-Z0-9-]{3,32}$/;
 const FIXED_COMPLIANCE_CATEGORIES = [
   'Complaints',
+  'Compliments',
   'Meeting Minutes',
   'Organisational Framework',
 ];

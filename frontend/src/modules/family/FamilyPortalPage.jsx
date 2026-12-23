@@ -56,8 +56,8 @@ const NAV_ITEMS = [
   { id: 'activities', label: 'Activities', icon: Sparkles, perm: 'ACTIVITIES' },
   { id: 'messages', label: 'Messages', icon: MessageSquare, perm: 'MESSAGES' },
   { id: 'documents', label: 'Documents', icon: FileText, perm: 'DOCUMENTS' },
-  { id: 'feedback', label: 'Feedback', icon: ThumbsUp, perm: 'FEEDBACK' },
-  { id: 'concerns', label: 'Concerns', icon: HelpCircle, perm: 'CONCERNS' },
+  { id: 'feedback', label: 'Compliments', icon: ThumbsUp, perm: 'FEEDBACK' },
+  { id: 'concerns', label: 'Complaints', icon: HelpCircle, perm: 'CONCERNS' },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'contact', label: 'Contact Details', icon: User },
 ];
@@ -119,7 +119,7 @@ const DASHBOARD_SECTION_CARDS = [
   },
   {
     id: 'feedback',
-    title: 'Feedback',
+    title: 'Compliments',
     description: 'Share compliments & suggestions',
     icon: ThumbsUp,
     perm: 'FEEDBACK',
@@ -128,8 +128,8 @@ const DASHBOARD_SECTION_CARDS = [
   },
   {
     id: 'concerns',
-    title: 'Concerns',
-    description: 'Raise questions or concerns',
+    title: 'Complaints',
+    description: 'Make a complaint or ask a question',
     icon: HelpCircle,
     perm: 'CONCERNS',
     circleClass: 'bg-rose-500 text-white',
@@ -381,7 +381,7 @@ export function FamilyPortalPage() {
       if (isConcern) await createFamilyConcern(selectedSuId, payload);
       else await createFamilyFeedback(selectedSuId, payload);
       setFbForm({ type: isConcern ? 'CONCERN' : 'COMPLIMENT', subject: '', description: '' });
-      setSuccess(isConcern ? 'Your concern has been submitted.' : 'Thank you for your feedback.');
+      setSuccess(isConcern ? 'Your complaint has been sent to the management team.' : 'Thank you for your feedback.');
       await loadTabData(activeTab, selectedSuId);
     } catch (err) {
       setError(err.message || 'Could not submit entry.');

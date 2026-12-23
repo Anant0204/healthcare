@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckCircle2,
@@ -67,7 +67,9 @@ export function FamilyHubPage() {
   const { hasPermission, isDemoMode } = useAuth();
   const canReply = hasPermission('service_users:edit') && !isDemoMode;
 
-  const [activeTab, setActiveTab] = useState('messages');
+  const [searchParams] = useSearchParams();
+  // ?tab=feedback lets the Complaints / Compliments pages link straight to the reply screen.
+  const [activeTab, setActiveTab] = useState(() => (searchParams.get('tab') === 'feedback' ? 'feedback' : 'messages'));
   const [conversations, setConversations] = useState([]);
   const [feedbackItems, setFeedbackItems] = useState([]);
   const [familyLinks, setFamilyLinks] = useState([]);
