@@ -5,17 +5,12 @@ import { fetchRiskAssessments } from '@/services/riskAssessmentService';
 import { useAuth } from '@/hooks/useAuth';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { getRiskLevelVariant, riskLevelLabel } from '@/utils/riskMatrix';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
-
-function getRiskLevelVariant(level) {
-  if (level === 'CRITICAL' || level === 'HIGH') return 'danger';
-  if (level === 'MEDIUM') return 'warning';
-  return 'teal';
-}
 
 function getStatusVariant(status) {
   if (status === 'ACTIVE') return 'teal';
@@ -103,7 +98,7 @@ export function RiskAssessmentsListPage() {
     {
       key: 'riskLevel',
       header: 'Risk Level',
-      render: (row) => <Badge variant={getRiskLevelVariant(row.riskLevel)}>{row.riskLevel}</Badge>,
+      render: (row) => <Badge variant={getRiskLevelVariant(row.riskLevel)}>{riskLevelLabel(row.riskLevel)}</Badge>,
     },
     {
       key: 'nextReviewDate',
@@ -211,10 +206,12 @@ export function RiskAssessmentsListPage() {
                 }}
               >
                 <option value="">All Levels</option>
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-                <option value="CRITICAL">Critical</option>
+                {['LOW', 'LOW_MEDIUM', 'MEDIUM_HIGH', 'HIGH', 'MEDIUM', 'CRITICAL'].map((level) => (
+                  <option key={level} value={level}>
+                    {riskLevelLabel(level)}
+                    {level === 'MEDIUM' || level === 'CRITICAL' ? ' (older)' : ''}
+                  </option>
+                ))}
               </Select>
             </div>
 

@@ -22,6 +22,7 @@ export const listCareRecordsQuerySchema = z.object({
   category: z.string().trim().max(80).optional(),
   categories: z.string().trim().max(250).optional(),
   recordType: z.string().trim().max(80).optional(),
+  log: z.enum(['FOOD', 'FLUID', 'WEIGHT']).optional(),
   supportType: z.string().trim().max(80).optional(),
   status: z.string().trim().max(60).optional(),
   debriefPending: z

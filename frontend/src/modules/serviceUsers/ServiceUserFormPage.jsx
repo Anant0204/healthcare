@@ -14,6 +14,16 @@ import { Input } from '@/components/ui/input';
 import { FormField } from '@/components/forms/FormField';
 import { PendingFilePicker, uploadPendingFiles } from '@/components/attachments/PendingFilePicker';
 
+// Each contact is stored as <key>Name and <key>Phone.
+const CARE_CONTACTS = [
+  { key: 'doctor', label: 'Doctor (GP)' },
+  { key: 'dentist', label: 'Dentist' },
+  { key: 'optician', label: 'Optician' },
+  { key: 'localAuthority', label: 'Local Authority' },
+  { key: 'socialWorker', label: 'Social Worker' },
+];
+const HEALTH_FIELDS = ['nhsNumber', ...CARE_CONTACTS.flatMap((c) => [`${c.key}Name`, `${c.key}Phone`])];
+
 const INITIAL_FORM = {
   referenceCode: '',
   firstName: '',
@@ -31,6 +41,7 @@ const INITIAL_FORM = {
   emergencyContactName: '',
   emergencyContactPhone: '',
   emergencyContactRel: '',
+  ...Object.fromEntries(HEALTH_FIELDS.map((f) => [f, ''])),
 };
 
 export function ServiceUserFormPage() {
@@ -73,6 +84,7 @@ export function ServiceUserFormPage() {
             emergencyContactName: su.emergencyContactName || '',
             emergencyContactPhone: su.emergencyContactPhone || '',
             emergencyContactRel: su.emergencyContactRel || '',
+            ...Object.fromEntries(HEALTH_FIELDS.map((f) => [f, su[f] || ''])),
           });
         }
       } catch (err) {
@@ -260,6 +272,42 @@ export function ServiceUserFormPage() {
                   placeholder="Optional"
                 />
               </FormField>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>NHS &amp; Care Contacts</CardTitle>
+              <CardDescription>NHS number, doctor, dentist, optician, local authority, and social worker.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField id="su-nhs" label="NHS Number" hint="10 digits" error={fieldErrors.nhsNumber} className="sm:col-span-2">
+                <Input
+                  id="su-nhs"
+                  value={form.nhsNumber}
+                  onChange={(e) => updateField('nhsNumber', e.target.value)}
+                  placeholder="943 476 5919"
+                  inputMode="numeric"
+                />
+              </FormField>
+              {CARE_CONTACTS.map(({ key, label }) => (
+                <React.Fragment key={key}>
+                  <FormField id={`su-${key}-name`} label={`${label} Name`} error={fieldErrors[`${key}Name`]}>
+                    <Input
+                      id={`su-${key}-name`}
+                      value={form[`${key}Name`]}
+                      onChange={(e) => updateField(`${key}Name`, e.target.value)}
+                    />
+                  </FormField>
+                  <FormField id={`su-${key}-phone`} label={`${label} Phone`} error={fieldErrors[`${key}Phone`]}>
+                    <Input
+                      id={`su-${key}-phone`}
+                      value={form[`${key}Phone`]}
+                      onChange={(e) => updateField(`${key}Phone`, e.target.value)}
+                    />
+                  </FormField>
+                </React.Fragment>
+              ))}
             </CardContent>
           </Card>
 

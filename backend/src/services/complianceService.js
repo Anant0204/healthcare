@@ -52,12 +52,13 @@ const FIXED_COMPLIANCE_CATEGORIES = [
 
 export async function listComplianceRecords(query, prisma) {
   requireDb(prisma);
-  const { page = 1, limit = 10, scope, status, staffId, serviceUserId, category, other, search = '' } = query;
+  const { page = 1, limit = 10, scope, status, staffId, serviceUserId, category, meetingGroup, other, search = '' } = query;
   const where = {};
 
   if (scope) where.scope = scope;
   if (status) where.status = status;
   if (staffId) where.staffId = staffId;
+  if (meetingGroup) where.meetingGroup = meetingGroup;
   if (serviceUserId) where.serviceUserId = serviceUserId;
   if (other) {
     where.AND = FIXED_COMPLIANCE_CATEGORIES.map((cat) => ({
@@ -146,6 +147,7 @@ export async function createComplianceRecord(data, actorId, prisma) {
           complianceRef: data.complianceRef,
           scope: data.scope,
           category: data.category,
+          meetingGroup: data.meetingGroup ?? null,
           title: data.title,
           description: data.description ?? null,
           status: data.status ?? 'COMPLIANT',
@@ -219,6 +221,7 @@ export async function updateComplianceRecord(id, data, actorId, prisma) {
       data: {
         ...(data.scope !== undefined ? { scope: data.scope } : {}),
         ...(data.category !== undefined ? { category: data.category } : {}),
+        ...(data.meetingGroup !== undefined ? { meetingGroup: data.meetingGroup } : {}),
         ...(data.title !== undefined ? { title: data.title } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.status !== undefined ? { status: data.status } : {}),

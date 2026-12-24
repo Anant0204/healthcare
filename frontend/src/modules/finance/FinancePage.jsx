@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Plus, PoundSterling } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Plus, PoundSterling, Printer } from 'lucide-react';
 import { createFinanceEntry, fetchFinanceEntries } from '@/services/financeService';
 import { fetchServiceUsers } from '@/services/serviceUserService';
+import { buildStatement } from '@/utils/financeStatement';
 import { useAuth } from '@/hooks/useAuth';
 import { Drawer } from '@/components/common/Drawer';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -26,6 +27,9 @@ export function FinancePage() {
   const [serviceUsers, setServiceUsers] = useState([]);
   const [selectedAccount, setSelectedAccount] = useState('');
   const [entries, setEntries] = useState([]);
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const latestLoad = useRef(0);
   const [currentBalance, setCurrentBalance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -48,16 +52,21 @@ export function FinancePage() {
   }, [hasPermission]);
 
   const loadEntries = async (suId = selectedAccount) => {
+    // Never leave one account's rows on screen (or in a printout) under another account's name.
+    const loadId = (latestLoad.current += 1);
     setLoading(true);
     setError('');
+    setEntries([]);
+    setCurrentBalance(0);
     try {
       const data = await fetchFinanceEntries(suId);
+      if (loadId !== latestLoad.current) return;
       setEntries(data.entries || []);
       setCurrentBalance(data.currentBalance ?? 0);
     } catch (err) {
-      setError(err.message || 'Unable to load finance log.');
+      if (loadId === latestLoad.current) setError(err.message || 'Unable to load finance log.');
     } finally {
-      setLoading(false);
+      if (loadId === latestLoad.current) setLoading(false);
     }
   };
 
@@ -89,6 +98,11 @@ export function FinancePage() {
       setSubmitting(false);
     }
   };
+
+  const statement = buildStatement(entries, dateFrom, dateTo);
+  const account = serviceUsers.find((su) => su.id === selectedAccount);
+  const accountName = account ? `${account.firstName} ${account.lastName} (${account.referenceCode})` : 'Service';
+  const invalidRange = Boolean(dateFrom && dateTo && dateFrom > dateTo);
 
   const columns = [
     {
@@ -137,6 +151,7 @@ export function FinancePage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        className="print:hidden"
         title="Finance Log"
         description="Track service and client financial transactions with running balances."
         badge={
@@ -145,12 +160,23 @@ export function FinancePage() {
           </Badge>
         }
         actions={
-          canManage && !isDemoMode && (
-            <Button size="sm" onClick={() => { setError(''); setFormOpen(true); }}>
-              <Plus className="h-4 w-4" />
-              <span>Add Entry</span>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              disabled={loading || invalidRange || Boolean(error)}
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print Statement</span>
             </Button>
-          )
+            {canManage && !isDemoMode && (
+              <Button size="sm" onClick={() => { setError(''); setFormOpen(true); }}>
+                <Plus className="h-4 w-4" />
+                <span>Add Entry</span>
+              </Button>
+            )}
+          </>
         }
       />
 
@@ -168,7 +194,7 @@ export function FinancePage() {
         </div>
       )}
 
-      <Card>
+      <Card className="print:hidden">
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
@@ -192,6 +218,18 @@ export function FinancePage() {
             </Select>
           </div>
         </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormField id="fin-from" label="Statement From">
+            <Input id="fin-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          </FormField>
+          <FormField
+            id="fin-to"
+            label="Statement To"
+            error={invalidRange ? 'Must be on or after the From date.' : undefined}
+          >
+            <Input id="fin-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          </FormField>
+        </CardContent>
       </Card>
 
       <Drawer
@@ -261,14 +299,35 @@ export function FinancePage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Transactions ({entries.length})</CardTitle>
-          <CardDescription>Ordered oldest to newest with running balance.</CardDescription>
+          <CardTitle>Statement: {accountName}</CardTitle>
+          <CardDescription>
+            {dateFrom || 'First entry'} to {dateTo || 'latest entry'} · {statement.rows.length} transactions, oldest first
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
             <div className="h-24 animate-pulse rounded-lg bg-slate-100" />
           ) : (
-            <ResponsiveTable columns={columns} data={entries} emptyMessage="No finance entries recorded yet." />
+            <div className="space-y-4">
+              <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-4 print:grid-cols-4">
+                {[
+                  ['Opening Balance', statement.opening],
+                  ['Total In', statement.totalIn],
+                  ['Total Out', statement.totalOut],
+                  ['Closing Balance', statement.closing],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-lg border border-slate-200 p-3">
+                    <dt className="text-xs text-slate-500">{label}</dt>
+                    <dd className="font-semibold text-navy-900">{formatGbp(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              <ResponsiveTable
+                columns={columns}
+                data={statement.rows}
+                emptyMessage={entries.length ? 'No entries in this period.' : 'No finance entries recorded yet.'}
+              />
+            </div>
           )}
         </CardContent>
       </Card>

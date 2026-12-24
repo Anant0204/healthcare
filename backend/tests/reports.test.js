@@ -228,11 +228,11 @@ describe('Reports Module End-to-End (Live PostgreSQL)', () => {
 
     const adminCat = await api('/api/reports', { token: adminToken });
     assert.equal(adminCat.status, 200);
-    assert.equal(adminCat.data.data.reports.length, 25);
+    assert.equal(adminCat.data.data.reports.length, 29);
 
     const managerCat = await api('/api/reports', { token: managerToken });
     assert.equal(managerCat.status, 200);
-    assert.equal(managerCat.data.data.reports.length, 25);
+    assert.equal(managerCat.data.data.reports.length, 29);
 
     const nurseCat = await api('/api/reports', { token: nurseToken });
     assert.equal(nurseCat.status, 200);
@@ -243,7 +243,7 @@ describe('Reports Module End-to-End (Live PostgreSQL)', () => {
     assert.equal(workerCat.status, 200);
     assert.deepEqual(
       workerCat.data.data.reports.map((r) => r.key),
-      ['care-plan-status', 'care-plan-reviews', 'daily-care-notes']
+      ['care-plan-status', 'care-plan-reviews', 'daily-care-notes', 'food', 'weight', 'incidents', 'safeguarding']
     );
   });
 

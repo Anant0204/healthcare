@@ -1,3 +1,4 @@
+import { applyRiskMatrix } from '../utils/riskMatrix.js';
 import { AppError } from '../utils/AppError.js';
 import { attachmentDeleteOp, destroyStoredFiles, findAttachmentsForEntities } from './attachmentService.js';
 import {
@@ -284,10 +285,12 @@ export async function createRiskAssessment(data, actorId, prisma) {
     }
   }
 
+  const scored = applyRiskMatrix(data);
+
   return prisma.$transaction(async (tx) => {
     const created = await tx.riskAssessment.create({
       data: {
-        ...data,
+        ...scored,
         status: 'DRAFT',
         currentVersion: 1,
         createdById: actorId,
@@ -299,7 +302,7 @@ export async function createRiskAssessment(data, actorId, prisma) {
       data: {
         riskAssessmentId: created.id,
         versionNumber: 1,
-        snapshot: buildSnapshot(data),
+        snapshot: buildSnapshot(scored),
         changeReason: 'Initial risk assessment created',
         createdById: actorId,
       },
@@ -356,7 +359,7 @@ export async function updateRiskAssessment(id, data, actorId, prisma) {
     }
   }
 
-  const nextState = {
+  const nextState = applyRiskMatrix({
     carePlanId: data.carePlanId !== undefined ? data.carePlanId : existing.carePlanId,
     category: data.category ?? existing.category,
     title: data.title ?? existing.title,
@@ -373,7 +376,7 @@ export async function updateRiskAssessment(id, data, actorId, prisma) {
       data.additionalControls !== undefined ? data.additionalControls : existing.additionalControls,
     responsibleUserId: data.responsibleUserId ?? existing.responsibleUserId,
     nextReviewDate: data.nextReviewDate ?? existing.nextReviewDate,
-  };
+  });
 
   if (nextState.nextReviewDate < existing.assessedDate) {
     throw new AppError(

@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/forms/FormField';
-import { listPathForCategory, nounForCategory } from './complianceCategories';
+import { MEETING_GROUPS, listPathForCategory, nounForCategory } from './complianceCategories';
 
 const COMPLIANCE_REF_REGEX = /^[A-Z0-9-]{3,32}$/;
 const FIXED_COMPLIANCE_CATEGORIES = [
@@ -36,6 +36,7 @@ export function ComplianceFormPage() {
   const initialCategory = FIXED_COMPLIANCE_CATEGORIES.includes(presetCategory)
     ? presetCategory
     : 'Complaints';
+  const presetGroup = searchParams.get('meetingGroup') || '';
   const { user, hasPermission, isDemoMode } = useAuth();
 
   const [categoryMode, setCategoryMode] = useState(initialCategory);
@@ -43,6 +44,7 @@ export function ComplianceFormPage() {
     complianceRef: '',
     scope: 'ORGANIZATION',
     category: initialCategory,
+    meetingGroup: MEETING_GROUPS.some((g) => g.value === presetGroup) ? presetGroup : '',
     title: '',
     description: '',
     status: 'COMPLIANT',
@@ -103,6 +105,7 @@ export function ComplianceFormPage() {
             complianceRef: existing.complianceRef || '',
             scope: existing.scope || 'ORGANIZATION',
             category: existingCat,
+            meetingGroup: existing.meetingGroup || '',
             title: existing.title || '',
             description: existing.description || '',
             status: existing.status || 'COMPLIANT',
@@ -147,6 +150,9 @@ export function ComplianceFormPage() {
     if (!form.title.trim() || form.title.trim().length < 3) {
       errs.title = 'Title must be at least 3 characters.';
     }
+    if (form.category === 'Meeting Minutes' && !form.meetingGroup) {
+      errs.meetingGroup = 'Choose staff or service users.';
+    }
     if (!form.dueDate) errs.dueDate = 'Due date is required.';
     if (!form.ownerUserId) errs.ownerUserId = 'Owner is required.';
     if (form.scope === 'STAFF' && !form.staffId) {
@@ -170,6 +176,7 @@ export function ComplianceFormPage() {
       const basePayload = {
         scope: form.scope,
         category: form.category.trim(),
+        meetingGroup: form.category === 'Meeting Minutes' ? form.meetingGroup : null,
         title: form.title.trim(),
         description: form.description.trim() || null,
         status: form.status,
@@ -347,6 +354,24 @@ export function ComplianceFormPage() {
                     )}
                   </div>
                 </FormField>
+
+                {form.category === 'Meeting Minutes' && (
+                  <FormField id="meetingGroup" label="Meeting For" required error={fieldErrors.meetingGroup}>
+                    <Select
+                      id="meetingGroup"
+                      value={form.meetingGroup}
+                      onChange={(e) => setForm((p) => ({ ...p, meetingGroup: e.target.value }))}
+                      disabled={submitting}
+                    >
+                      <option value="">Select...</option>
+                      {MEETING_GROUPS.map((g) => (
+                        <option key={g.value} value={g.value}>
+                          {g.label}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                )}
 
                 <FormField id="title" label="Title" required error={fieldErrors.title}>
                   <Input

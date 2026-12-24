@@ -9,6 +9,9 @@ import {
 } from '@/services/riskAssessmentService';
 import { fetchServiceUsers } from '@/services/serviceUserService';
 import { useAuth } from '@/hooks/useAuth';
+import { getRiskLevelVariant, getRiskResult, riskLevelLabel } from '@/utils/riskMatrix';
+import { RiskMatrix } from './RiskMatrix';
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -24,7 +27,8 @@ const INITIAL_FORM = {
   category: 'Falls & Mobility',
   title: '',
   hazardDescription: '',
-  riskLevel: 'MEDIUM',
+  likelihoodScore: '',
+  severityScore: '',
   existingControls: '',
   additionalControls: '',
   responsibleUserId: '',
@@ -41,6 +45,7 @@ export function RiskAssessmentFormPage() {
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [expectedVersion, setExpectedVersion] = useState(1);
+  const [savedLevel, setSavedLevel] = useState('');
   const [serviceUsers, setServiceUsers] = useState([]);
   const [owners, setOwners] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,13 +72,15 @@ export function RiskAssessmentFormPage() {
 
         if (existing) {
           setExpectedVersion(existing.currentVersion);
+          setSavedLevel(existing.riskLevel);
           setForm({
             assessmentRef: existing.assessmentRef,
             serviceUserId: existing.serviceUserId,
             category: existing.category,
             title: existing.title,
             hazardDescription: existing.hazardDescription,
-            riskLevel: existing.riskLevel,
+            likelihoodScore: existing.likelihoodScore || '',
+            severityScore: existing.severityScore || '',
             existingControls: existing.existingControls,
             additionalControls: existing.additionalControls || '',
             responsibleUserId: existing.responsibleUserId,
@@ -107,9 +114,20 @@ export function RiskAssessmentFormPage() {
     }
   };
 
+  const result = getRiskResult(form.likelihoodScore, form.severityScore);
+  // Older assessments have no scores, so they can still be edited without choosing them.
+  const scoresRequired = !isEdit || Boolean(form.likelihoodScore || form.severityScore);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    const scorePayload = result
+      ? {
+          likelihoodScore: Number(form.likelihoodScore),
+          severityScore: Number(form.severityScore),
+          riskLevel: result.level,
+        }
+      : {};
     setFieldErrors({});
     setSubmitting(true);
     try {
@@ -120,7 +138,7 @@ export function RiskAssessmentFormPage() {
             category: form.category,
             title: form.title,
             hazardDescription: form.hazardDescription,
-            riskLevel: form.riskLevel,
+            ...scorePayload,
             existingControls: form.existingControls,
             additionalControls: form.additionalControls || null,
             responsibleUserId: form.responsibleUserId,
@@ -132,7 +150,7 @@ export function RiskAssessmentFormPage() {
             category: form.category,
             title: form.title,
             hazardDescription: form.hazardDescription,
-            riskLevel: form.riskLevel,
+            ...scorePayload,
             existingControls: form.existingControls,
             additionalControls: form.additionalControls || null,
             responsibleUserId: form.responsibleUserId,
@@ -175,7 +193,7 @@ export function RiskAssessmentFormPage() {
     <div className="space-y-6">
       <PageHeader
         title={isEdit ? `Edit Risk Assessment (v${expectedVersion})` : 'New Risk Assessment'}
-        description="Risk level is explicitly selected by the qualified assessor (automated scoring awaits clinical formula approval)."
+        description="Choose likelihood and effect; the score and risk level are worked out from the matrix."
         actions={
           <Link to={isEdit ? `/risk-assessments/${id}` : '/risk-assessments'}>
             <Button variant="outline" size="sm">
@@ -267,19 +285,6 @@ export function RiskAssessmentFormPage() {
                 />
               </FormField>
 
-              <FormField id="ra-level" label="Assessed Risk Level" error={fieldErrors.riskLevel} required>
-                <Select
-                  id="ra-level"
-                  value={form.riskLevel}
-                  onChange={(e) => updateField('riskLevel', e.target.value)}
-                >
-                  <option value="LOW">Low</option>
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High</option>
-                  <option value="CRITICAL">Critical</option>
-                </Select>
-              </FormField>
-
               {!isEdit && (
                 <FormField id="ra-date" label="Assessed Date" error={fieldErrors.assessedDate} required>
                   <Input
@@ -301,6 +306,62 @@ export function RiskAssessmentFormPage() {
                   required
                 />
               </FormField>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Risk Score</CardTitle>
+              <CardDescription>Choose from the lists or click a box in the matrix.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <FormField id="ra-likelihood" label="Likelihood (1–5)" error={fieldErrors.likelihoodScore} required={scoresRequired}>
+                  <Select
+                    id="ra-likelihood"
+                    value={form.likelihoodScore}
+                    onChange={(e) => updateField('likelihoodScore', e.target.value)}
+                    required={scoresRequired}
+                  >
+                    <option value="">Select...</option>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </Select>
+                </FormField>
+                <FormField id="ra-effect" label="Effect (1–5)" error={fieldErrors.severityScore} required={scoresRequired}>
+                  <Select
+                    id="ra-effect"
+                    value={form.severityScore}
+                    onChange={(e) => updateField('severityScore', e.target.value)}
+                    required={scoresRequired}
+                  >
+                    <option value="">Select...</option>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <option key={n} value={n}>{n}</option>
+                    ))}
+                  </Select>
+                </FormField>
+                <div aria-live="polite">
+                  <p className="text-xs font-medium text-slate-500">Score</p>
+                  <div className="mt-2 flex items-center gap-2">
+                    <span className="text-2xl font-bold text-navy-900">{result ? result.score : '--'}</span>
+                    {(result || savedLevel) && (
+                      <Badge variant={getRiskLevelVariant(result?.level || savedLevel)}>
+                        {riskLevelLabel(result?.level || savedLevel)}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <RiskMatrix
+                likelihood={form.likelihoodScore}
+                effect={form.severityScore}
+                onSelect={(l, e) => {
+                  updateField('likelihoodScore', l);
+                  updateField('severityScore', e);
+                }}
+              />
             </CardContent>
           </Card>
 

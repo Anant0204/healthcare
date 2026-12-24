@@ -23,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { ResponsiveTable } from '@/components/tables/ResponsiveTable';
+import { MEETING_GROUPS } from './complianceCategories';
 
 function getComplianceBadgeVariant(status) {
   if (status === 'COMPLIANT') return 'teal';
@@ -52,6 +53,7 @@ export function ComplianceListPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [meetingGroup, setMeetingGroup] = useState('');
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -86,11 +88,13 @@ export function ComplianceListPage({
 
   useEffect(() => {
     setPage(1);
+    setMeetingGroup('');
   }, [fixedCategory]);
 
   // Category pages (Complaints, Meeting Minutes, Framework) show one category; the main page shows all.
   const effectiveCategory = fixedCategory;
   const isCategoryPage = Boolean(fixedCategory);
+  const isMeetings = fixedCategory === 'Meeting Minutes';
 
   useEffect(() => {
     let active = true;
@@ -98,7 +102,7 @@ export function ComplianceListPage({
       setLoading(true);
       setError('');
       try {
-        const catFilter = { category: effectiveCategory };
+        const catFilter = { category: effectiveCategory, ...(isMeetings ? { meetingGroup } : {}) };
         const [listRes, allRes, compRes, dueRes, overRes, nonCompRes] = await Promise.all([
           fetchComplianceRecords({
             page,
@@ -135,7 +139,7 @@ export function ComplianceListPage({
     return () => {
       active = false;
     };
-  }, [page, searchQuery, scopeFilter, statusFilter, effectiveCategory]);
+  }, [page, searchQuery, scopeFilter, statusFilter, effectiveCategory, isMeetings, meetingGroup]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -157,7 +161,10 @@ export function ComplianceListPage({
       render: (row) => (
         <div>
           <p className="font-medium text-navy-900">{row.title}</p>
-          <p className="text-xs text-slate-500">{row.category}</p>
+          <p className="text-xs text-slate-500">
+            {row.category}
+            {row.meetingGroup && ` · ${MEETING_GROUPS.find((g) => g.value === row.meetingGroup)?.label}`}
+          </p>
         </div>
       ),
     },
@@ -217,7 +224,7 @@ export function ComplianceListPage({
   ];
 
   const newRecordPath = fixedCategory
-    ? `/compliance/new?category=${encodeURIComponent(fixedCategory)}`
+    ? `/compliance/new?category=${encodeURIComponent(fixedCategory)}${meetingGroup ? `&meetingGroup=${meetingGroup}` : ''}`
     : '/compliance/new';
 
   return (
@@ -246,6 +253,25 @@ export function ComplianceListPage({
         </div>
       )}
 
+
+      {isMeetings && (
+        <div className="flex flex-wrap gap-2">
+          {[{ value: '', label: 'All' }, ...MEETING_GROUPS].map((g) => (
+            <Button
+              key={g.value}
+              size="sm"
+              variant={meetingGroup === g.value ? 'default' : 'outline'}
+              aria-pressed={meetingGroup === g.value}
+              onClick={() => {
+                setMeetingGroup(g.value);
+                setPage(1);
+              }}
+            >
+              {g.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card>

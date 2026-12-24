@@ -32,6 +32,14 @@ function getStatusVariant(status) {
   return 'neutral';
 }
 
+function formatNhsNumber(value) {
+  return value ? value.replace(/^(\d{3})(\d{3})(\d{4})$/, '$1 $2 $3') : null;
+}
+
+function joinContact(name, phone) {
+  return [name, phone].filter(Boolean).join(' · ');
+}
+
 function DetailRow({ label, value }) {
   return (
     <div className="space-y-0.5">
@@ -272,6 +280,20 @@ export function ServiceUserDetailPage() {
           <span>{success}</span>
         </div>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>NHS &amp; Care Contacts</CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <DetailRow label="NHS Number" value={formatNhsNumber(serviceUser.nhsNumber)} />
+          <DetailRow label="Doctor (GP)" value={joinContact(serviceUser.doctorName, serviceUser.doctorPhone)} />
+          <DetailRow label="Dentist" value={joinContact(serviceUser.dentistName, serviceUser.dentistPhone)} />
+          <DetailRow label="Optician" value={joinContact(serviceUser.opticianName, serviceUser.opticianPhone)} />
+          <DetailRow label="Local Authority" value={joinContact(serviceUser.localAuthorityName, serviceUser.localAuthorityPhone)} />
+          <DetailRow label="Social Worker" value={joinContact(serviceUser.socialWorkerName, serviceUser.socialWorkerPhone)} />
+        </CardContent>
+      </Card>
 
       {/* Diagnoses */}
       <Card>

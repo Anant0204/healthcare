@@ -7,8 +7,11 @@ import {
 
 const REF_REGEX = /^[A-Z0-9-]{3,32}$/;
 
-const optionalNullableScore = z
-  .union([z.null(), z.literal(''), z.coerce.number().int().min(1).max(25)])
+// MEDIUM and CRITICAL are kept for assessments made before the risk matrix.
+const RISK_LEVELS = ['LOW', 'LOW_MEDIUM', 'MEDIUM', 'MEDIUM_HIGH', 'HIGH', 'CRITICAL'];
+
+const optionalNullableScore = (max) => z
+  .union([z.null(), z.literal(''), z.coerce.number().int().min(1).max(max)])
   .optional()
   .transform((v) => {
     if (v === undefined) return undefined;
@@ -22,7 +25,7 @@ export const listRiskAssessmentsQuerySchema = z.object({
   serviceUserId: z.string().uuid().optional(),
   carePlanId: z.string().uuid().optional(),
   status: z.enum(['DRAFT', 'ACTIVE', 'UNDER_REVIEW', 'ARCHIVED']).optional(),
-  riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+  riskLevel: z.enum(RISK_LEVELS).optional(),
   reviewDueOnly: z
     .enum(['true', 'false'])
     .optional()
@@ -58,11 +61,11 @@ export const createRiskAssessmentSchema = z
     category: z.string().trim().min(2, 'Category is required.').max(80),
     title: z.string().trim().min(3, 'Title is required.').max(150),
     hazardDescription: z.string().trim().min(5, 'Hazard description is required.').max(2000),
-    likelihoodScore: optionalNullableScore,
-    severityScore: optionalNullableScore,
-    riskScore: optionalNullableScore,
+    likelihoodScore: optionalNullableScore(5),
+    severityScore: optionalNullableScore(5),
+    riskScore: optionalNullableScore(25),
     scoringMethodology: optionalNullableString(120),
-    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']),
+    riskLevel: z.enum(RISK_LEVELS),
     existingControls: z.string().trim().min(3, 'Existing controls are required.').max(2000),
     additionalControls: optionalNullableString(2000),
     responsibleUserId: z.string().uuid('Responsible person is required.'),
@@ -85,11 +88,11 @@ export const updateRiskAssessmentSchema = z
     category: z.string().trim().min(2).max(80).optional(),
     title: z.string().trim().min(3).max(150).optional(),
     hazardDescription: z.string().trim().min(5).max(2000).optional(),
-    likelihoodScore: optionalNullableScore,
-    severityScore: optionalNullableScore,
-    riskScore: optionalNullableScore,
+    likelihoodScore: optionalNullableScore(5),
+    severityScore: optionalNullableScore(5),
+    riskScore: optionalNullableScore(25),
     scoringMethodology: optionalNullableString(120),
-    riskLevel: z.enum(['LOW', 'MEDIUM', 'HIGH', 'CRITICAL']).optional(),
+    riskLevel: z.enum(RISK_LEVELS).optional(),
     existingControls: z.string().trim().min(3).max(2000).optional(),
     additionalControls: optionalNullableString(2000),
     responsibleUserId: z.string().uuid().optional(),

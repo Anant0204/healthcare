@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Utensils, Plus, AlertCircle, CheckCircle2 } from 'lucide-react';
 import {
@@ -21,13 +21,43 @@ import { ServiceUserContextPanel } from './ServiceUserContextPanel';
 import { CareEntrySheet, CareHeaderActions, CareRecordView, CareServiceUserBar, careViewColumn, viewFmt } from './CareLayout';
 import { toLocalDateTimeInput } from '@/utils/dateTime';
 
-const RECORD_TYPES = [
-  { value: 'FOOD_FLUID_CHART', label: 'Food & Fluid Chart' },
+const LOGS = [
+  { value: 'FOOD', label: 'Food', empty: 'No food entries yet.' },
+  { value: 'FLUID', label: 'Fluid', empty: 'No fluid entries yet.' },
+  { value: 'WEIGHT', label: 'Weight', empty: 'No weight entries yet.' },
+];
+
+const FOOD_TYPES = [
   { value: 'MEAL_RECORD', label: 'Meal Record' },
   { value: 'NUTRITION_MONITORING', label: 'Nutrition Monitoring' },
   { value: 'DIETARY_REQUIREMENT', label: 'Dietary Requirement' },
-  { value: 'WEIGHT_MONITORING', label: 'Weight Monitoring' },
 ];
+
+// Only the fields that belong to the open log are sent, so one entry never lands in two logs.
+function logFields(log, form) {
+  if (log === 'FLUID') {
+    return {
+      recordType: 'FOOD_FLUID_CHART',
+      mealType: 'FLUID',
+      foodItems: form.foodItems || null,
+      fluidMl: Number(form.fluidMl),
+    };
+  }
+  if (log === 'WEIGHT') {
+    return {
+      recordType: 'WEIGHT_MONITORING',
+      weightKg: Number(form.weightKg),
+      bmi: form.bmi !== '' ? Number(form.bmi) : null,
+    };
+  }
+  return {
+    recordType: form.recordType,
+    mealType: form.mealType || null,
+    foodItems: form.foodItems || null,
+    intakeAmount: form.intakeAmount || null,
+    dietaryNotes: form.dietaryNotes || null,
+  };
+}
 
 export function FoodNutritionPage() {
   const { isDemoMode } = useAuth();
@@ -39,7 +69,8 @@ export function FoodNutritionPage() {
   const [loadingContext, setLoadingContext] = useState(false);
 
   const [records, setRecords] = useState([]);
-  const [typeFilter, setTypeFilter] = useState('');
+  const [log, setLog] = useState('FOOD');
+  const latestLoad = useRef(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -48,7 +79,7 @@ export function FoodNutritionPage() {
   const [viewRecord, setViewRecord] = useState(null);
 
   const [form, setForm] = useState({
-    recordType: 'FOOD_FLUID_CHART',
+    recordType: 'MEAL_RECORD',
     recordedAt: toLocalDateTimeInput(),
     mealType: 'LUNCH',
     foodItems: '',
@@ -73,22 +104,25 @@ export function FoodNutritionPage() {
       .finally(() => setSuListLoaded(true));
   }, []);
 
-  const loadRecords = async (suId = selectedSuId, rType = typeFilter) => {
+  const loadRecords = async (suId = selectedSuId, activeLog = log) => {
+    const loadId = (latestLoad.current += 1);
     setLoading(true);
     try {
-      const res = await fetchFoodNutrition({ serviceUserId: suId, recordType: rType, limit: 20 });
-      setRecords(res.data || []);
+      const res = await fetchFoodNutrition({ serviceUserId: suId, log: activeLog, limit: 20 });
+      if (loadId === latestLoad.current) setRecords(res.data || []);
     } catch (err) {
+      if (loadId !== latestLoad.current) return;
+      setRecords([]);
       setError(err.message || 'Unable to load food & nutrition records.');
     } finally {
-      setLoading(false);
+      if (loadId === latestLoad.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (!suListLoaded) return;
     if (!selectedSuId) {
-      loadRecords('', typeFilter);
+      loadRecords('', log);
       setContext(null);
       return;
     }
@@ -97,8 +131,8 @@ export function FoodNutritionPage() {
       .then(setContext)
       .catch(() => setContext(null))
       .finally(() => setLoadingContext(false));
-    loadRecords(selectedSuId, typeFilter);
-  }, [selectedSuId, typeFilter, suListLoaded]);
+    loadRecords(selectedSuId, log);
+  }, [selectedSuId, log, suListLoaded]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -109,30 +143,25 @@ export function FoodNutritionPage() {
     try {
       await createFoodNutrition({
         serviceUserId: selectedSuId,
-        recordType: form.recordType,
         recordedAt: form.recordedAt ? new Date(form.recordedAt).toISOString() : undefined,
-        mealType: form.mealType || null,
-        foodItems: form.foodItems || null,
-        intakeAmount: form.intakeAmount || null,
-        fluidMl: form.fluidMl !== '' ? Number(form.fluidMl) : null,
-        weightKg: form.weightKg !== '' ? Number(form.weightKg) : null,
-        bmi: form.bmi !== '' ? Number(form.bmi) : null,
-        dietaryNotes: form.dietaryNotes || null,
+        ...logFields(log, form),
         carePlanId: form.carePlanId || null,
         riskAssessmentId: form.riskAssessmentId || null,
         concernFlag: form.concernFlag,
         notes: form.notes || null,
       });
-      setSuccess('Food & nutrition record saved.');
+      setSuccess(`${activeLog.label} entry saved.`);
       setFormOpen(false);
-      setForm((p) => ({ ...p, foodItems: '', fluidMl: '', weightKg: '', bmi: '', notes: '', concernFlag: false }));
-      await loadRecords(selectedSuId, typeFilter);
+      setForm((p) => ({ ...p, foodItems: '', fluidMl: '', weightKg: '', bmi: '', dietaryNotes: '', notes: '', concernFlag: false }));
+      await loadRecords(selectedSuId, log);
     } catch (err) {
       setError(err.message || 'Could not save food & nutrition record.');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const activeLog = LOGS.find((l) => l.value === log);
 
   const columns = [
     { key: 'recordedAt', header: 'Date / Time', render: (r) => new Date(r.recordedAt).toLocaleString() },
@@ -166,10 +195,10 @@ export function FoodNutritionPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Food & Nutrition"
-        description="Food & fluid charts, meal records, nutrition monitoring, dietary requirements, and weight tracking."
+        title="Food, Fluid & Weight"
+        description="Separate food, fluid, and weight logs for each service user."
         badge={<Badge variant="teal">Care Module</Badge>}
-        actions={<CareHeaderActions onAdd={() => { setError(''); setForm((p) => ({ ...p, recordedAt: toLocalDateTimeInput() })); setFormOpen(true); }} addLabel="Add Entry"><Button variant="outline" size="sm" asChild>
+        actions={<CareHeaderActions onAdd={() => { setError(''); setForm((p) => ({ ...p, recordedAt: toLocalDateTimeInput() })); setFormOpen(true); }} addLabel={`Add ${activeLog.label} Entry`}><Button variant="outline" size="sm" asChild>
             <Link to="/">
               <ArrowLeft className="h-4 w-4" />
               <span>Dashboard</span>
@@ -205,28 +234,17 @@ export function FoodNutritionPage() {
             </FormField>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={typeFilter === '' ? 'default' : 'outline'}
-              onClick={() => setTypeFilter('')}
-              className="min-h-[44px]"
-            >
-              All
-            </Button>
-            {RECORD_TYPES.map((t) => (
+            {LOGS.map((l) => (
               <Button
-                key={t.value}
+                key={l.value}
                 type="button"
                 size="sm"
-                variant={typeFilter === t.value ? 'default' : 'outline'}
-                onClick={() => {
-                  setTypeFilter(t.value);
-                  setForm((p) => ({ ...p, recordType: t.value }));
-                }}
+                variant={log === l.value ? 'default' : 'outline'}
+                aria-pressed={log === l.value}
+                onClick={() => setLog(l.value)}
                 className="min-h-[44px]"
               >
-                {t.label}
+                {l.label} Log
               </Button>
             ))}
           </div>
@@ -238,21 +256,15 @@ export function FoodNutritionPage() {
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>Food, Fluid & Weight History</CardTitle>
+            <CardTitle>{activeLog.label} Log</CardTitle>
             <CardDescription>Filtered to the selected Service User.</CardDescription>
           </div>
-          <Select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="sm:w-56">
-            <option value="">All Types</option>
-            {RECORD_TYPES.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </Select>
         </CardHeader>
         <CardContent>
           {loading ? (
             <p className="text-sm text-slate-500">Loading history...</p>
           ) : (
-            <ResponsiveTable columns={columns} data={records} emptyMessage="No food & nutrition records yet." />
+            <ResponsiveTable columns={columns} data={records} emptyMessage={activeLog.empty} />
           )}
         </CardContent>
       </Card>
@@ -260,7 +272,7 @@ export function FoodNutritionPage() {
       <CareRecordView
         record={viewRecord}
         onClose={() => setViewRecord(null)}
-        title="Food & Nutrition Record"
+        title={`${activeLog.label} Entry`}
         fields={(r) => [
           { label: 'Date / Time', value: viewFmt.dateTime(r.recordedAt) },
           { label: 'Record Type', value: viewFmt.label(r.recordType) },
@@ -277,58 +289,71 @@ export function FoodNutritionPage() {
         ]}
       />
 
-      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title="New Food, Fluid or Weight Entry">
+      <CareEntrySheet open={formOpen} onClose={() => setFormOpen(false)} error={error} title={`New ${activeLog.label} Entry`}>
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Utensils className="h-4 w-4 text-emerald-600" />
-            <span>Record Food, Fluid, Dietary or Weight Entry</span>
+            <span>Record {activeLog.label} Entry</span>
           </CardTitle>
           <CardDescription>Links directly to the selected Service User and optional Care Plan / Risk Assessment.</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <FormField id="fn-type" label="Record Type" required>
-                <Select id="fn-type" value={form.recordType} onChange={(e) => setForm({ ...form, recordType: e.target.value })}>
-                  {RECORD_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>{t.label}</option>
-                  ))}
-                </Select>
-              </FormField>
+              {log === 'FOOD' && (
+                <FormField id="fn-type" label="Record Type" required>
+                  <Select id="fn-type" value={form.recordType} onChange={(e) => setForm({ ...form, recordType: e.target.value })}>
+                    {FOOD_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </Select>
+                </FormField>
+              )}
               <FormField id="fn-time" label="Recorded At" required>
                 <Input id="fn-time" type="datetime-local" value={form.recordedAt} onChange={(e) => setForm({ ...form, recordedAt: e.target.value })} required />
               </FormField>
-              <FormField id="fn-meal" label="Meal / Slot">
-                <Select id="fn-meal" value={form.mealType} onChange={(e) => setForm({ ...form, mealType: e.target.value })}>
-                  <option value="BREAKFAST">Breakfast</option>
-                  <option value="LUNCH">Lunch</option>
-                  <option value="DINNER">Dinner</option>
-                  <option value="SNACK">Snack</option>
-                  <option value="FLUID">Fluid Only</option>
-                </Select>
-              </FormField>
-              <FormField id="fn-intake" label="Intake Amount">
-                <Select id="fn-intake" value={form.intakeAmount} onChange={(e) => setForm({ ...form, intakeAmount: e.target.value })}>
-                  <option value="ALL">All (100%)</option>
-                  <option value="MOST">Most (75%)</option>
-                  <option value="HALF">Half (50%)</option>
-                  <option value="QUARTER">Quarter (25%)</option>
-                  <option value="NONE">None / Refused</option>
-                </Select>
-              </FormField>
-              <FormField id="fn-food" label="Food / Drink Items">
-                <Input id="fn-food" value={form.foodItems} onChange={(e) => setForm({ ...form, foodItems: e.target.value })} placeholder="e.g. Porridge, Tea" />
-              </FormField>
-              <FormField id="fn-fluid" label="Fluid (ml)">
-                <Input id="fn-fluid" type="number" min="0" value={form.fluidMl} onChange={(e) => setForm({ ...form, fluidMl: e.target.value })} placeholder="e.g. 250" />
-              </FormField>
-              <FormField id="fn-weight" label="Weight (kg)">
-                <Input id="fn-weight" type="number" step="0.1" value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} placeholder="e.g. 68.5" />
-              </FormField>
-              <FormField id="fn-bmi" label="BMI">
-                <Input id="fn-bmi" type="number" step="0.1" value={form.bmi} onChange={(e) => setForm({ ...form, bmi: e.target.value })} placeholder="e.g. 22.4" />
-              </FormField>
+              {log === 'FOOD' && (
+                <FormField id="fn-meal" label="Meal / Slot">
+                  <Select id="fn-meal" value={form.mealType} onChange={(e) => setForm({ ...form, mealType: e.target.value })}>
+                    <option value="BREAKFAST">Breakfast</option>
+                    <option value="LUNCH">Lunch</option>
+                    <option value="DINNER">Dinner</option>
+                    <option value="SNACK">Snack</option>
+                  </Select>
+                </FormField>
+              )}
+              {log === 'FOOD' && (
+                <FormField id="fn-intake" label="Intake Amount">
+                  <Select id="fn-intake" value={form.intakeAmount} onChange={(e) => setForm({ ...form, intakeAmount: e.target.value })}>
+                    <option value="ALL">All (100%)</option>
+                    <option value="MOST">Most (75%)</option>
+                    <option value="HALF">Half (50%)</option>
+                    <option value="QUARTER">Quarter (25%)</option>
+                    <option value="NONE">None / Refused</option>
+                  </Select>
+                </FormField>
+              )}
+              {log !== 'WEIGHT' && (
+                <FormField id="fn-food" label={log === 'FLUID' ? 'Drink' : 'Food Items'}>
+                  <Input id="fn-food" value={form.foodItems} onChange={(e) => setForm({ ...form, foodItems: e.target.value })} placeholder={log === 'FLUID' ? 'e.g. Tea' : 'e.g. Porridge'} />
+                </FormField>
+              )}
+              {log === 'FLUID' && (
+                <FormField id="fn-fluid" label="Fluid (ml)" required>
+                  <Input id="fn-fluid" type="number" min="1" value={form.fluidMl} onChange={(e) => setForm({ ...form, fluidMl: e.target.value })} placeholder="e.g. 250" required />
+                </FormField>
+              )}
+              {log === 'WEIGHT' && (
+                <FormField id="fn-weight" label="Weight (kg)" required>
+                  <Input id="fn-weight" type="number" step="0.1" value={form.weightKg} onChange={(e) => setForm({ ...form, weightKg: e.target.value })} placeholder="e.g. 68.5" required />
+                </FormField>
+              )}
+              {log === 'WEIGHT' && (
+                <FormField id="fn-bmi" label="BMI">
+                  <Input id="fn-bmi" type="number" step="0.1" value={form.bmi} onChange={(e) => setForm({ ...form, bmi: e.target.value })} placeholder="e.g. 22.4" />
+                </FormField>
+              )}
               {context?.carePlans?.length > 0 && (
                 <FormField id="fn-cp" label="Linked Care Plan">
                   <Select id="fn-cp" value={form.carePlanId} onChange={(e) => setForm({ ...form, carePlanId: e.target.value })}>
@@ -352,9 +377,11 @@ export function FoodNutritionPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField id="fn-diet" label="Dietary Requirements / Texture / Allergies">
-                <Textarea id="fn-diet" rows={2} value={form.dietaryNotes} onChange={(e) => setForm({ ...form, dietaryNotes: e.target.value })} />
-              </FormField>
+              {log === 'FOOD' && (
+                <FormField id="fn-diet" label="Dietary Requirements / Texture / Allergies">
+                  <Textarea id="fn-diet" rows={2} value={form.dietaryNotes} onChange={(e) => setForm({ ...form, dietaryNotes: e.target.value })} />
+                </FormField>
+              )}
               <FormField id="fn-notes" label="Additional Notes">
                 <Textarea id="fn-notes" rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
               </FormField>

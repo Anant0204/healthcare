@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UserCheck, HeartHandshake, ShieldAlert, NotebookPen, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { getRiskLevelVariant, riskLevelLabel } from '@/utils/riskMatrix';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
@@ -116,8 +117,8 @@ export function ServiceUserContextPanel({
                     <div key={ra.id} className="text-xs text-slate-600 border-t border-slate-200/70 pt-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-medium text-navy-900 truncate">{ra.title}</span>
-                        <Badge variant={ra.riskLevel === 'HIGH' || ra.riskLevel === 'CRITICAL' ? 'danger' : 'warning'}>
-                          {ra.riskLevel}
+                        <Badge variant={getRiskLevelVariant(ra.riskLevel)}>
+                          {riskLevelLabel(ra.riskLevel)}
                         </Badge>
                       </div>
                       <p className="line-clamp-1 text-[11px] text-slate-500">{ra.mitigationPlan || ra.summary}</p>

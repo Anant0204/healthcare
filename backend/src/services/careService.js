@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { NUTRITION_LOG_WHERE } from '../utils/nutritionLogs.js';
 import {
   assertAssignedServiceUserAccess,
   getAssignedServiceUserFilter,
@@ -259,6 +260,7 @@ export async function listFoodNutrition(query, actor, prisma) {
   const where = {
     ...scopeWhere,
     ...(query.recordType ? { recordType: query.recordType } : {}),
+    ...(query.log ? { AND: [NUTRITION_LOG_WHERE[query.log]] } : {}),
   };
   const pageRes = await paginate(
     prisma.foodNutritionRecord,

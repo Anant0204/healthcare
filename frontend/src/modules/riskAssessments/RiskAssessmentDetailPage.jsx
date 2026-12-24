@@ -25,17 +25,13 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { PageHeader } from '@/components/common/PageHeader';
 import { AttachmentsPanel } from '@/components/attachments/AttachmentsPanel';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { RiskMatrix } from './RiskMatrix';
+import { getRiskLevelVariant, riskLevelLabel } from '@/utils/riskMatrix';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { FormField } from '@/components/forms/FormField';
-
-function getRiskLevelVariant(level) {
-  if (level === 'CRITICAL' || level === 'HIGH') return 'danger';
-  if (level === 'MEDIUM') return 'warning';
-  return 'teal';
-}
 
 function getStatusVariant(status) {
   if (status === 'ACTIVE') return 'teal';
@@ -181,7 +177,7 @@ export function RiskAssessmentDetailPage() {
         description={`Ref: ${assessment.assessmentRef} · Version ${assessment.currentVersion} · ${assessment.category}`}
         badge={
           <div className="flex items-center gap-2">
-            <Badge variant={getRiskLevelVariant(assessment.riskLevel)}>{assessment.riskLevel}</Badge>
+            <Badge variant={getRiskLevelVariant(assessment.riskLevel)}>{riskLevelLabel(assessment.riskLevel)}</Badge>
             <Badge variant={getStatusVariant(assessment.status)}>{assessment.status}</Badge>
           </div>
         }
@@ -292,6 +288,20 @@ export function RiskAssessmentDetailPage() {
           </CardContent>
         </Card>
       </div>
+
+      {assessment.likelihoodScore && assessment.severityScore && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Risk Score: {assessment.riskScore}</CardTitle>
+            <CardDescription>
+              Likelihood {assessment.likelihoodScore} × Effect {assessment.severityScore}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <RiskMatrix likelihood={assessment.likelihoodScore} effect={assessment.severityScore} />
+          </CardContent>
+        </Card>
+      )}
 
       {/* Control Actions */}
       <Card>

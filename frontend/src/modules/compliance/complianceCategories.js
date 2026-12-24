@@ -6,6 +6,12 @@ const CATEGORY_PAGES = {
   'Organisational Framework': { path: '/compliance/framework', noun: 'Framework Record' },
 };
 
+// Meeting Minutes are kept separately for staff and service user meetings.
+export const MEETING_GROUPS = [
+  { value: 'STAFF', label: 'Staff' },
+  { value: 'SERVICE_USER', label: 'Service Users' },
+];
+
 /** List page for a record's category; falls back to the main Compliance page. */
 export function listPathForCategory(category) {
   return CATEGORY_PAGES[category]?.path || '/compliance';

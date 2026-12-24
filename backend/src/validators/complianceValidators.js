@@ -20,6 +20,7 @@ export const listComplianceQuerySchema = z.object({
   staffId: z.string().uuid().optional(),
   serviceUserId: z.string().uuid().optional(),
   category: z.string().trim().max(80).optional(),
+  meetingGroup: z.enum(['STAFF', 'SERVICE_USER']).optional(),
   other: z
     .enum(['true', 'false'])
     .optional()
@@ -35,6 +36,7 @@ export const createComplianceSchema = z.object({
     .regex(COMPLIANCE_REF_REGEX, 'Compliance ref must be 3–32 characters (letters, numbers, hyphens).'),
   scope: z.enum(['ORGANIZATION', 'STAFF', 'SERVICE_USER']),
   category: z.string().trim().min(2, 'Category is required.').max(80),
+  meetingGroup: z.enum(['STAFF', 'SERVICE_USER']).optional().nullable(),
   title: z.string().trim().min(3, 'Title is required.').max(150),
   description: optionalNullableString(2000),
   status: z.enum(['COMPLIANT', 'DUE_SOON', 'OVERDUE', 'NON_COMPLIANT', 'ARCHIVED']).default('COMPLIANT'),
@@ -49,6 +51,7 @@ export const updateComplianceSchema = z
     expectedUpdatedAt: optionalExpectedUpdatedAt,
     scope: z.enum(['ORGANIZATION', 'STAFF', 'SERVICE_USER']).optional(),
     category: z.string().trim().min(2).max(80).optional(),
+    meetingGroup: z.enum(['STAFF', 'SERVICE_USER']).optional().nullable(),
     title: z.string().trim().min(3).max(150).optional(),
     description: optionalNullableString(2000),
     status: z.enum(['COMPLIANT', 'DUE_SOON', 'OVERDUE', 'NON_COMPLIANT', 'ARCHIVED']).optional(),

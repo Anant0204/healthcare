@@ -1,4 +1,5 @@
 import { AppError } from '../utils/AppError.js';
+import { NUTRITION_LOG_WHERE } from '../utils/nutritionLogs.js';
 import {
   assertAssignedServiceUserAccess,
   getAssignedServiceUserFilter,
@@ -154,6 +155,46 @@ export const REPORT_DEFINITIONS = [
     requiredPermissions: ['daily_care_notes:view'],
     supportedFilters: ['search', 'serviceUserId', 'category', 'dateFrom', 'dateTo'],
     statusOptions: [],
+  },
+  {
+    key: 'food',
+    category: 'CARE_MANAGEMENT',
+    categoryLabel: 'Care Management Reports',
+    title: 'Food Report',
+    description: 'Meals, amounts eaten, and nutrition notes by service user.',
+    requiredPermissions: ['daily_care_notes:view'],
+    supportedFilters: ['search', 'serviceUserId', 'dateFrom', 'dateTo'],
+    statusOptions: [],
+  },
+  {
+    key: 'weight',
+    category: 'CARE_MANAGEMENT',
+    categoryLabel: 'Care Management Reports',
+    title: 'Weight Report',
+    description: 'Recorded weight and BMI by service user.',
+    requiredPermissions: ['daily_care_notes:view'],
+    supportedFilters: ['search', 'serviceUserId', 'dateFrom', 'dateTo'],
+    statusOptions: [],
+  },
+  {
+    key: 'incidents',
+    category: 'CARE_MANAGEMENT',
+    categoryLabel: 'Care Management Reports',
+    title: 'Incident Report',
+    description: 'All incidents and accidents with severity, debrief, and manager sign-off.',
+    requiredPermissions: ['daily_care_notes:view'],
+    supportedFilters: ['search', 'status', 'serviceUserId', 'dateFrom', 'dateTo'],
+    statusOptions: ['OPEN', 'UNDER_REVIEW', 'FOLLOW_UP_REQUIRED', 'CLOSED'],
+  },
+  {
+    key: 'safeguarding',
+    category: 'CARE_MANAGEMENT',
+    categoryLabel: 'Care Management Reports',
+    title: 'Safeguarding Report',
+    description: 'Safeguarding concerns with referral reference, debrief, and manager sign-off.',
+    requiredPermissions: ['daily_care_notes:view'],
+    supportedFilters: ['search', 'status', 'serviceUserId', 'dateFrom', 'dateTo'],
+    statusOptions: ['OPEN', 'UNDER_REVIEW', 'FOLLOW_UP_REQUIRED', 'CLOSED'],
   },
 
   // D. Medication (MAR)
@@ -902,6 +943,7 @@ export async function runReport(reportKey, query, actor, prisma, options = {}) {
           category: true,
           title: true,
           riskLevel: true,
+          riskScore: true,
           status: true,
           nextReviewDate: true,
           serviceUser: { select: { firstName: true, lastName: true } },
@@ -920,7 +962,10 @@ export async function runReport(reportKey, query, actor, prisma, options = {}) {
     summaryCards = [
       { label: 'Total Assessments', value: count },
       { label: 'Critical / High', value: (byLevel.CRITICAL || 0) + (byLevel.HIGH || 0) },
-      { label: 'Medium', value: byLevel.MEDIUM || 0 },
+      {
+        label: 'Medium (all)',
+        value: (byLevel.MEDIUM_HIGH || 0) + (byLevel.MEDIUM || 0) + (byLevel.LOW_MEDIUM || 0),
+      },
       { label: 'Low', value: byLevel.LOW || 0 },
     ];
     columns = [
@@ -928,6 +973,7 @@ export async function runReport(reportKey, query, actor, prisma, options = {}) {
       { key: 'title', label: 'Title' },
       { key: 'serviceUser', label: 'Service User' },
       { key: 'category', label: 'Category' },
+      { key: 'riskScore', label: 'Score' },
       { key: 'riskLevel', label: 'Risk Level' },
       { key: 'responsibleUser', label: 'Assessor' },
       { key: 'nextReviewDate', label: 'Next Review' },
@@ -939,7 +985,8 @@ export async function runReport(reportKey, query, actor, prisma, options = {}) {
       title: r.title,
       serviceUser: fullName(r.serviceUser),
       category: r.category,
-      riskLevel: r.riskLevel || 'UNRATED',
+      riskScore: r.riskScore ?? '--',
+      riskLevel: (r.riskLevel || 'UNRATED').replace('_', ' / '),
       responsibleUser: fullName(r.responsibleUser),
       nextReviewDate: formatDate(r.nextReviewDate),
       status: r.status,
@@ -1012,6 +1059,170 @@ export async function runReport(reportKey, query, actor, prisma, options = {}) {
       recordedBy: fullName(r.recordedBy),
       escalation: r.escalationRequired ? 'Yes' : r.hasConcern ? 'Concern' : 'No',
       amended: r.isAmended ? 'Yes' : 'No',
+    }));
+  } else if (reportKey === 'food' || reportKey === 'weight') {
+    const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+    const isFood = reportKey === 'food';
+    const andClauses = [NUTRITION_LOG_WHERE[isFood ? 'FOOD' : 'WEIGHT']];
+    if (assignedIds !== null) andClauses.push({ serviceUserId: { in: assignedIds } });
+    if (query.serviceUserId) andClauses.push({ serviceUserId: query.serviceUserId });
+    if (dateRange) andClauses.push({ recordedAt: dateRange });
+    if (query.search) {
+      andClauses.push({
+        OR: [
+          { foodItems: { contains: query.search, mode: 'insensitive' } },
+          { notes: { contains: query.search, mode: 'insensitive' } },
+          { serviceUser: { firstName: { contains: query.search, mode: 'insensitive' } } },
+          { serviceUser: { lastName: { contains: query.search, mode: 'insensitive' } } },
+        ],
+      });
+    }
+    const where = { AND: andClauses };
+
+    const [rows, count, concernsCount] = await Promise.all([
+      prisma.foodNutritionRecord.findMany({
+        where,
+        select: {
+          id: true,
+          recordedAt: true,
+          mealType: true,
+          foodItems: true,
+          intakeAmount: true,
+          weightKg: true,
+          bmi: true,
+          dietaryNotes: true,
+          notes: true,
+          concernFlag: true,
+          serviceUser: { select: { firstName: true, lastName: true } },
+          recordedBy: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: [{ recordedAt: 'desc' }],
+        skip,
+        take: limit,
+      }),
+      prisma.foodNutritionRecord.count({ where }),
+      prisma.foodNutritionRecord.count({ where: { AND: [...andClauses, { concernFlag: true }] } }),
+    ]);
+
+    total = count;
+    summaryCards = [
+      { label: 'Total Entries', value: count },
+      { label: 'With Concerns', value: concernsCount },
+    ];
+    columns = [
+      { key: 'recordedAt', label: 'Date / Time' },
+      { key: 'serviceUser', label: 'Service User' },
+      ...(isFood
+        ? [
+            { key: 'mealType', label: 'Meal' },
+            { key: 'foodItems', label: 'Food' },
+            { key: 'intakeAmount', label: 'Amount Eaten' },
+            { key: 'dietaryNotes', label: 'Dietary Notes' },
+          ]
+        : [
+            { key: 'weightKg', label: 'Weight (kg)' },
+            { key: 'bmi', label: 'BMI' },
+          ]),
+      { key: 'notes', label: 'Notes' },
+      { key: 'concern', label: 'Concern' },
+      { key: 'recordedBy', label: 'Recorded By' },
+    ];
+    items = rows.map((r) => ({
+      id: r.id,
+      recordedAt: formatDateTime(r.recordedAt),
+      serviceUser: fullName(r.serviceUser),
+      ...(isFood
+        ? {
+            mealType: r.mealType || '--',
+            foodItems: r.foodItems || '--',
+            intakeAmount: r.intakeAmount || '--',
+            dietaryNotes: r.dietaryNotes || '--',
+          }
+        : { weightKg: r.weightKg ?? '--', bmi: r.bmi ?? '--' }),
+      notes: r.notes || '--',
+      concern: r.concernFlag ? 'Yes' : 'No',
+      recordedBy: fullName(r.recordedBy),
+    }));
+  } else if (reportKey === 'incidents' || reportKey === 'safeguarding') {
+    const assignedIds = await getAssignedServiceUserFilter(actor, prisma);
+    const isSafeguarding = reportKey === 'safeguarding';
+    const andClauses = [];
+    if (isSafeguarding) andClauses.push({ category: 'SAFEGUARDING_CONCERN' });
+    if (assignedIds !== null) andClauses.push({ serviceUserId: { in: assignedIds } });
+    if (query.status) andClauses.push({ status: query.status });
+    if (query.serviceUserId) andClauses.push({ serviceUserId: query.serviceUserId });
+    if (dateRange) andClauses.push({ occurredAt: dateRange });
+    if (query.search) {
+      andClauses.push({
+        OR: [
+          { title: { contains: query.search, mode: 'insensitive' } },
+          { description: { contains: query.search, mode: 'insensitive' } },
+          { serviceUser: { firstName: { contains: query.search, mode: 'insensitive' } } },
+          { serviceUser: { lastName: { contains: query.search, mode: 'insensitive' } } },
+        ],
+      });
+    }
+    const where = { AND: andClauses };
+
+    const [rows, count, seriousCount, awaitingCount] = await Promise.all([
+      prisma.incidentReport.findMany({
+        where,
+        select: {
+          id: true,
+          occurredAt: true,
+          category: true,
+          severity: true,
+          status: true,
+          title: true,
+          safeguardingReferralRef: true,
+          debriefAt: true,
+          signedOffAt: true,
+          serviceUser: { select: { firstName: true, lastName: true } },
+          recordedBy: { select: { firstName: true, lastName: true } },
+        },
+        orderBy: [{ occurredAt: 'desc' }],
+        skip,
+        take: limit,
+      }),
+      prisma.incidentReport.count({ where }),
+      prisma.incidentReport.count({
+        where: { AND: [...andClauses, { severity: { in: ['HIGH', 'CRITICAL'] } }] },
+      }),
+      prisma.incidentReport.count({ where: { AND: [...andClauses, { signedOffAt: null }] } }),
+    ]);
+
+    total = count;
+    summaryCards = [
+      { label: isSafeguarding ? 'Total Concerns' : 'Total Incidents', value: count },
+      { label: 'High / Critical', value: seriousCount },
+      { label: 'Awaiting Sign-Off', value: awaitingCount },
+    ];
+    columns = [
+      { key: 'occurredAt', label: 'Date / Time' },
+      { key: 'serviceUser', label: 'Service User' },
+      { key: 'title', label: 'Title' },
+      isSafeguarding
+        ? { key: 'referralRef', label: 'Referral Ref' }
+        : { key: 'category', label: 'Category' },
+      { key: 'severity', label: 'Severity' },
+      { key: 'debrief', label: 'Debrief' },
+      { key: 'signedOff', label: 'Signed Off' },
+      { key: 'recordedBy', label: 'Reported By' },
+      { key: 'status', label: 'Status' },
+    ];
+    items = rows.map((r) => ({
+      id: r.id,
+      occurredAt: formatDateTime(r.occurredAt),
+      serviceUser: fullName(r.serviceUser),
+      title: r.title,
+      ...(isSafeguarding
+        ? { referralRef: r.safeguardingReferralRef || '--' }
+        : { category: r.category.replaceAll('_', ' ') }),
+      severity: r.severity,
+      debrief: r.debriefAt ? formatDate(r.debriefAt) : 'Pending',
+      signedOff: r.signedOffAt ? formatDate(r.signedOffAt) : 'Pending',
+      recordedBy: fullName(r.recordedBy),
+      status: r.status,
     }));
   } else if (
     reportKey === 'medication-administration' ||

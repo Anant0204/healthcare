@@ -48,6 +48,18 @@ const optionalPhoneSchema = z
   .optional()
   .transform((v) => (v === '' || v === undefined ? null : v));
 
+const nhsNumberSchema = z
+  .union([
+    z.literal(''),
+    z.null(),
+    z
+      .string()
+      .transform((v) => v.replace(/[\s-]/g, ''))
+      .refine((v) => v === '' || /^\d{10}$/.test(v), 'NHS number must be 10 digits.'),
+  ])
+  .optional()
+  .transform((v) => v || null);
+
 export const listServiceUsersQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(10),
@@ -90,6 +102,17 @@ export const createServiceUserSchema = z.object({
     .trim()
     .regex(PHONE_REGEX, 'Emergency contact phone must be 7–20 valid characters.'),
   emergencyContactRel: z.string().trim().min(1, 'Emergency contact relationship is required.').max(80),
+  nhsNumber: nhsNumberSchema,
+  doctorName: optionalTrimmedString(150),
+  doctorPhone: optionalPhoneSchema,
+  dentistName: optionalTrimmedString(150),
+  dentistPhone: optionalPhoneSchema,
+  opticianName: optionalTrimmedString(150),
+  opticianPhone: optionalPhoneSchema,
+  localAuthorityName: optionalTrimmedString(150),
+  localAuthorityPhone: optionalPhoneSchema,
+  socialWorkerName: optionalTrimmedString(150),
+  socialWorkerPhone: optionalPhoneSchema,
 });
 
 export const updateServiceUserSchema = createServiceUserSchema.partial().refine(

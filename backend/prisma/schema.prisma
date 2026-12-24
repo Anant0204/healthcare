@@ -216,6 +216,17 @@ model ServiceUser {
   emergencyContactName  String
   emergencyContactPhone String
   emergencyContactRel   String
+  nhsNumber             String?
+  doctorName            String?
+  doctorPhone           String?
+  dentistName           String?
+  dentistPhone          String?
+  opticianName          String?
+  opticianPhone         String?
+  localAuthorityName    String?
+  localAuthorityPhone   String?
+  socialWorkerName      String?
+  socialWorkerPhone     String?
   status                ServiceUserStatus          @default(ACTIVE)
   archivedAt            DateTime?
   createdById           String
@@ -378,7 +389,9 @@ model ServiceUserAssignment {
 
 enum RiskLevel {
   LOW
+  LOW_MEDIUM
   MEDIUM
+  MEDIUM_HIGH
   HIGH
   CRITICAL
 }
@@ -1031,6 +1044,7 @@ model ComplianceRecord {
   complianceRef String           @unique
   scope         ComplianceScope
   category      String
+  meetingGroup  String? // Meeting Minutes only: STAFF | SERVICE_USER
   title         String
   description   String?
   status        ComplianceStatus @default(COMPLIANT)

@@ -189,6 +189,8 @@ export function ReportsPage() {
     [catalog, canViewFluidIntake]
   );
   const isFluid = selectedKey === FLUID_KEY;
+  const fluidUser = fluidServiceUsers.find((su) => su.id === fluidData?.serviceUserId);
+  const fluidPrintName = fluidUser ? `${fluidUser.firstName} ${fluidUser.lastName}` : 'Service user';
 
   const visibleCategories = useMemo(
     () => CATEGORY_ORDER.filter((cat) => allReports.some((r) => r.category === cat.id)),
@@ -383,8 +385,12 @@ export function ReportsPage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={handlePrintPdf}
-              disabled={!reportData || loadingReport || preparingPrint}
+              onClick={isFluid ? () => window.print() : handlePrintPdf}
+              disabled={
+                isFluid
+                  ? !fluidData || fluidLoading || Boolean(fluidError)
+                  : !reportData || loadingReport || preparingPrint
+              }
             >
               <Printer className="h-4 w-4" />
               <span>{preparingPrint ? 'Preparing...' : 'Print / Save PDF'}</span>
@@ -451,11 +457,16 @@ export function ReportsPage() {
       </Card>
 
       {isFluid ? (
-            <Card className="print:hidden">
+            <Card>
               <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <CardTitle>Fluid Intake</CardTitle>
                   <CardDescription>Daily fluid intake in millilitres (ml) by service user</CardDescription>
+                  {fluidData && (
+                    <p className="hidden text-xs text-slate-600 print:block">
+                      {fluidPrintName} · {fluidData.from} to {fluidData.to}
+                    </p>
+                  )}
                 </div>
                 {fluidData && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -469,7 +480,7 @@ export function ReportsPage() {
                 )}
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
                   <FormField label="Service User" htmlFor="fluid-service-user">
                     <Select
                       id="fluid-service-user"

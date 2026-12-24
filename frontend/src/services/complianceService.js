@@ -8,6 +8,7 @@ export async function fetchComplianceRecords({
   staffId = '',
   serviceUserId = '',
   category = '',
+  meetingGroup = '',
   other = false,
   search = '',
 } = {}) {
@@ -19,6 +20,7 @@ export async function fetchComplianceRecords({
   if (staffId) params.set('staffId', staffId);
   if (serviceUserId) params.set('serviceUserId', serviceUserId);
   if (category) params.set('category', category);
+  if (meetingGroup) params.set('meetingGroup', meetingGroup);
   if (other) params.set('other', 'true');
   if (search.trim()) params.set('search', search.trim());
 
